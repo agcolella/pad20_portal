@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional
@@ -25,11 +26,18 @@ try:
 except ImportError:
     HAS_RFC8785 = False
 
-app = FastAPI(title="Portale Validazione Checklist PAD 2.0 (Art. 65 CAD)")
+app = FastAPI(title="Portale Validazione Checklist PAD 1.0 / 2.0 (Art. 65 CAD)")
+
+JUSTIFICATION_ALLOWED_REGEX = re.compile(r"^[A-Za-z0-9À-ÖØ-öø-ÿ\s.,;:()'\-\/]+$")
+
+RULES_VERSION_LABELS = {
+    "PAD_1.0_CAP_3": "Regole Tecniche v. 1.0 del 01/06/2023 (Capitolo 3)",
+    "PAD_2.0_ALLEGATO_2": "Regole Tecniche v. 2.0 (Allegato 2 - Checklist)",
+}
 
 
 # ==============================================================================
-# MODELLI PYDANTIC MULTI-CLASSE (CLASSI 1, 2 E 3 IN UNICA FIRMA)
+# MODELLI PYDANTIC MULTI-VERSIONE (RT 1.0 CAP. 3 vs RT 2.0 ALLEGATO 2)
 # ==============================================================================
 
 class EvidenceRef(BaseModel):
@@ -47,17 +55,28 @@ class ChecklistItem(BaseModel):
     evidence_references: List[EvidenceRef] = Field(default_factory=list)
 
     @model_validator(mode="after")
-    def check_justification_required(self):
+    def validate_justification(self):
         if self.compliance_status in {"NO", "NON_APPLICABILE"}:
             if not self.justification or len(self.justification.strip()) < 15:
                 raise ValueError(
-                    f"[{self.certification_class} - {self.requirement_id}] Giustificazione obbligatoria "
-                    f"(min 15 caratteri) per stato '{self.compliance_status}'."
+                    f"[{self.certification_class} {self.requirement_id}] Giustificazione obbligatoria "
+                    f"(minimo 15 caratteri) per stato '{self.compliance_status}'."
+                )
+            if not JUSTIFICATION_ALLOWED_REGEX.match(self.justification.strip()):
+                raise ValueError(
+                    f"[{self.certification_class} {self.requirement_id}] La giustificazione contiene caratteri speciali non ammessi. "
+                    f"Sono consentiti solo lettere, numeri, spazi e punteggiatura di base (.,;:()'-/)."
+                )
+        elif self.justification and self.justification.strip():
+            if not JUSTIFICATION_ALLOWED_REGEX.match(self.justification.strip()):
+                raise ValueError(
+                    f"[{self.certification_class} {self.requirement_id}] Le osservazioni contengono caratteri speciali non ammessi."
                 )
         return self
 
 
 class SubmissionRequest(BaseModel):
+    rules_version: Literal["PAD_1.0_CAP_3", "PAD_2.0_ALLEGATO_2"]
     platform_name: str = Field(min_length=2)
     platform_version: str = Field(min_length=1)
     included_classes: List[Literal["CLASSE_1", "CLASSE_2", "CLASSE_3"]]
@@ -147,6 +166,14 @@ def _find_srgb_icc() -> Optional[bytes]:
     return None
 
 
+def _escape_xml(text: str) -> str:
+    return (
+        text.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+    )
+
+
 def build_pdfa(
     meta: Dict[str, Any],
     declarant: Dict[str, Any],
@@ -157,39 +184,41 @@ def build_pdfa(
     font_reg, font_bold, font_mono = _register_fonts()
     buf = io.BytesIO()
 
+    rules_label = RULES_VERSION_LABELS.get(meta["rules_version"], meta["rules_version"])
+
     doc = SimpleDocTemplate(
         buf,
         pagesize=A4,
-        leftMargin=14 * mm,
-        rightMargin=14 * mm,
-        topMargin=15 * mm,
-        bottomMargin=15 * mm,
-        title=f"Checklist Unificata PAD 2.0 (Classi 1-3) - {meta['platform_name']}",
+        leftMargin=12 * mm,
+        rightMargin=12 * mm,
+        topMargin=14 * mm,
+        bottomMargin=14 * mm,
+        title=f"Checklist Unificata PAD ({meta['rules_version']}) - {meta['platform_name']}",
     )
 
     styles = getSampleStyleSheet()
     s_title = ParagraphStyle(
-        "T", parent=styles["Heading1"], fontName=font_bold, fontSize=12.5,
+        "T", parent=styles["Heading1"], fontName=font_bold, fontSize=11.5,
         textColor=colors.HexColor("#003366"), spaceAfter=3
     )
     s_sub = ParagraphStyle(
-        "Sub", parent=styles["Normal"], fontName=font_reg, fontSize=8.5,
-        textColor=colors.HexColor("#475569"), spaceAfter=10
+        "Sub", parent=styles["Normal"], fontName=font_reg, fontSize=8,
+        textColor=colors.HexColor("#475569"), spaceAfter=8
     )
     s_sec = ParagraphStyle(
-        "Sec", parent=styles["Heading2"], fontName=font_bold, fontSize=10,
+        "Sec", parent=styles["Heading2"], fontName=font_bold, fontSize=9.5,
         textColor=colors.HexColor("#003366"), spaceBefore=6, spaceAfter=4
     )
-    s_cell = ParagraphStyle("C", parent=styles["Normal"], fontName=font_reg, fontSize=8, leading=10)
+    s_cell = ParagraphStyle("C", parent=styles["Normal"], fontName=font_reg, fontSize=7.5, leading=9.5)
     s_bold = ParagraphStyle("CB", parent=s_cell, fontName=font_bold)
-    s_mono = ParagraphStyle("M", parent=s_cell, fontName=font_mono, fontSize=7.5)
+    s_mono = ParagraphStyle("M", parent=s_cell, fontName=font_mono, fontSize=7)
 
     classes_label = ", ".join(meta["included_classes"])
 
     story = [
-        Paragraph("CHECKLIST UNIFICATA DI CONFORMITÀ PAD 2.0 (CLASSI 1, 2 E 3)", s_title),
+        Paragraph(f"CHECKLIST UNIFICATA DI CONFORMITÀ PAD — {_escape_xml(rules_label.upper())}", s_title),
         Paragraph(
-            f"Det. AgID n. 267/2025 | Istanza unica ex art. 65, c. 1, lett. b) CAD | ID: {meta['submission_id']}",
+            f"Istanza unica ex art. 65, c. 1, lett. b) CAD | ID Sottomissione: {meta['submission_id']}",
             s_sub,
         ),
         Paragraph("1. Identificazione Piattaforma, Titolare e Sessione SPID", s_sec),
@@ -200,19 +229,20 @@ def build_pdfa(
     auth = declarant["auth_session"]
 
     info_rows = [
-        [Paragraph("<b>Piattaforma:</b>", s_cell), Paragraph(f"{meta['platform_name']} v.{meta['platform_version']} — Ambito: <b>{classes_label}</b>", s_cell)],
-        [Paragraph("<b>Titolare / Gestore:</b>", s_cell), Paragraph(f"{org['legal_name']} — P.IVA/CF: {org['vat_or_tax_code']} — PEC: {org['pec']}", s_cell)],
-        [Paragraph("<b>Dichiarante:</b>", s_cell), Paragraph(f"{subj['given_name']} {subj['family_name']} (CF: {subj['fiscal_code']}) — {subj['role']}", s_cell)],
-        [Paragraph("<b>Sessione SPID:</b>", s_cell), Paragraph(f"{auth['idp_entity_id']} ({auth['spid_level']}) | Assertion: {auth['assertion_id']}", s_mono)],
+        [Paragraph("<b>Regime Tecnico:</b>", s_cell), Paragraph(f"<b>{_escape_xml(rules_label)}</b>", s_cell)],
+        [Paragraph("<b>Piattaforma:</b>", s_cell), Paragraph(f"{_escape_xml(meta['platform_name'])} v.{_escape_xml(meta['platform_version'])} — Ambito: <b>{classes_label}</b>", s_cell)],
+        [Paragraph("<b>Titolare / Gestore:</b>", s_cell), Paragraph(f"{_escape_xml(org['legal_name'])} — P.IVA/CF: {_escape_xml(org['vat_or_tax_code'])} — PEC: {_escape_xml(org['pec'])}", s_cell)],
+        [Paragraph("<b>Dichiarante:</b>", s_cell), Paragraph(f"{_escape_xml(subj['given_name'])} {_escape_xml(subj['family_name'])} (CF: {subj['fiscal_code']}) — {subj['role']}", s_cell)],
+        [Paragraph("<b>Sessione SPID:</b>", s_cell), Paragraph(f"{_escape_xml(auth['idp_entity_id'])} ({auth['spid_level']}) | Assertion: {_escape_xml(auth['assertion_id'])}", s_mono)],
         [Paragraph("<b>Timestamp:</b>", s_cell), Paragraph(f"Login: {auth['auth_instant']} | Firma Unica Art. 65 CAD: {submitted_at}", s_mono)],
     ]
-    t_info = Table(info_rows, colWidths=[40 * mm, 142 * mm])
+    t_info = Table(info_rows, colWidths=[38 * mm, 148 * mm])
     t_info.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#F1F5F9")),
         ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
-        ("PADDING", (0, 0), (-1, -1), 4),
+        ("PADDING", (0, 0), (-1, -1), 3.5),
     ]))
-    story.extend([t_info, Spacer(1, 5 * mm), Paragraph("2. Requisiti Tecnici Verificati per Classe (Allegato 2)", s_sec)])
+    story.extend([t_info, Spacer(1, 4 * mm), Paragraph(f"2. Requisiti Tecnici Verificati per Classe ({_escape_xml(rules_label)})", s_sec)])
 
     req_rows = [[
         Paragraph("<b>Classe / ID</b>", s_bold),
@@ -225,37 +255,39 @@ def build_pdfa(
         evs = it.get("evidence_references") or []
         ev_str = ""
         if evs:
-            ev_str = "<br/><i>Allegati: " + ", ".join(f"{e['file_name']} [{e['file_sha256'][:10]}...]" for e in evs) + "</i>"
-        just = it.get("justification") or "Conforme / Nessuna nota"
+            ev_str = "<br/><i>Allegati: " + ", ".join(
+                f"{_escape_xml(e['file_name'])} [{e['file_sha256'][:10]}...]" for e in evs
+            ) + "</i>"
+        just = _escape_xml(it.get("justification") or "Conforme")
         req_rows.append([
-            Paragraph(f"<b>{it['certification_class']}</b><br/>{it['requirement_id']}", s_mono),
-            Paragraph(f"<b>{it['section']}</b><br/>{it['description']}", s_cell),
+            Paragraph(f"<b>{it['certification_class']}</b><br/>{_escape_xml(it['requirement_id'])}", s_mono),
+            Paragraph(f"<b>{_escape_xml(it['section'])}</b><br/>{_escape_xml(it['description'])}", s_cell),
             Paragraph(f"<b>{it['compliance_status']}</b>", s_cell),
             Paragraph(f"{just}{ev_str}", s_cell),
         ])
 
-    t_req = Table(req_rows, colWidths=[28 * mm, 64 * mm, 24 * mm, 66 * mm], repeatRows=1)
+    t_req = Table(req_rows, colWidths=[28 * mm, 76 * mm, 22 * mm, 60 * mm], repeatRows=1)
     t_req.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E2E8F0")),
         ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("PADDING", (0, 0), (-1, -1), 4),
+        ("PADDING", (0, 0), (-1, -1), 3.5),
     ]))
-    story.extend([t_req, Spacer(1, 6 * mm), Paragraph("3. Sottoscrizione Unica e Impronta Crittografica RFC 8785 (JCS)", s_sec)])
+    story.extend([t_req, Spacer(1, 5 * mm), Paragraph("3. Sottoscrizione Unica e Impronta Crittografica RFC 8785 (JCS)", s_sec)])
 
     seal_rows = [[
         Paragraph(
-            f"Documento riepilogativo unico comprensivo delle Classi 1, 2 e 3, consolidato a seguito di conferma "
-            f"esplicita unica del dichiarante ex art. 65, comma 1, lett. b) del D.Lgs. 82/2005.<br/>"
+            f"Documento riepilogativo unico comprensivo dei {len(payload['items'])} requisiti delle Classi 1, 2 e 3 "
+            f"({_escape_xml(rules_label)}), consolidato a seguito di conferma esplicita unica del dichiarante ex art. 65, comma 1, lett. b) D.Lgs. 82/2005.<br/>"
             f"<b>SHA-256 Payload Unificato (RFC 8785):</b> <font name='{font_mono}'>{payload_sha256}</font>",
             s_cell,
         )
     ]]
-    t_seal = Table(seal_rows, colWidths=[182 * mm])
+    t_seal = Table(seal_rows, colWidths=[186 * mm])
     t_seal.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F8FAFC")),
         ("BOX", (0, 0), (-1, -1), 0.8, colors.HexColor("#003366")),
-        ("PADDING", (0, 0), (-1, -1), 6),
+        ("PADDING", (0, 0), (-1, -1), 5),
     ]))
     story.append(t_seal)
 
@@ -265,7 +297,7 @@ def build_pdfa(
     out_pdfa = io.BytesIO()
     with pikepdf.open(buf) as pdf:
         with pdf.open_metadata(set_pikepdf_as_editor=False) as xmp:
-            xmp["dc:title"] = f"Checklist Unificata PAD 2.0 (Classi 1-3) - {meta['platform_name']}"
+            xmp["dc:title"] = f"Checklist Unificata PAD ({meta['rules_version']}) - {meta['platform_name']}"
             xmp["dc:description"] = f"RFC8785 SHA-256: {payload_sha256}"
             xmp["pdfaid:part"] = "2"
             xmp["pdfaid:conformance"] = "B"
@@ -310,7 +342,7 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
 
         submission_metadata = {
             "submission_id": submission_id,
-            "rules_version": "PAD_2.0_DET_267_2025",
+            "rules_version": data.rules_version,
             "platform_name": data.platform_name,
             "platform_version": data.platform_version,
             "included_classes": ["CLASSE_1", "CLASSE_2", "CLASSE_3"],
@@ -340,6 +372,7 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
         }
 
         checklist_payload = {
+            "rules_version": data.rules_version,
             "declaration_statement_accepted": True,
             "included_classes": ["CLASSE_1", "CLASSE_2", "CLASSE_3"],
             "items": [item.model_dump() for item in data.items],
@@ -371,7 +404,7 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
                 "event_type": "ART65_SINGLE_SIGNATURE_CONFIRMATION",
                 "actor_ip": client_ip,
                 "user_agent_hash": ua_hash,
-                "details": "Conferma esplicita unica per Classi 1, 2 e 3 ex art. 65 c. 1 lett. b) CAD",
+                "details": f"Conferma esplicita unica per {data.rules_version} (Classi 1, 2 e 3) ex art. 65 c. 1 lett. b) CAD",
             },
         ]
 
@@ -388,10 +421,11 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
             },
         }
 
+        short_ver = "RT10" if data.rules_version == "PAD_1.0_CAP_3" else "RT20"
         return {
             "record": final_record,
             "pdfa_base64": base64.b64encode(pdfa_bytes).decode("ascii"),
-            "filename_prefix": f"checklist_pad20_C1_C3_{submission_id[:8]}",
+            "filename_prefix": f"checklist_{short_ver}_C1_C3_{submission_id[:8]}",
         }
 
     except Exception as exc:

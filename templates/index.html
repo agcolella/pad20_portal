@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Portale Checklist PAD 2.0 — Firma Unica Classi 1–3</title>
+  <title>Portale Checklist PAD 1.0 / 2.0 — Firma Unica Classi 1–3</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <style>
     body { background-color: #f4f6f9; color: #1e293b; }
@@ -16,8 +16,8 @@
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.85rem; }
     .nav-tabs .nav-link { font-weight: 600; color: #334155; }
     .nav-tabs .nav-link.active { color: #003366; border-bottom: 3px solid #003366; }
-    .class-pill { cursor: pointer; border: 2px solid #cbd5e1; background: #fff; transition: all 0.15s; }
-    .class-pill.active { border-color: #003366; background: #eff6ff; box-shadow: 0 2px 6px rgba(0,51,102,0.12); }
+    .class-pill, .version-pill { cursor: pointer; border: 2px solid #cbd5e1; background: #fff; transition: all 0.15s; }
+    .class-pill.active, .version-pill.active { border-color: #003366; background: #eff6ff; box-shadow: 0 2px 6px rgba(0,51,102,0.12); }
   </style>
 </head>
 <body>
@@ -25,8 +25,8 @@
 <header class="pa-header py-3 mb-4 shadow-sm">
   <div class="container d-flex flex-wrap justify-content-between align-items-center">
     <div>
-      <h1 class="h4 mb-0">Portale Validazione Checklist PAD 2.0</h1>
-      <small class="text-light opacity-75">Determinazione AgID n. 267/2025 — Compilazione Classi 1–3 e Firma Unica ex art. 65 CAD</small>
+      <h1 class="h4 mb-0">Portale Validazione Checklist PAD (RT 1.0 Cap. 3 / RT 2.0)</h1>
+      <small class="text-light opacity-75">Compilazione integrale Classi 1–3 e Firma Unica ex art. 65 CAD</small>
     </div>
     <div class="spid-badge mt-2 mt-md-0">
       Autenticato via <strong>SPID Livello 2</strong>
@@ -54,6 +54,39 @@
     <!-- =================================================================== -->
     <div class="tab-pane fade show active" id="compilePane" role="tabpanel">
       <form id="checklistForm" novalidate>
+        <!-- SEZIONE 0: SCELTA VERSIONE REGOLE TECNICHE -->
+        <div class="card shadow-sm mb-4 border-primary">
+          <div class="card-header bg-white fw-bold text-primary">
+            0. Selezione Versione Regole Tecniche AgID
+          </div>
+          <div class="card-body">
+            <div class="row g-3" id="versionSelectorGrid">
+              <div class="col-md-6">
+                <div class="p-3 rounded version-pill" id="pill_PAD_1.0_CAP_3" onclick="selectRulesVersion('PAD_1.0_CAP_3')">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <strong class="text-primary">Regole Tecniche v. 1.0 (01/06/2023) — Cap. 3</strong>
+                    <span class="badge bg-secondary">72 requisiti</span>
+                  </div>
+                  <div class="small text-muted mt-1">
+                    Classe 1 (par. 3.2 Requisiti CAD/generali), Classe 2 (par. 3.3.1 Classe 2-a + par. 3.3.2 Classe 2-b), Classe 3 (par. 3.4 Interoperabilità).
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="p-3 rounded version-pill active" id="pill_PAD_2.0_ALLEGATO_2" onclick="selectRulesVersion('PAD_2.0_ALLEGATO_2')">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <strong class="text-primary">Regole Tecniche v. 2.0 — Allegato 2 Checklist</strong>
+                    <span class="badge bg-primary">71 requisiti</span>
+                  </div>
+                  <div class="small text-muted mt-1">
+                    Classe 1 (par. 2.1 Funzionali generali), Classe 2 (par. 2.2 Funzionali specifici), Classe 3 (par. 2.3 Interoperabilità PCP).
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- SEZIONE 1: DATI GENERALI -->
         <div class="card shadow-sm mb-4">
           <div class="card-header bg-white fw-bold text-primary">
@@ -115,19 +148,25 @@
         <!-- SEZIONE 2: NAVIGAZIONE TRA LE CLASSI 1, 2 E 3 -->
         <div class="card shadow-sm mb-4">
           <div class="card-header bg-white">
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
-              <span class="fw-bold text-primary">2. Compilazione Requisiti Tecnici (Classi 1, 2 e 3)</span>
-              <button type="button" class="btn btn-sm btn-outline-primary" id="addReqBtn">+ Aggiungi Requisito alla Classe Corrente</button>
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+              <span class="fw-bold text-primary" id="checklistBoxTitle">2. Checklist Requisiti (Classi 1, 2 e 3)</span>
+              <div class="d-flex gap-2">
+                <input type="text" class="form-control form-control-sm" id="searchInput" placeholder="Filtra per ID o testo..." style="width: 220px;" />
+                <select class="form-select form-select-sm" id="statusFilter" style="width: 170px;">
+                  <option value="ALL">Tutti gli esiti</option>
+                  <option value="SI">Solo SI</option>
+                  <option value="NO">Solo NO</option>
+                  <option value="NON_APPLICABILE">Solo NON APPLICABILE</option>
+                </select>
+              </div>
             </div>
 
             <!-- SELETTORE PILLOLE CLASSI 1-3 -->
-            <div class="row g-2" id="classSelectorGrid">
-              <!-- Popolato da JS -->
-            </div>
+            <div class="row g-2" id="classSelectorGrid"></div>
           </div>
 
           <div class="card-body">
-            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 pb-2 border-bottom gap-2">
               <h2 class="h6 mb-0 fw-bold text-dark" id="currentClassHeading"></h2>
               <div class="btn-group btn-group-sm">
                 <button type="button" class="btn btn-outline-secondary" id="prevClassBtn">&larr; Classe Precedente</button>
@@ -152,7 +191,7 @@
               <label class="form-check-label" for="declaration_accepted">
                 Consapevole delle sanzioni penali previste dall'art. 76 del D.P.R. 445/2000 in caso di dichiarazioni mendaci,
                 confermo con <strong>unica sottoscrizione telematica</strong> la veridicità di tutti i requisiti compilati
-                per le <strong>Classi 1, 2 e 3</strong> delle Regole Tecniche PAD 2.0 e richiedo il consolidamento crittografico
+                per le <strong>Classi 1, 2 e 3</strong> delle Regole Tecniche selezionate e richiedo il consolidamento crittografico
                 (RFC 8785 SHA-256) e la generazione del documento riepilogativo unico PDF/A-2b.
               </label>
             </div>
@@ -171,13 +210,19 @@
         </div>
         <div class="card-body">
           <div class="row g-3 mb-3">
-            <div class="col-md-6">
+            <div class="col-md-4">
+              <div class="p-3 bg-light border rounded">
+                <div class="small text-muted">Versione Regole Tecniche</div>
+                <div class="mono fw-bold text-primary" id="resRulesVer"></div>
+              </div>
+            </div>
+            <div class="col-md-4">
               <div class="p-3 bg-light border rounded">
                 <div class="small text-muted">ID Sottomissione Unica</div>
                 <div class="mono fw-bold" id="resSubId"></div>
               </div>
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
               <div class="p-3 bg-light border rounded">
                 <div class="small text-muted">Timestamp Sottoscrizione (UTC)</div>
                 <div class="mono fw-bold" id="resTimestamp"></div>
@@ -256,106 +301,235 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+  const JUSTIFICATION_REGEX = /^[A-Za-z0-9À-ÖØ-öø-ÿ\s.,;:()'\-\/]+$/;
   const CLASS_ORDER = ["CLASSE_1", "CLASSE_2", "CLASSE_3"];
-  const CLASS_LABELS = {
-    CLASSE_1: { short: "Classe 1", title: "Classe 1 — Accesso, Identità Digitale e Gestione" },
-    CLASSE_2: { short: "Classe 2", title: "Classe 2 — Gare, Offerte e Valutazione" },
-    CLASSE_3: { short: "Classe 3", title: "Classe 3 — Interoperabilità PDND, ANAC e FVOE" }
+
+  function makeReq(cls, id, section, description, defaultStatus = "SI", defaultJust = "") {
+    return {
+      certification_class: cls,
+      requirement_id: id,
+      section,
+      description,
+      compliance_status: defaultStatus,
+      justification: defaultJust,
+      evidence_references: []
+    };
+  }
+
+  // ============================================================================
+  // CATALOGO 1: REGOLE TECNICHE v. 1.0 DEL 01/06/2023 — CAPITOLO 3
+  // ============================================================================
+  function buildRT10Catalog() {
+    return {
+      labels: {
+        boxTitle: "2. Checklist Requisiti RT v. 1.0 (01/06/2023) — Capitolo 3",
+        summaryName: "RT v. 1.0 Cap. 3",
+        CLASSE_1: { short: "Classe 1 (10 req.)", title: "3.2 Requisiti derivanti dalle disposizioni del CAD e da norme di carattere generale (Classe 1)" },
+        CLASSE_2: { short: "Classe 2 (54 req.)", title: "3.3 Requisiti funzionali del ciclo di vita digitale dei contratti (Classe 2-a e Classe 2-b)" },
+        CLASSE_3: { short: "Classe 3 (8 req.)", title: "3.4 Requisiti di interoperabilità (Classe 3)" }
+      },
+      classes: {
+        CLASSE_1: [
+          makeReq("CLASSE_1", "[3.2-1.1]", "[3.2-1] Rispetto requisiti normativi", "Rispettare le disposizioni in materia di sicurezza informatica, in particolare i requisiti minimi di cui all'Allegato B del Regolamento ex art. 33-septies, comma 4, D.L. 179/2012 emesso dall'AGID e le ulteriori disposizioni dell'Agenzia per la Cybersicurezza Nazionale."),
+          makeReq("CLASSE_1", "[3.2-1.2]", "[3.2-1] Rispetto requisiti normativi", "Rispettare il d.lgs. 24 gennaio 2006, n. 36, in relazione ai dati e alle informazioni da gestire e rendere fruibili in formato aperto."),
+          makeReq("CLASSE_1", "[3.2-1.3]", "[3.2-1] Rispetto requisiti normativi", "Rispettare la legge 9 gennaio 2004, n. 4 in relazione alla semplificazione dell'accesso degli utenti e, in particolare, delle persone con disabilità agli strumenti informatici."),
+          makeReq("CLASSE_1", "[3.2-2.1]", "[3.2-2] Rispetto Linee Guida AGID", "Rispettare le Linee Guida sulla formazione, gestione e conservazione dei documenti informatici, emesse dall'AGID ai sensi del CAD."),
+          makeReq("CLASSE_1", "[3.2-2.2]", "[3.2-2] Rispetto Linee Guida AGID", "Rispettare le Linee Guida sull'accessibilità degli strumenti informatici, emesse dall'AGID ai sensi della legge 9 gennaio 2004, n. 4."),
+          makeReq("CLASSE_1", "[3.2-3.1]", "[3.2-3] Monitoraggio normativo e standard", "Monitorare costantemente la pubblicazione di norme, linee guida e regole tecniche al fine di garantire la conformità alle norme applicabili delle piattaforme e dei servizi da esse prestati."),
+          makeReq("CLASSE_1", "[3.2-3.2]", "[3.2-3] Monitoraggio normativo e standard", "Operare in linea con quanto previsto da standard e best practice come ISO/IEC 20000-1, ISO 9001:2015 e ISO/IEC 27001."),
+          makeReq("CLASSE_1", "[3.2-4.1]", "[3.2-4] Obblighi dei Gestori delle piattaforme", "Utilizzare esclusivamente Piattaforme cui sia stato rilasciato il Certificato AGID secondo quanto stabilito dall'articolo 26, comma 2 del Codice e presenti nell'apposito registro tenuto dall'ANAC."),
+          makeReq("CLASSE_1", "[3.2-4.2]", "[3.2-4] Obblighi dei Gestori delle piattaforme", "Configurare e gestire le piattaforme in conformità a quanto previsto nel Capitolo 5 delle Regole tecniche v. 1.0 ed alle istruzioni fornite dal Titolare."),
+          makeReq("CLASSE_1", "[3.2-5]", "[3.2-5] Separazione organizzativa", "Nel caso in cui il Titolare ed il Gestore della piattaforma siano il medesimo soggetto, garantire una separazione organizzativa interna che consenta di attribuire le responsabilità individuate delle Regole tecniche ai ruoli di Gestore e Titolare.")
+        ],
+        CLASSE_2: [
+          // Classe 2-a (par. 3.3.1)
+          makeReq("CLASSE_2", "[3.3.1.1-1]", "[3.3.1.1] Classe 2-a: Accesso digitale alla piattaforma", "La piattaforma deve consentire l'identificazione degli utenti tramite i meccanismi di identificazione elettronica SPID e CIE."),
+          makeReq("CLASSE_2", "[3.3.1.1-2]", "[3.3.1.1] Classe 2-a: Accesso digitale alla piattaforma", "La piattaforma deve consentire l'identificazione elettronica degli utenti anche tramite altri meccanismi, in conformità alla normativa vigente. In particolare, per gli utenti europei, la piattaforma dovrebbe utilizzare le funzionalità del nodo eIDAS italiano [FICEP]."),
+          makeReq("CLASSE_2", "[3.3.1.1-3]", "[3.3.1.1] Classe 2-a: Accesso digitale alla piattaforma", "I meccanismi di autenticazione ulteriori di cui al [3.3.1.1-2] resi disponibili dalla piattaforma devono essere classificati dal Titolare secondo una propria valutazione, rispetto alle definizioni di livello di garanzia dello standard ISO/IEC 29115 (LoA2, LoA3 o LoA4)."),
+          makeReq("CLASSE_2", "[3.3.1.1-4]", "[3.3.1.1] Classe 2-a: Accesso digitale alla piattaforma", "La piattaforma deve garantire l'univocità del soggetto identificato indipendentemente dal meccanismo di identificazione elettronica utilizzato."),
+          makeReq("CLASSE_2", "[3.3.1.1-5]", "[3.3.1.1] Classe 2-a: Accesso digitale alla piattaforma", "L'identificazione elettronica dell'utente deve essere garantita al momento dell'accesso e rimane valida fino al termine della sessione di lavoro (es. eventuale integrazione con il sistema di single sign on dell'ente) fermo restando il rispetto dei requisiti di sicurezza."),
+          makeReq("CLASSE_2", "[3.3.1.2-1]", "[3.3.1.2] Classe 2-a: Registrazione, profilazione e delega", "La piattaforma deve prevedere un sistema di profilazione che consenta di associare un profilo applicativo alle singole utenze delle rispettive organizzazioni: Stazione Appaltante, Operatore Economico, Gestore della piattaforma."),
+          makeReq("CLASSE_2", "[3.3.1.2-2]", "[3.3.1.2] Classe 2-a: Registrazione, profilazione e delega", "La piattaforma deve consentire di associare il livello di garanzia minimo richiesto alle singole funzioni applicative o a loro aggregazioni logiche."),
+          makeReq("CLASSE_2", "[3.3.1.2-3]", "[3.3.1.2] Classe 2-a: Registrazione, profilazione e delega", "La piattaforma deve prevedere in relazione alla Stazione appaltante un profilo applicativo per il ruolo RUP, di cui all'articolo 15 del Codice, e dovrebbe rendere disponibili funzioni di creazione e revoca di ulteriori profili con specifiche deleghe in relazione alla gestione del ciclo di vita dei contratti e all'accesso del FVOE."),
+          makeReq("CLASSE_2", "[3.3.1.2-4]", "[3.3.1.2] Classe 2-a: Registrazione, profilazione e delega", "La piattaforma deve prevedere, ove applicabili, profili applicativi per i ruoli di Direttore dell'esecuzione o Direttore dei Lavori, Punto ordinante, Punto istruttore, Presidente di Commissione, deve consentire di associare allo stesso utente ruoli diversi e può rendere disponibili funzioni di creazione e revoca di ulteriori profili applicativi."),
+          makeReq("CLASSE_2", "[3.3.1.2-5]", "[3.3.1.2] Classe 2-a: Registrazione, profilazione e delega", "La piattaforma deve consentire al Gestore, e può consentire al RUP o al suo delegato, di conoscere il dettaglio di ogni profilo applicativo attribuito a ciascun utente in funzione del suo ruolo, i privilegi associati ad ogni ruolo applicativo e tutte le associazioni utente-profilo."),
+          makeReq("CLASSE_2", "[3.3.1.2-6]", "[3.3.1.2] Classe 2-a: Registrazione, profilazione e delega", "La piattaforma deve prevedere in relazione all'Operatore Economico un profilo applicativo per il ruolo di legale rappresentante o suo delegato e può rendere disponibili funzioni di creazione e revoca di ulteriori profili applicativi."),
+          makeReq("CLASSE_2", "[3.3.1.2-7]", "[3.3.1.2] Classe 2-a: Registrazione, profilazione e delega", "La piattaforma deve prevedere in relazione al Gestore il profilo applicativo di amministratore di sistema (ADS) della piattaforma e può rendere disponibili funzioni di creazione e revoca di ulteriori profili applicativi con specifiche funzioni amministrative individuate dal Gestore."),
+          makeReq("CLASSE_2", "[3.3.1.3-1]", "[3.3.1.3] Classe 2-a: Tracciabilità", "La piattaforma deve gestire un Registro di sistema, costituito da uno o più log, che garantisce la registrazione di ogni accesso (utente e profilo applicativo) e degli eventi significativi in relazione al ciclo di vita del contratto."),
+          makeReq("CLASSE_2", "[3.3.1.3-2]", "[3.3.1.3] Classe 2-a: Tracciabilità", "Per ogni evento registrato nel Registro di sistema la piattaforma deve riportare data e ora e, ove applicabili nel contesto dell'evento, i dati identificativi del soggetto fisico o giuridico o del dispositivo, la singola operazione effettuata con le informazioni necessarie alla sua contestualizzazione, l'indirizzo IP di provenienza e altre informazioni ritenute utili."),
+          makeReq("CLASSE_2", "[3.3.1.3-3]", "[3.3.1.3] Classe 2-a: Tracciabilità", "La piattaforma deve garantire l'inalterabilità del Registro di sistema e la possibilità di verifica della sua integrità."),
+          makeReq("CLASSE_2", "[3.3.1.3-4]", "[3.3.1.3] Classe 2-a: Tracciabilità", "La piattaforma deve produrre estratti del Registro di sistema con le informazioni raccolte per ogni singola procedura ed allegare tale estratto al relativo fascicolo di gara, nonché realizzare estratti relativi ad un periodo temporale determinabile dal Gestore del Sistema."),
+          makeReq("CLASSE_2", "[3.3.1.3-5]", "[3.3.1.3] Classe 2-a: Tracciabilità", "Le piattaforme devono avere la capacità di mantenere per due anni le informazioni presenti nel Registro di sistema, salvo differenti accordi con la SA presenti nell'accordo contrattuale di cui al paragrafo 5.1."),
+          makeReq("CLASSE_2", "[3.3.1.4-1.1]", "[3.3.1.4] Classe 2-a: Comunicazioni digitali", "Implementare un'area specifica di comunicazione tra SA e OE in relazione alla procedura e tracciare nel Registro di sistema ogni evento di invio e ricezione."),
+          makeReq("CLASSE_2", "[3.3.1.4-1.2]", "[3.3.1.4] Classe 2-a: Comunicazioni digitali", "Conservare nel fascicolo di gara ogni comunicazione scambiata nell'area specifica tra SA e OE."),
+          makeReq("CLASSE_2", "[3.3.1.4-2]", "[3.3.1.4] Classe 2-a: Comunicazioni digitali", "La piattaforma deve consentire alle stazioni appaltanti di inserire nel fascicolo di gara eventuali comunicazioni tra OE e SA avvenute su canali di comunicazione diversi dalla piattaforma, tra cui la mail e la posta certificata, tracciando l'operazione nel Registro di sistema."),
+          makeReq("CLASSE_2", "[3.3.1.4-3]", "[3.3.1.4] Classe 2-a: Comunicazioni digitali", "La piattaforma deve dichiarare esplicitamente a tutti gli utenti coinvolti dove avvengono le comunicazioni che hanno rilevanza in relazione alla procedura e richiedere i consensi necessari."),
+          makeReq("CLASSE_2", "[3.3.1.4-4]", "[3.3.1.4] Classe 2-a: Comunicazioni digitali", "La piattaforma può prevedere ulteriori meccanismi di notifica indicando in modo chiaro quale sia il canale che produce gli effetti di comunicazione."),
+          // Classe 2-b (par. 3.3.2)
+          makeReq("CLASSE_2", "[3.3.2.1-1]", "[3.3.2.1] Classe 2-b: a) Redazione o acquisizione atti nativi digitali", "La piattaforma deve garantire la redazione o acquisizione degli atti in formato nativo digitale in tutte le attività del ciclo di vita del contratto previste nel Quadro sinottico, nel rispetto del paragrafo 2.1.1 delle Linee Guida [LG_DOC_INF], dell'allegato 2 (formati) e dell'allegato 5 (metadati)."),
+          makeReq("CLASSE_2", "[3.3.2.1-2]", "[3.3.2.1] Classe 2-b: a) Redazione o acquisizione atti nativi digitali", "La piattaforma deve dichiarare all'utente le dimensioni massime e i formati acquisibili dei file."),
+          makeReq("CLASSE_2", "[3.3.2.1-3]", "[3.3.2.1] Classe 2-b: a) Redazione o acquisizione atti nativi digitali", "La piattaforma può indicare limitazioni di formato per ragioni di sicurezza, ad esempio in relazione ai codici eseguibili."),
+          makeReq("CLASSE_2", "[3.3.2.1-4]", "[3.3.2.1] Classe 2-b: a) Redazione o acquisizione atti nativi digitali", "La piattaforma deve consentire l'acquisizione di documenti con firma o sigillo elettronico. Il mancato riconoscimento di una specifica forma di firma o sigillo non deve impedire l'acquisizione del documento."),
+          makeReq("CLASSE_2", "[3.3.2.1-5]", "[3.3.2.1] Classe 2-b: a) Redazione o acquisizione atti nativi digitali", "La piattaforma deve specificare per quali formati, nell'ambito del rispetto del requisito [3.3.2.1-4], effettua la validazione di firme e sigilli elettronici."),
+          makeReq("CLASSE_2", "[3.3.2.1-6]", "[3.3.2.1] Classe 2-b: a) Redazione o acquisizione atti nativi digitali", "La piattaforma deve fornire indicazioni chiare sul motivo in caso di mancata accettazione dell'acquisizione di un documento (es. superamento limite dimensionale, errore di validazione della firma, ecc.)."),
+          makeReq("CLASSE_2", "[3.3.2.1-7]", "[3.3.2.1] Classe 2-b: a) Redazione o acquisizione atti nativi digitali", "La piattaforma può rendere disponibili interfacce API con cui scambiare i dati, al fine dell'acquisizione dei documenti fermo restando il rispetto dei requisiti di accesso (par 3.3.1.1) e profilazione (par. 3.3.1.2)."),
+          makeReq("CLASSE_2", "[3.3.2.2-1]", "[3.3.2.2] Classe 2-b: c) Accesso elettronico documentazione di gara", "La piattaforma deve rendere disponibili dati e informazioni che raccoglie o genera nelle varie attività del ciclo di vita della gara nel rispetto dei vincoli prestabiliti dal Codice."),
+          makeReq("CLASSE_2", "[3.3.2.2-1.1]", "[3.3.2.2] Classe 2-b: c) Accesso elettronico documentazione di gara", "Prima di autorizzare l'accesso a dati ed informazioni relativamente alla documentazione di gara, identificare il soggetto che richiede l'accesso nel rispetto dei requisiti di cui al paragrafo 3.3.1.1 Accesso digitale alla piattaforma."),
+          makeReq("CLASSE_2", "[3.3.2.2-1.2]", "[3.3.2.2] Classe 2-b: c) Accesso elettronico documentazione di gara", "Associare eventuali profili applicativi e deleghe validi per tale soggetto al momento dell'accesso, nel rispetto dei requisiti di cui al paragrafo 3.3.1.2 di Registrazione, profilazione e delega."),
+          makeReq("CLASSE_2", "[3.3.2.2-1.3]", "[3.3.2.2] Classe 2-b: c) Accesso elettronico documentazione di gara", "Verificare i diritti di accesso in relazione ai profili/deleghe validi e alla attività che il soggetto può svolgere nel rispetto delle limitazioni previste dal Codice."),
+          makeReq("CLASSE_2", "[3.3.2.2-1.4]", "[3.3.2.2] Classe 2-b: c) Accesso elettronico documentazione di gara", "Tracciare tutti gli accessi, nel rispetto dei requisiti del paragrafo 3.3.1.3 Tracciabilità."),
+          makeReq("CLASSE_2", "[3.3.2.2-3]", "[3.3.2.2] Classe 2-b: c) Accesso elettronico documentazione di gara", "Nel caso di oscuramento di parti dell'offerta ai sensi dell'articolo 36 del Codice, la piattaforma deve gestire il collegamento coi documenti non oscurati ed i diritti di accesso corrispondenti."),
+          makeReq("CLASSE_2", "[3.3.2.3-1]", "[3.3.2.3] Classe 2-b: d) Presentazione del DGUE digitale", "La piattaforma deve garantire la redazione o acquisizione del DGUE di cui al Regolamento di esecuzione (UE) 2016/7 nell'attività di pubblicazione della procedura di gara nel formato definito dalle linee guida AGID basato sul formato strutturato XML conforme al modello dati ESPD-EDM ver 2.1.1."),
+          makeReq("CLASSE_2", "[3.3.2.4-1]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "La piattaforma deve fornire all'OE schemi e moduli per la formazione dell'offerta o funzioni di acquisizione dei documenti dell'offerta."),
+          makeReq("CLASSE_2", "[3.3.2.4-2]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "La piattaforma può rendere disponibili interfacce API per l'acquisizione della documentazione dell'offerta in aggiunta a quanto previsto al punto [3.3.2.4-1] fermo restando il rispetto dei requisiti di accesso (par 3.3.1.1) e profilazione (par. 3.3.1.2)."),
+          makeReq("CLASSE_2", "[3.3.2.4-3]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "La piattaforma deve fornire funzioni di tracciatura relativamente all'istante di acquisizione."),
+          makeReq("CLASSE_2", "[3.3.2.4-4]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "La piattaforma deve rendere riservato (non leggibile) il contenuto dei documenti che compongono l'offerta impedendo la leggibilità del contenuto a chiunque, fino al giorno fissato per l'apertura delle offerte."),
+          makeReq("CLASSE_2", "[3.3.2.4-5]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "La piattaforma deve consentire l'acquisizione di integrazioni o rettifiche dell'offerta, nei casi previsti dal Codice."),
+          makeReq("CLASSE_2", "[3.3.2.4-6]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "La piattaforma deve consentire di raggruppare la documentazione che compone l'offerta in insiemi logici, denominati Buste, e deve gestire almeno Buste con i documenti che costituiscono l'offerta tecnica, l'offerta economica e la documentazione amministrativa."),
+          makeReq("CLASSE_2", "[3.3.2.4-7]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "La piattaforma deve consentire di procedere separatamente all'apertura delle Buste della documentazione amministrativa, dell'offerta tecnica e dell'offerta economica."),
+          makeReq("CLASSE_2", "[3.3.2.4-8]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "La piattaforma deve consentire di associare al soggetto formalmente autorizzato all'apertura delle Buste il profilo applicativo che abilita tale funzione."),
+          makeReq("CLASSE_2", "[3.3.2.4-9]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "Dopo l'apertura di ciascuna Busta, la piattaforma deve consentire l'accesso al contenuto della Busta stessa solo ai soggetti formalmente autorizzati."),
+          makeReq("CLASSE_2", "[3.3.2.4-10.1]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "Tracciare nel Registro di sistema l'assegnazione e la revoca dei profili applicativi che consentono l'apertura delle Buste."),
+          makeReq("CLASSE_2", "[3.3.2.4-10.2]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "Tracciare nel Registro di sistema l'assegnazione e la revoca dei profili applicativi che consentono la possibilità di accedere al contenuto di ogni Busta dopo la sua apertura con l'indicazione del soggetto cui il profilo si riferisce."),
+          makeReq("CLASSE_2", "[3.3.2.4-10.3]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "Tracciare nel Registro di sistema l'evento di apertura di ogni Busta ed ogni evento di accesso al relativo contenuto con l'indicazione del soggetto cui tali eventi si riferiscono."),
+          makeReq("CLASSE_2", "[3.3.2.4-11]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "La piattaforma deve consentire di rendere distinguibili tra loro i soggetti che hanno rispettivamente il diritto di apertura delle Buste ed accesso al relativo contenuto e il diritto di gestione/trattamento del Registro di sistema, fermo restando il requisito di immodificabilità del Registro di sistema."),
+          makeReq("CLASSE_2", "[3.3.2.5-1]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "La piattaforma deve predisporre le informazioni necessarie per la conservazione a norma del fascicolo di gara secondo le Linee Guida sulla formazione, gestione e conservazione dei documenti informatici e i relativi allegati."),
+          makeReq("CLASSE_2", "[3.3.2.5-2]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "Predisporre i metadati obbligatori per la documentazione di gara in conformità con l'allegato 5 Metadati delle citate Linee Guida, con l'esclusione dei metadati che dipendono dal piano di classificazione adottato dalla SA ai sensi dell'art. 64 del D.P.R. 445/2000."),
+          makeReq("CLASSE_2", "[3.3.2.5-3.1]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "Acquisire l'identificativo persistente idAppalto relativo al fascicolo di gara tramite l'interazione coi servizi infrastrutturali di cui al requisito [3.4-5.1]."),
+          makeReq("CLASSE_2", "[3.3.2.5-3.2]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "Acquisire l'identificativo persistente CIG relativo al fascicolo di gara tramite l'interazione coi servizi infrastrutturali di cui al requisito [3.4-5.1]."),
+          makeReq("CLASSE_2", "[3.3.2.5-4]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "La piattaforma deve consentire la generazione, la visualizzazione e l'esportazione del Fascicolo in qualunque momento del ciclo di vita del contratto, con le limitazioni indicate in riferimento al paragrafo 3.3.2.2."),
+          makeReq("CLASSE_2", "[3.3.2.5-5]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "La piattaforma deve consentire l'inserimento e l'estrazione nel fascicolo di documenti o insiemi di documenti che sono stati formati esternamente alla piattaforma."),
+          makeReq("CLASSE_2", "[3.3.2.5-6]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "La piattaforma può rendere disponibili interfacce API per le funzioni previste ai requisiti [3.3.2.5-4], ferme restando le limitazioni ivi indicate e il rispetto dei requisiti di accesso (par 3.3.1.1) e profilazione (par. 3.3.1.2)."),
+          makeReq("CLASSE_2", "[3.3.2.5-7]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "La piattaforma deve consentire la cancellazione del fascicolo di gara a seguito di richiesta del RUP con un meccanismo di controllo forte (esempio: conferma sia da parte del RUP che dell'ADS o ruolo del Gestore espressamente delegato)."),
+          makeReq("CLASSE_2", "[3.3.2.5-8]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "Gli eventi di cui ai punti [3.3.2.5-4], [3.3.2.5-5], [3.3.2.5-6] e [3.3.2.5-7] devono essere tracciati nel Registro di sistema.")
+        ],
+        CLASSE_3: [
+          makeReq("CLASSE_3", "[3.4-1]", "[3.4] Requisiti di interoperabilità (Classe 3)", "La piattaforma deve essere conforme al modello di interoperabilità delle pubbliche amministrazioni (MoDI) definito dalle Linee Guida [LG_INTER_TEC], [LG_SIC_INTER] e fondato sulla PDND interoperabilità ex art. 50-ter comma 2 del CAD rispettando le [LG_PDND_INTER]."),
+          makeReq("CLASSE_3", "[3.4-2]", "[3.4] Requisiti di interoperabilità (Classe 3)", "La piattaforma deve identificare la persona fisica che effettua operazioni sulla piattaforma che comportano l'utilizzo di e-service ANAC tramite SPID o CIE, o altro mezzo di identificazione elettronica notificato a norma dell'articolo 9 del Regolamento [eIDAS]."),
+          makeReq("CLASSE_3", "[3.4-3]", "[3.4] Requisiti di interoperabilità (Classe 3)", "La piattaforma deve effettuare le richieste agli e-service ANAC applicando i pattern previsti nelle Linee guida sull'interoperabilità tecnica delle Pubbliche Amministrazioni [LG_INTER_TEC], al fine di indicare almeno l'utente che sta eseguendo operazioni sulla piattaforma e il livello di garanzia associato all'identità digitale dello stesso utente."),
+          makeReq("CLASSE_3", "[3.4-4]", "[3.4] Requisiti di interoperabilità (Classe 3)", "Se l'e-service ANAC richiamato restituisce, per una specifica operazione, l'evidenza dell'esigenza di un livello di garanzia più elevato di quello dichiarato dalla piattaforma in relazione all'utente che sta operando, la piattaforma deve provvedere alla ri-identificazione dell'utente assicurando un livello di garanzia almeno equivalente."),
+          makeReq("CLASSE_3", "[3.4-5.1]", "[3.4-5] Interazione con e-service ANAC tramite PDND", "Nelle attività di programmazione e pubblicazione creare l'appalto ed acquisire i relativi codici identificativi ad esso associati."),
+          makeReq("CLASSE_3", "[3.4-5.2]", "[3.4-5] Interazione con e-service ANAC tramite PDND", "Garantire la trasmissione dei dati e documenti necessari per l'aggiornamento della BDNCP (articolo 22, comma 2, lettera b) del Codice)."),
+          makeReq("CLASSE_3", "[3.4-5.3]", "[3.4-5] Interazione con e-service ANAC tramite PDND", "Garantire l'interoperabilità con il FVOE (articolo 22, comma 2, lettera d) del Codice) gestendo la richiesta ed il recupero dei documenti necessari per le verifiche da parte della SA."),
+          makeReq("CLASSE_3", "[3.4-5.4]", "[3.4-5] Interazione con e-service ANAC tramite PDND", "Nelle attività di pubblicazione, affidamento ed esecuzione, gestire l'invio delle informazioni e della relativa documentazione a supporto del Controllo tecnico, contabile e amministrativo dei contratti in fase di esecuzione e gestione delle garanzie (articolo 22, comma 2, lettera g) del Codice).")
+        ]
+      }
+    };
+  }
+
+  // ============================================================================
+  // CATALOGO 2: REGOLE TECNICHE v. 2.0 — ALLEGATO 2 CHECKLIST
+  // ============================================================================
+  function buildRT20Catalog() {
+    return {
+      labels: {
+        boxTitle: "2. Checklist Requisiti RT v. 2.0 — Allegato 2",
+        summaryName: "RT v. 2.0 Allegato 2",
+        CLASSE_1: { short: "Classe 1 (23 req.)", title: "2.1 Checklist per i requisiti di Classe 1 — Requisiti funzionali generali" },
+        CLASSE_2: { short: "Classe 2 (38 req.)", title: "2.2 Checklist per i requisiti di Classe 2 — Requisiti funzionali specifici" },
+        CLASSE_3: { short: "Classe 3 (10 req.)", title: "2.3 Checklist per i requisiti di Classe 3 — Requisiti di interoperabilità PCP" }
+      },
+      classes: {
+        CLASSE_1: [
+          makeReq("CLASSE_1", "[3.3.1.1-1]", "[3.3.1.1] Accesso digitale alla piattaforma", "La piattaforma deve consentire l'identificazione degli utenti tramite i meccanismi di identificazione elettronica SPID e CIE."),
+          makeReq("CLASSE_1", "[3.3.1.1-2]", "[3.3.1.1] Accesso digitale alla piattaforma", "La piattaforma deve consentire l'identificazione elettronica degli utenti anche tramite meccanismi aggiuntivi rispetto al requisito [3.3.1.1-1], in conformità alla normativa vigente: a) nodo eIDAS italiano (FICEP) e portafoglio europeo di identità digitale (EUDI Wallet); b) meccanismi LoA 2, LoA 3 o LoA 4 previa valutazione del rischio per operatori di Paesi terzi o casi eccezionali motivati."),
+          makeReq("CLASSE_1", "[3.3.1.1-3]", "[3.3.1.1] Accesso digitale alla piattaforma", "I meccanismi di autenticazione di cui al [3.3.1.1-2] lettera b) resi disponibili dalla piattaforma devono essere classificati dal Gestore secondo una propria valutazione rispetto allo standard ISO/IEC 29115 (LoA 2 singolo fattore, LoA 3 fattore multiplo robusto, LoA 4 fattore multiplo con dispositivi hardware tamper-resistant)."),
+          makeReq("CLASSE_1", "[3.3.1.1-4]", "[3.3.1.1] Accesso digitale alla piattaforma", "La piattaforma deve garantire l'univocità del soggetto identificato indipendentemente dal meccanismo di identificazione elettronica utilizzato."),
+          makeReq("CLASSE_1", "[3.3.1.1-5]", "[3.3.1.1] Accesso digitale alla piattaforma", "L'identificazione elettronica dell'utente deve essere garantita al momento dell'accesso e rimane valida fino al termine della sessione di lavoro (es. eventuale integrazione con il sistema di single sign on dell'ente) fermo restando il rispetto dei requisiti di sicurezza."),
+          makeReq("CLASSE_1", "[3.3.1.2-1]", "[3.3.1.2] Registrazione, profilazione e delega", "La piattaforma deve prevedere un sistema di profilazione che consenta di associare un profilo applicativo alle singole utenze delle rispettive organizzazioni: Stazione Appaltante, Operatore Economico."),
+          makeReq("CLASSE_1", "[3.3.1.2-2]", "[3.3.1.2] Registrazione, profilazione e delega", "La piattaforma deve consentire di associare il livello di garanzia minimo richiesto alle singole funzioni applicative o a loro aggregazioni logiche."),
+          makeReq("CLASSE_1", "[3.3.1.2-3]", "[3.3.1.2] Registrazione, profilazione e delega", "La piattaforma deve prevedere in relazione alla Stazione appaltante un profilo applicativo per il ruolo RUP, di cui all'articolo 15 del Codice, e dovrebbe rendere disponibili funzioni di creazione e revoca di ulteriori profili con specifiche deleghe in relazione alla gestione del ciclo di vita dei contratti e all'accesso del FVOE."),
+          makeReq("CLASSE_1", "[3.3.1.2-4]", "[3.3.1.2] Registrazione, profilazione e delega", "La piattaforma deve prevedere, ove applicabili, profili applicativi per i ruoli di Direttore dell'esecuzione o Direttore dei Lavori, Punto ordinante, Punto istruttore, Presidente di Commissione, deve consentire di associare allo stesso utente ruoli diversi e può rendere disponibili funzioni di creazione e revoca di ulteriori profili applicativi."),
+          makeReq("CLASSE_1", "[3.3.1.2-5]", "[3.3.1.2] Registrazione, profilazione e delega", "La piattaforma deve consentire all'Amministratore di Sistema (ADS) e può consentire al RUP o al suo delegato, di conoscere il dettaglio di ogni profilo applicativo attribuito a ciascun utente in funzione del suo ruolo, i privilegi associati ad ogni ruolo applicativo e tutte le associazioni utente-profilo."),
+          makeReq("CLASSE_1", "[3.3.1.2-6]", "[3.3.1.2] Registrazione, profilazione e delega", "La piattaforma deve prevedere in relazione all'Operatore Economico un profilo applicativo per il ruolo di legale rappresentante o suo delegato e può rendere disponibili funzioni di creazione e revoca di ulteriori profili applicativi."),
+          makeReq("CLASSE_1", "[3.3.1.2-7]", "[3.3.1.2] Registrazione, profilazione e delega", "La piattaforma deve prevedere il profilo applicativo di amministratore di sistema (ADS) della piattaforma e può rendere disponibili funzioni di creazione e revoca di ulteriori profili applicativi con specifiche funzioni amministrative individuate dal Gestore."),
+          makeReq("CLASSE_1", "[3.3.1.3-1]", "[3.3.1.3] Tracciabilità", "La piattaforma deve gestire un Registro di sistema che garantisce la registrazione di ogni accesso (utente, profilo applicativo, IP di provenienza) e degli eventi significativi in relazione al ciclo di vita del contratto."),
+          makeReq("CLASSE_1", "[3.3.1.3-2]", "[3.3.1.3] Tracciabilità", "Per ogni evento registrato nel Registro di sistema la piattaforma deve riportare data e ora, identificativo della PAD come riportato nel Registro delle piattaforme certificate e, ove disponibili, i dati identificativi del soggetto/dispositivo, la singola operazione effettuata (CIG, id contratto BDNCP) e altre informazioni utili."),
+          makeReq("CLASSE_1", "[3.3.1.3-3]", "[3.3.1.3] Tracciabilità", "La piattaforma deve garantire l'inalterabilità del Registro di sistema e la possibilità di verifica della sua integrità."),
+          makeReq("CLASSE_1", "[3.3.1.3-4]", "[3.3.1.3] Tracciabilità", "La piattaforma deve produrre estratti del Registro di sistema con le informazioni raccolte per ogni singola procedura ed allegare tale estratto al relativo fascicolo di gara, nonché realizzare estratti relativi ad un periodo temporale determinabile dal Gestore del Sistema."),
+          makeReq("CLASSE_1", "[3.3.1.3-5]", "[3.3.1.3] Tracciabilità", "Le piattaforme devono mantenere integralmente per due anni il Registro di sistema, salvo la conservazione degli estratti di cui al requisito [3.3.1.3-4] che segue le regole di conservazione del fascicolo di gara ed eventuali ulteriori estensioni concordate con la SA."),
+          makeReq("CLASSE_1", "[3.3.1.4-1.1]", "[3.3.1.4] Comunicazioni digitali", "Implementare un'area specifica di comunicazione tra SA e OE in relazione alla procedura. La piattaforma deve tracciare nel Registro di sistema ogni evento di invio e ricezione."),
+          makeReq("CLASSE_1", "[3.3.1.4-1.2]", "[3.3.1.4] Comunicazioni digitali", "La piattaforma deve conservare nel fascicolo di gara ogni comunicazione."),
+          makeReq("CLASSE_1", "[3.3.1.4-2]", "[3.3.1.4] Comunicazioni digitali", "La piattaforma deve consentire alle stazioni appaltanti di inserire nel fascicolo di gara eventuali comunicazioni tra OE e SA avvenute su canali di comunicazione diversi dalla piattaforma, tra cui la email e la posta certificata, tracciando l'operazione nel Registro di sistema."),
+          makeReq("CLASSE_1", "[3.3.1.4-3]", "[3.3.1.4] Comunicazioni digitali", "La piattaforma deve dichiarare esplicitamente a tutti gli utenti coinvolti dove avvengono le comunicazioni che hanno rilevanza in relazione alla procedura e richiedere i consensi necessari."),
+          makeReq("CLASSE_1", "[3.3.1.4-4]", "[3.3.1.4] Comunicazioni digitali", "La piattaforma può prevedere ulteriori meccanismi di notifica indicando in modo chiaro quale sia il canale che produce gli effetti di comunicazione.")
+        ],
+        CLASSE_2: [
+          makeReq("CLASSE_2", "[3.3.2.1-1.1]", "[3.3.2.1] Redazione o acquisizione atti nativi digitali", "Garantire la redazione o acquisizione degli atti in formato nativo digitale nel rispetto del paragrafo 2.1.1, allegato 2 (formati) e allegato 5 (metadati) delle Linee Guida sulla formazione, gestione e conservazione dei documenti informatici, incluse le modalità BIM ex art. 43 del Codice, senza supporto a originali analogici."),
+          makeReq("CLASSE_2", "[3.3.2.1-1.2]", "[3.3.2.1] Redazione o acquisizione atti nativi digitali", "Per ogni atto redatto o acquisito con le modalità indicate nel requisito [3.3.2.1-1.1], la piattaforma deve effettuare una registrazione sul Registro di sistema conformemente a quanto previsto nel [3.3.2.5-8]."),
+          makeReq("CLASSE_2", "[3.3.2.1-1.3]", "[3.3.2.1] Redazione o acquisizione atti nativi digitali", "Rendere disponibile un servizio pubblico, privo di autenticazione, che consenta di attestare se un documento è stato oggetto di trattamento da parte della PAD basandosi unicamente sull'impronta del documento sottoposto a verifica, tracciando ogni richiesta nel Registro di sistema."),
+          makeReq("CLASSE_2", "[3.3.2.1-2]", "[3.3.2.1] Redazione o acquisizione atti nativi digitali", "La piattaforma deve dichiarare all'utente le dimensioni massime e i formati acquisibili dei file."),
+          makeReq("CLASSE_2", "[3.3.2.1-3]", "[3.3.2.1] Redazione o acquisizione atti nativi digitali", "La piattaforma può indicare limitazioni di formato per ragioni di sicurezza, ad esempio in relazione ai codici eseguibili."),
+          makeReq("CLASSE_2", "[3.3.2.1-4]", "[3.3.2.1] Redazione o acquisizione atti nativi digitali", "La piattaforma deve consentire l'acquisizione di documenti con firma o sigillo elettronico. Il mancato riconoscimento di una specifica forma di firma o sigillo non deve impedire l'acquisizione del documento."),
+          makeReq("CLASSE_2", "[3.3.2.1-5]", "[3.3.2.1] Redazione o acquisizione atti nativi digitali", "La piattaforma deve specificare per quali formati, nell'ambito del rispetto del requisito [3.3.2.1-4], effettua la validazione di firme e sigilli elettronici."),
+          makeReq("CLASSE_2", "[3.3.2.1-6]", "[3.3.2.1] Redazione o acquisizione atti nativi digitali", "La piattaforma deve fornire indicazioni chiare sul motivo in caso di mancata accettazione dell'acquisizione di un documento (es. superamento limite dimensionale, errore di validazione della firma, ecc.)."),
+          makeReq("CLASSE_2", "[3.3.2.1-7]", "[3.3.2.1] Redazione o acquisizione atti nativi digitali", "La piattaforma può rendere disponibili interfacce API con cui scambiare i dati, al fine dell'acquisizione dei documenti fermo restando il rispetto dei requisiti di accesso [3.3.1.1] e profilazione [3.3.1.2]."),
+          makeReq("CLASSE_2", "[3.3.2.2-1]", "[3.3.2.2] Accesso elettronico alla documentazione di gara", "La piattaforma deve rendere disponibili dati e informazioni che raccoglie o genera nelle varie attività del ciclo di vita della gara nel rispetto dei vincoli prestabiliti dal Codice."),
+          makeReq("CLASSE_2", "[3.3.2.2-2.1]", "[3.3.2.2] Accesso elettronico alla documentazione di gara", "Prima di autorizzare l'accesso a dati ed informazioni relativamente alla documentazione di gara, identificare il soggetto che richiede l'accesso nel rispetto del requisito [3.3.1.1] Accesso digitale alla piattaforma."),
+          makeReq("CLASSE_2", "[3.3.2.2-2.2]", "[3.3.2.2] Accesso elettronico alla documentazione di gara", "Associare eventuali profili applicativi e deleghe validi per tale soggetto al momento dell'accesso, nel rispetto del requisito [3.3.1.2] Registrazione, profilazione e delega."),
+          makeReq("CLASSE_2", "[3.3.2.2-2.3]", "[3.3.2.2] Accesso elettronico alla documentazione di gara", "Verificare i diritti di accesso in relazione ai profili/deleghe validi e alle attività che il soggetto può svolgere nel rispetto delle limitazioni previste dal Codice."),
+          makeReq("CLASSE_2", "[3.3.2.2-2.4]", "[3.3.2.2] Accesso elettronico alla documentazione di gara", "Tracciare tutti gli accessi, nel rispetto del requisito [3.3.1.3] Tracciabilità."),
+          makeReq("CLASSE_2", "[3.3.2.2-3]", "[3.3.2.2] Accesso elettronico alla documentazione di gara", "Nel caso di oscuramento di parti dell'offerta ai sensi dell'articolo 36 del Codice, la piattaforma deve gestire il collegamento coi documenti non oscurati ed i diritti di accesso corrispondenti."),
+          makeReq("CLASSE_2", "[3.3.2.3-1]", "[3.3.2.3] Presentazione del DGUE in formato digitale", "La piattaforma deve garantire la redazione o acquisizione del DGUE di cui al Regolamento di esecuzione (UE) 2016/7 secondo il formato definito nelle Specifiche tecniche per la definizione del DGUE elettronico italiano eDGUE-IT pubblicate su GitHub di AGID."),
+          makeReq("CLASSE_2", "[3.3.2.4-1]", "[3.3.2.4] Presentazione delle offerte", "La piattaforma deve fornire all'OE schemi e moduli per la formazione dell'offerta o funzioni di acquisizione dei documenti dell'offerta."),
+          makeReq("CLASSE_2", "[3.3.2.4-2]", "[3.3.2.4] Presentazione delle offerte", "La piattaforma può rendere disponibili interfacce API per l'acquisizione della documentazione dell'offerta in aggiunta a quanto previsto al requisito [3.3.2.4-1] fermo restando il rispetto dei requisiti di accesso [3.3.1.1] e profilazione [3.3.1.2]."),
+          makeReq("CLASSE_2", "[3.3.2.4-3]", "[3.3.2.4] Presentazione delle offerte", "La piattaforma deve fornire funzioni di tracciatura relativamente all'istante di acquisizione."),
+          makeReq("CLASSE_2", "[3.3.2.4-4]", "[3.3.2.4] Presentazione delle offerte", "La piattaforma deve rendere riservato (non leggibile) il contenuto dei documenti che compongono l'offerta impedendo la leggibilità del contenuto a chiunque, fino al giorno fissato per l'apertura delle offerte."),
+          makeReq("CLASSE_2", "[3.3.2.4-5]", "[3.3.2.4] Presentazione delle offerte", "La piattaforma deve consentire l'acquisizione di integrazioni o rettifiche dell'offerta, nei casi previsti dal Codice."),
+          makeReq("CLASSE_2", "[3.3.2.4-6]", "[3.3.2.4] Presentazione delle offerte", "La piattaforma deve consentire di raggruppare la documentazione che compone l'offerta in insiemi logici, denominati Buste, e deve gestire almeno Buste con i documenti che costituiscono l'offerta tecnica, l'offerta economica e la documentazione amministrativa."),
+          makeReq("CLASSE_2", "[3.3.2.4-7]", "[3.3.2.4] Presentazione delle offerte", "La piattaforma deve consentire di procedere separatamente all'apertura delle Buste della documentazione amministrativa, dell'offerta tecnica e dell'offerta economica."),
+          makeReq("CLASSE_2", "[3.3.2.4-8]", "[3.3.2.4] Presentazione delle offerte", "La piattaforma deve consentire di associare al soggetto formalmente autorizzato all'apertura delle Buste il profilo applicativo che abilita tale funzione."),
+          makeReq("CLASSE_2", "[3.3.2.4-9]", "[3.3.2.4] Presentazione delle offerte", "Dopo l'apertura di ciascuna Busta, la piattaforma deve consentire l'accesso al contenuto della Busta stessa solo ai soggetti formalmente autorizzati."),
+          makeReq("CLASSE_2", "[3.3.2.4-10.1]", "[3.3.2.4] Presentazione delle offerte", "Tracciare nel Registro di sistema l'assegnazione e la revoca dei profili applicativi che consentono l'apertura delle Buste."),
+          makeReq("CLASSE_2", "[3.3.2.4-10.2]", "[3.3.2.4] Presentazione delle offerte", "Tracciare nel Registro di sistema l'assegnazione e la revoca dei profili applicativi che consentono la possibilità di accedere al contenuto di ogni Busta dopo la sua apertura con l'indicazione del soggetto cui il profilo si riferisce."),
+          makeReq("CLASSE_2", "[3.3.2.4-10.3]", "[3.3.2.4] Presentazione delle offerte", "Tracciare nel Registro di sistema l'evento di apertura di ogni Busta ed ogni evento di accesso al relativo contenuto con l'indicazione del soggetto cui tali eventi si riferiscono."),
+          makeReq("CLASSE_2", "[3.3.2.4-11]", "[3.3.2.4] Presentazione delle offerte", "La piattaforma deve consentire di rendere distinguibili tra loro i soggetti che hanno rispettivamente il diritto di apertura delle Buste ed accesso al relativo contenuto e il diritto di gestione/trattamento del Registro di sistema, fermo restando il requisito di immodificabilità del Registro di sistema."),
+          makeReq("CLASSE_2", "[3.3.2.5-1]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma deve predisporre le informazioni necessarie per la conservazione a norma del fascicolo di gara secondo le Linee Guida sulla formazione, gestione e conservazione dei documenti informatici e i relativi allegati."),
+          makeReq("CLASSE_2", "[3.3.2.5-2]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "Predisporre i metadati obbligatori per ogni documento trattato e per il fascicolo di gara in conformità con l'allegato 5 Metadati delle Linee Guida e fornire alla Stazione appaltante la documentazione necessaria per il piano di classificazione ex art. 64 D.P.R. 445/2000."),
+          makeReq("CLASSE_2", "[3.3.2.5-3.1]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "Generare per ogni documento l'elemento IdDoc e acquisire l'identificativo persistente idAppalto tramite i servizi infrastrutturali PCP."),
+          makeReq("CLASSE_2", "[3.3.2.5-3.2]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "Generare per ogni documento l'elemento IdDoc e acquisire l'identificativo persistente CIG tramite i servizi infrastrutturali PCP."),
+          makeReq("CLASSE_2", "[3.3.2.5-4]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma deve consentire la generazione, la visualizzazione e l'esportazione del Fascicolo e dei relativi metadati in qualunque momento del ciclo di vita del contratto, con le limitazioni indicate in riferimento al requisito [3.3.2.2]."),
+          makeReq("CLASSE_2", "[3.3.2.5-5]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma deve consentire l'inserimento e l'estrazione nel fascicolo di documenti o insiemi di documenti che sono stati formati esternamente alla piattaforma (vedere anche [3.3.2.1-1.1] e [3.3.2.1-1.2])."),
+          makeReq("CLASSE_2", "[3.3.2.5-6]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma può rendere disponibili interfacce API per le funzioni previste ai requisiti [3.3.2.5-4], ferme restando le limitazioni ivi indicate e il rispetto dei requisiti di accesso [3.3.1.1] e profilazione [3.3.1.2]."),
+          makeReq("CLASSE_2", "[3.3.2.5-7]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma deve consentire la cancellazione del fascicolo di gara a seguito di richiesta del RUP. Tale funzione deve prevedere un meccanismo di controllo forte (esempio: la conferma sia da parte del RUP che dell'ADS)."),
+          makeReq("CLASSE_2", "[3.3.2.5-8]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "Gli eventi di cui ai punti [3.3.2.5-3], [3.3.2.5-4], [3.3.2.5-5], [3.3.2.5-6] e [3.3.2.5-7] devono essere tracciati nel Registro di sistema includendo l'impronta del documento (come presente nell'elemento IdDoc) e il CIG."),
+          makeReq("CLASSE_2", "[3.3.2.5-9]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "Il Registro di sistema deve essere conservato a norma almeno ogni 24 ore anche al fine di garantire l'opponibilità verso terzi."),
+          makeReq("CLASSE_2", "[3.3.2.6-1]", "[3.3.2.6] Rispetto del principio del once only", "La piattaforma non può chiedere all'utente l'inserimento manuale di dati e informazioni ricavabili in modalità automatica da atti acquisiti in formato nativo digitale."),
+          makeReq("CLASSE_2", "[3.3.2.6-2]", "[3.3.2.6] Rispetto del principio del once only", "La piattaforma non può chiedere all'utente, in momenti diversi del ciclo di vita del contratto che gestisce, l'inserimento della medesima informazione e in ogni caso non può consentire di valorizzare la medesima informazione in maniera diversa nel corso del ciclo di vita del contratto."),
+          makeReq("CLASSE_2", "[3.3.2.7-1]", "[3.3.2.7] Termini pubblicità legale di bandi e avvisi", "La piattaforma deve operare in conformità alle disposizioni degli art. 84 e 85 del D.Lgs. 36/2023 e alla delibera ANAC n. 263 del 20 giugno 2023."),
+          makeReq("CLASSE_2", "[3.3.2.7-2]", "[3.3.2.7] Termini pubblicità legale di bandi e avvisi", "La piattaforma deve attendere l'esito positivo della pubblicazione sulla piattaforma di pubblicità a valore legale (PVL) dell'ANAC per procedere con la pubblicazione in piattaforma dell'iniziativa."),
+          makeReq("CLASSE_2", "[3.3.2.7-3]", "[3.3.2.7] Termini pubblicità legale di bandi e avvisi", "Garantire la disponibilità del collegamento ipertestuale indicato nell'avviso o nell'invito presso il quale sono accessibili i documenti di gara ex art. 88 comma 1 D.Lgs. 36/2023, riportando data di pubblicazione e scrivendo data e impronta nel Registro di sistema, mantenendolo disponibile anche per il D.Lgs. 33/2013."),
+          makeReq("CLASSE_2", "[3.3.2.7-4]", "[3.3.2.7] Termini pubblicità legale di bandi e avvisi", "Rispettare il requisito [3.3.2.7-3] per tutte le fasi del ciclo di vita del contratto gestite, in particolare per modifiche contrattuali e varianti (Comunicato Presidente ANAC 30 gennaio 2025) e procedure di somma urgenza e protezione civile ex art. 140 del Codice (Comunicato Presidente ANAC 19 settembre 2023)."),
+          makeReq("CLASSE_2", "[3.3.2.8-1]", "[3.3.2.8] Informazione ai candidati e agli offerenti", "La piattaforma deve supportare tutte le comunicazioni digitali ai candidati e agli offerenti nei modi e nei tempi stabiliti dall'art. 90 del D.Lgs. 36/2023.")
+        ],
+        CLASSE_3: [
+          makeReq("CLASSE_3", "[3.3.3.1-1]", "[3.3.3.1] Conformità al modello di interoperabilità (MODI)", "La PAD deve identificare la persona fisica che effettua operazioni sulla piattaforma che comportano l'utilizzo di e-service ANAC tramite SPID o CIE, o altro mezzo di identificazione elettronica notificato a norma dell'articolo 9 del Regolamento eIDAS."),
+          makeReq("CLASSE_3", "[3.3.3.1-2]", "[3.3.3.1] Conformità al modello di interoperabilità (MODI)", "La PAD deve effettuare le richieste agli e-service ANAC applicando i pattern previsti nelle Linee guida sull'interoperabilità tecnica delle Pubbliche Amministrazioni al fine di indicare almeno l'utente che sta eseguendo operazioni sulla piattaforma e il livello di garanzia associato all'identità digitale dello stesso utente in conformità con il Modello di interoperabilità."),
+          makeReq("CLASSE_3", "[3.3.3.1-3]", "[3.3.3.1] Conformità al modello di interoperabilità (MODI)", "Se l'e-service ANAC richiamato restituisce l'evidenza dell'esigenza di un livello di garanzia più elevato di quello dichiarato dalla PAD in relazione all'utente che sta operando, la PAD deve provvedere alla ri-identificazione dell'utente assicurando un livello di garanzia almeno equivalente."),
+          makeReq("CLASSE_3", "[3.3.3.2-1]", "[3.3.3.2] Interazione con e-service ANAC tramite PDND", "Nelle attività di pianificazione e pubblicazione la PAD deve creare l'istanza ed acquisire i relativi codici identificativi ad essa associati."),
+          makeReq("CLASSE_3", "[3.3.3.2-2]", "[3.3.3.2] Interazione con e-service ANAC tramite PDND", "La PAD deve garantire la trasmissione dei dati e documenti necessari per l'aggiornamento della BDNCP (articolo 22, comma 2, lettera b) del Codice)."),
+          makeReq("CLASSE_3", "[3.3.3.2-3]", "[3.3.3.2] Interazione con e-service ANAC tramite PDND", "La PAD deve garantire l'interoperabilità con il FVOE (articolo 22, comma 2, lettera d) del Codice) gestendo la richiesta ed il recupero dei documenti necessari per le verifiche da parte della SA, per le fasi di Affidamento ed Esecuzione."),
+          makeReq("CLASSE_3", "[3.3.3.2-4]", "[3.3.3.2] Interazione con e-service ANAC tramite PDND", "La PAD deve supportare tutte le tipologie di certificazione messe a disposizione dagli enti certificanti, per il tramite degli e-service ANAC, come documentate nell'apposita sezione del GitHub ANAC della documentazione."),
+          makeReq("CLASSE_3", "[3.3.3.3-5]", "[3.3.3.2] Interazione con e-service ANAC tramite PDND", "Nelle attività di pubblicazione, aggiudicazione/affidamento ed esecuzione, la PAD deve gestire l'invio delle informazioni e della relativa documentazione a supporto del Controllo tecnico, contabile e amministrativo dei contratti in fase di esecuzione e gestione delle garanzie (articolo 22, comma 2, lettera g) del Codice)."),
+          makeReq("CLASSE_3", "[3.3.3.3-1]", "[3.3.3.3] Gestione degli errori di interoperabilità", "La piattaforma deve garantire la corretta gestione degli errori mettendo a disposizione dell'utente la messaggistica più idonea a comprendere la tipologia di errore evidenziato dal protocollo di interoperabilità."),
+          makeReq("CLASSE_3", "[3.3.3.3-2]", "[3.3.3.3] Gestione degli errori di interoperabilità", "La piattaforma deve proporre all'utente un messaggio di errore con dettaglio non inferiore a quello restituito dagli e-service ANAC.")
+        ]
+      }
+    };
+  }
+
+  const catalogsByVersion = {
+    PAD_1.0_CAP_3: buildRT10Catalog(),
+    PAD_2.0_ALLEGATO_2: buildRT20Catalog()
   };
 
-  // Stato persistente contemporaneo per tutte e 3 le classi
-  const stateByClass = {
-    CLASSE_1: [
-      {
-        certification_class: "CLASSE_1",
-        requirement_id: "REQ-C1-01",
-        section: "Autenticazione e Identità Digitale",
-        description: "Accesso tramite SPID (Livello 2 e 3), CIE ed eIDAS con verifica della titolarità ad agire per conto dell'ente o dell'operatore economico.",
-        compliance_status: "SI",
-        justification: "",
-        evidence_references: []
-      },
-      {
-        certification_class: "CLASSE_1",
-        requirement_id: "REQ-C1-02",
-        section: "Gestione Profili e Deleghe RUP",
-        description: "Assegnazione granulare dei ruoli (RUP, punto ordinante, punto istruttore, commissario) e tracciamento delle deleghe operative.",
-        compliance_status: "SI",
-        justification: "",
-        evidence_references: []
-      },
-      {
-        certification_class: "CLASSE_1",
-        requirement_id: "REQ-C1-03",
-        section: "Fascicolo di Gara e Audit Log Immutabile",
-        description: "Registrazione cronologica immodificabile di tutti gli eventi di sistema, accessi, caricamenti e comunicazioni con marca temporale.",
-        compliance_status: "SI",
-        justification: "",
-        evidence_references: []
-      }
-    ],
-    CLASSE_2: [
-      {
-        certification_class: "CLASSE_2",
-        requirement_id: "REQ-C2-01",
-        section: "Segretezza e Cifratura delle Offerte",
-        description: "Cifratura asimmetrica delle buste amministrative, tecniche ed economiche e impossibilità tecnica di decifratura prima della scadenza del termine.",
-        compliance_status: "SI",
-        justification: "",
-        evidence_references: []
-      },
-      {
-        certification_class: "CLASSE_2",
-        requirement_id: "REQ-C2-02",
-        section: "Gestione Lotti, OEPV e Soccorso Istruttorio",
-        description: "Supporto a gare multilotto, criterio del minor prezzo e OEPV con gestione tracciata delle sedute di gara e del soccorso istruttorio.",
-        compliance_status: "SI",
-        justification: "",
-        evidence_references: []
-      },
-      {
-        certification_class: "CLASSE_2",
-        requirement_id: "REQ-C2-03",
-        section: "Gestione Aste Elettroniche",
-        description: "Supporto allo svolgimento di aste elettroniche ai sensi dell'art. 33 del D.Lgs. 36/2023 con rilanci tracciati in tempo reale.",
-        compliance_status: "NON_APPLICABILE",
-        justification: "La piattaforma non eroga funzionalità di asta elettronica ai sensi dell'art. 33 del D.Lgs. 36/2023.",
-        evidence_references: []
-      }
-    ],
-    CLASSE_3: [
-      {
-        certification_class: "CLASSE_3",
-        requirement_id: "REQ-C3-01",
-        section: "Interoperabilità PDND e BDNCP (ANAC)",
-        description: "Autenticazione tramite voucher PDND (JWT asserzioni) e colloquio con gli e-service BDNCP per acquisizione CIG e invio schede.",
-        compliance_status: "SI",
-        justification: "",
-        evidence_references: []
-      },
-      {
-        certification_class: "CLASSE_3",
-        requirement_id: "REQ-C3-02",
-        section: "Integrazione FVOE 2.0",
-        description: "Interoperabilità con il Fascicolo Virtuale dell'Operatore Economico (FVOE 2.0) per la verifica dei requisiti di ordine generale e speciale.",
-        compliance_status: "SI",
-        justification: "",
-        evidence_references: []
-      },
-      {
-        certification_class: "CLASSE_3",
-        requirement_id: "REQ-C3-03",
-        section: "Pubblicità Legale (PVL e TED)",
-        description: "Trasmissione automatizzata dei bandi, avvisi ed esiti di gara alla Piattaforma per la Pubblicità a Valore Legale (PVL) e eForms TED.",
-        compliance_status: "SI",
-        justification: "",
-        evidence_references: []
-      }
-    ]
-  };
-
+  let activeVersion = "PAD_2.0_ALLEGATO_2";
   let activeClass = "CLASSE_1";
-  const visitedClasses = new Set(["CLASSE_1"]);
+  const visitedByVersion = {
+    PAD_1.0_CAP_3: new Set(["CLASSE_1"]),
+    PAD_2.0_ALLEGATO_2: new Set(["CLASSE_1"])
+  };
+
   const clientEvents = [];
   let lastSubmissionResult = null;
 
@@ -377,21 +551,49 @@
     return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
   }
 
+  function validateJustificationText(text) {
+    const trimmed = (text || "").trim();
+    if (trimmed.length < 15) {
+      return { valid: false, error: "Inserire almeno 15 caratteri." };
+    }
+    if (!JUSTIFICATION_REGEX.test(trimmed)) {
+      return {
+        valid: false,
+        error: "Caratteri speciali non consentiti. Usare solo lettere, numeri, spazi e punteggiatura base (.,;:()'-/)."
+      };
+    }
+    return { valid: true, error: null };
+  }
+
   function validateClassStatus(cls) {
-    const list = stateByClass[cls];
+    const list = catalogsByVersion[activeVersion].classes[cls];
     if (!list || list.length === 0) return { valid: false, reason: "Nessun requisito" };
     for (const r of list) {
-      if ((r.compliance_status === "NO" || r.compliance_status === "NON_APPLICABILE") &&
-          (!r.justification || r.justification.trim().length < 15)) {
-        return { valid: false, reason: `Giustificazione incompleta su ${r.requirement_id}` };
+      if (r.compliance_status === "NO" || r.compliance_status === "NON_APPLICABILE") {
+        const jCheck = validateJustificationText(r.justification);
+        if (!jCheck.valid) {
+          return { valid: false, reason: `${r.requirement_id}: ${jCheck.error}` };
+        }
       }
     }
     return { valid: true, reason: `${list.length} requisiti validi` };
   }
 
+  window.selectRulesVersion = (ver) => {
+    activeVersion = ver;
+    document.querySelectorAll(".version-pill").forEach(el => el.classList.remove("active"));
+    document.getElementById(`pill_${ver}`).classList.add("active");
+    logClientEvent("CHECKLIST_SAVED_DRAFT", `Selezionata versione Regole Tecniche: ${ver}`);
+    renderAll();
+  };
+
   function renderClassSelectorAndSummary() {
+    const currentCatalog = catalogsByVersion[activeVersion];
+    const labels = currentCatalog.labels;
     const grid = document.getElementById("classSelectorGrid");
     grid.innerHTML = "";
+
+    document.getElementById("checklistBoxTitle").textContent = labels.boxTitle;
 
     let totalReqs = 0;
     let totalSi = 0;
@@ -400,9 +602,9 @@
 
     CLASS_ORDER.forEach((cls) => {
       const status = validateClassStatus(cls);
-      const isVisited = visitedClasses.has(cls);
+      const isVisited = visitedByVersion[activeVersion].has(cls);
       const isActive = (cls === activeClass);
-      const list = stateByClass[cls];
+      const list = currentCatalog.classes[cls];
 
       totalReqs += list.length;
       list.forEach(item => {
@@ -422,23 +624,23 @@
       col.innerHTML = `
         <div class="p-2 rounded class-pill ${isActive ? "active" : ""}" onclick="switchClass('${cls}')">
           <div class="d-flex justify-content-between align-items-center">
-            <strong class="text-primary">${CLASS_LABELS[cls].short}</strong>
+            <strong class="text-primary">${labels[cls].short}</strong>
             ${badgeHtml}
           </div>
-          <div class="small text-muted text-truncate mt-1">${CLASS_LABELS[cls].title.split("— ")[1]}</div>
+          <div class="small text-muted text-truncate mt-1">${labels[cls].title}</div>
         </div>
       `;
       grid.appendChild(col);
     });
 
-    document.getElementById("currentClassHeading").textContent = CLASS_LABELS[activeClass].title;
+    document.getElementById("currentClassHeading").textContent = labels[activeClass].title;
     const idx = CLASS_ORDER.indexOf(activeClass);
     document.getElementById("prevClassBtn").disabled = (idx === 0);
     document.getElementById("nextClassBtn").disabled = (idx === CLASS_ORDER.length - 1);
 
     document.getElementById("globalSummaryBar").innerHTML = `
-      <strong>Riepilogo complessivo pronto per firma unica:</strong>
-      Totale requisiti Classi 1–3: <strong>${totalReqs}</strong>
+      <strong>Riepilogo (${labels.summaryName}) pronto per firma unica:</strong>
+      Totale requisiti (Classi 1–3): <strong>${totalReqs}</strong>
       (<span class="text-success fw-bold">${totalSi} SI</span>,
        <span class="text-danger fw-bold">${totalNo} NO</span>,
        <span class="text-warning-emphasis fw-bold">${totalNa} NON APPLICABILI</span>).
@@ -447,7 +649,7 @@
 
   window.switchClass = (cls) => {
     activeClass = cls;
-    visitedClasses.add(cls);
+    visitedByVersion[activeVersion].add(cls);
     renderAll();
   };
 
@@ -461,13 +663,27 @@
     if (idx < CLASS_ORDER.length - 1) switchClass(CLASS_ORDER[idx + 1]);
   });
 
+  document.getElementById("searchInput").addEventListener("input", renderRequirements);
+  document.getElementById("statusFilter").addEventListener("change", renderRequirements);
+
   function renderRequirements() {
     const container = document.getElementById("requirementsContainer");
     container.innerHTML = "";
-    const list = stateByClass[activeClass];
+    const list = catalogsByVersion[activeVersion].classes[activeClass];
+    const query = document.getElementById("searchInput").value.trim().toLowerCase();
+    const filterStatus = document.getElementById("statusFilter").value;
 
     list.forEach((req, idx) => {
+      if (filterStatus !== "ALL" && req.compliance_status !== filterStatus) return;
+      if (query && !(
+        req.requirement_id.toLowerCase().includes(query) ||
+        req.section.toLowerCase().includes(query) ||
+        req.description.toLowerCase().includes(query)
+      )) return;
+
       const needsJustification = req.compliance_status === "NO" || req.compliance_status === "NON_APPLICABILE";
+      const jCheck = needsJustification ? validateJustificationText(req.justification) : { valid: true, error: null };
+
       const card = document.createElement("div");
       card.className = `card mb-3 req-card status-${req.compliance_status}`;
 
@@ -479,49 +695,44 @@
       `).join("");
 
       card.innerHTML = `
-        <div class="card-body">
-          <div class="row g-2 align-items-start">
+        <div class="card-body py-2 px-3">
+          <div class="row g-2 align-items-center">
             <div class="col-md-2">
-              <label class="form-label small fw-bold">ID Requisito</label>
-              <input type="text" class="form-control form-control-sm mono" value="${req.requirement_id}"
-                onchange="updateReq(${idx}, 'requirement_id', this.value)" />
+              <span class="mono fw-bold text-primary">${req.requirement_id}</span>
             </div>
-            <div class="col-md-4">
-              <label class="form-label small fw-bold">Sezione</label>
-              <input type="text" class="form-control form-control-sm" value="${req.section}"
-                onchange="updateReq(${idx}, 'section', this.value)" />
+            <div class="col-md-5">
+              <span class="small fw-semibold text-secondary">${req.section}</span>
             </div>
             <div class="col-md-3">
-              <label class="form-label small fw-bold">Esito Conformità</label>
               <select class="form-select form-select-sm fw-bold" onchange="updateStatus(${idx}, this.value)">
-                <option value="SI" ${req.compliance_status === "SI" ? "selected" : ""}>SI (Conforme)</option>
-                <option value="NO" ${req.compliance_status === "NO" ? "selected" : ""}>NO (Non Conforme)</option>
+                <option value="SI" ${req.compliance_status === "SI" ? "selected" : ""}>SI (Rispettato)</option>
+                <option value="NO" ${req.compliance_status === "NO" ? "selected" : ""}>NO (Non Rispettato)</option>
                 <option value="NON_APPLICABILE" ${req.compliance_status === "NON_APPLICABILE" ? "selected" : ""}>NON APPLICABILE</option>
               </select>
             </div>
-            <div class="col-md-3 text-md-end">
-              <label class="form-label small d-block">&nbsp;</label>
-              <label class="btn btn-sm btn-outline-secondary mb-0">
-                + Allega Evidenza (SHA-256)
+            <div class="col-md-2 text-md-end">
+              <label class="btn btn-sm btn-outline-secondary mb-0 w-100">
+                + Evidenza
                 <input type="file" hidden onchange="attachEvidence(${idx}, this.files[0])" />
               </label>
             </div>
             <div class="col-12">
-              <label class="form-label small text-muted mb-1">Descrizione Requisito</label>
-              <input type="text" class="form-control form-control-sm" value="${req.description}"
-                onchange="updateReq(${idx}, 'description', this.value)" />
+              <p class="small mb-1 text-dark">${req.description}</p>
             </div>
             ${needsJustification ? `
-              <div class="col-12 mt-2">
-                <label class="form-label small fw-bold text-danger">
-                  Giustificazione obbligatoria per esito "${req.compliance_status}" (minimo 15 caratteri) *
+              <div class="col-12 mt-1">
+                <label class="form-label small fw-bold text-danger mb-1">
+                  Giustificazione formale obbligatoria (min 15 car., vietati caratteri speciali) *
                 </label>
-                <textarea class="form-control form-control-sm border-danger" rows="2"
-                  placeholder="Inserire motivazione tecnica o normativa..."
-                  oninput="updateReq(${idx}, 'justification', this.value)">${req.justification || ""}</textarea>
+                <textarea class="form-control form-control-sm ${jCheck.valid ? "border-success" : "border-danger"}" rows="2"
+                  placeholder="Inserire motivazione tecnica o normativa usando solo lettere, numeri e punteggiatura di base..."
+                  oninput="onJustificationInput(${idx}, this)">${req.justification || ""}</textarea>
+                <div class="small text-danger mt-1 ${jCheck.valid ? "d-none" : ""}" id="justErr_${activeVersion}_${activeClass}_${idx}">
+                  ${jCheck.error || ""}
+                </div>
               </div>
             ` : ""}
-            ${evidenceBadges ? `<div class="col-12 mt-2">${evidenceBadges}</div>` : ""}
+            ${evidenceBadges ? `<div class="col-12 mt-1">${evidenceBadges}</div>` : ""}
           </div>
         </div>
       `;
@@ -534,57 +745,59 @@
     renderRequirements();
   }
 
-  window.updateReq = (idx, field, val) => {
-    stateByClass[activeClass][idx][field] = val;
+  window.onJustificationInput = (idx, textareaEl) => {
+    const val = textareaEl.value;
+    catalogsByVersion[activeVersion].classes[activeClass][idx].justification = val;
+    const check = validateJustificationText(val);
+    const errEl = document.getElementById(`justErr_${activeVersion}_${activeClass}_${idx}`);
+    if (check.valid) {
+      textareaEl.classList.remove("border-danger");
+      textareaEl.classList.add("border-success");
+      if (errEl) errEl.classList.add("d-none");
+    } else {
+      textareaEl.classList.remove("border-success");
+      textareaEl.classList.add("border-danger");
+      if (errEl) {
+        errEl.textContent = check.error;
+        errEl.classList.remove("d-none");
+      }
+    }
     renderClassSelectorAndSummary();
   };
 
   window.updateStatus = (idx, val) => {
-    stateByClass[activeClass][idx].compliance_status = val;
-    if (val === "SI") stateByClass[activeClass][idx].justification = null;
+    catalogsByVersion[activeVersion].classes[activeClass][idx].compliance_status = val;
+    if (val === "SI") catalogsByVersion[activeVersion].classes[activeClass][idx].justification = null;
     renderAll();
   };
 
   window.attachEvidence = async (idx, file) => {
     if (!file) return;
     const hash = await sha256File(file);
-    stateByClass[activeClass][idx].evidence_references.push({ file_name: file.name, file_sha256: hash });
-    logClientEvent("CHECKLIST_SAVED_DRAFT", `Allegata evidenza ${file.name} (${activeClass} - ${stateByClass[activeClass][idx].requirement_id})`);
+    const reqObj = catalogsByVersion[activeVersion].classes[activeClass][idx];
+    reqObj.evidence_references.push({ file_name: file.name, file_sha256: hash });
+    logClientEvent("CHECKLIST_SAVED_DRAFT", `Allegata evidenza ${file.name} (${activeVersion} ${activeClass} ${reqObj.requirement_id})`);
     renderAll();
   };
 
   window.removeEvidence = (idx, evIdx) => {
-    stateByClass[activeClass][idx].evidence_references.splice(evIdx, 1);
+    catalogsByVersion[activeVersion].classes[activeClass][idx].evidence_references.splice(evIdx, 1);
     renderAll();
   };
 
-  document.getElementById("addReqBtn").addEventListener("click", () => {
-    const classPrefix = activeClass.replace("CLASSE_", "C");
-    const nextNum = String(stateByClass[activeClass].length + 1).padStart(2, "0");
-    stateByClass[activeClass].push({
-      certification_class: activeClass,
-      requirement_id: `REQ-${classPrefix}-${nextNum}`,
-      section: "Nuova Sezione Tecnica",
-      description: "Descrizione del requisito di verifica PAD 2.0",
-      compliance_status: "SI",
-      justification: null,
-      evidence_references: []
-    });
-    renderAll();
-  });
-
-  // --- SUBMIT UNIFICATO (CLASSI 1, 2 E 3 CON UNICA FIRMA) ---
+  // --- SUBMIT UNIFICATO ---
   document.getElementById("checklistForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const errorAlert = document.getElementById("errorAlert");
     errorAlert.classList.add("d-none");
 
-    // Verifica preliminare su tutte e 3 le classi prima dell'invio
+    const currentCatalog = catalogsByVersion[activeVersion];
+
     for (const cls of CLASS_ORDER) {
       const check = validateClassStatus(cls);
       if (!check.valid) {
         switchClass(cls);
-        errorAlert.textContent = `Impossibile apporre la firma unica: verificare ${CLASS_LABELS[cls].short} (${check.reason}).`;
+        errorAlert.textContent = `Impossibile apporre la firma unica: verificare ${currentCatalog.labels[cls].short} — ${check.reason}`;
         errorAlert.classList.remove("d-none");
         return;
       }
@@ -596,15 +809,16 @@
       return;
     }
 
-    logClientEvent("SUMMARY_PREVIEW_VIEWED", "Riepilogo unificato Classi 1, 2 e 3 verificato prima della firma unica");
+    logClientEvent("SUMMARY_PREVIEW_VIEWED", `Riepilogo unificato ${activeVersion} (Classi 1, 2 e 3) verificato prima della firma unica`);
 
     const unifiedItems = [
-      ...stateByClass.CLASSE_1,
-      ...stateByClass.CLASSE_2,
-      ...stateByClass.CLASSE_3
+      ...currentCatalog.classes.CLASSE_1,
+      ...currentCatalog.classes.CLASSE_2,
+      ...currentCatalog.classes.CLASSE_3
     ];
 
     const payload = {
+      rules_version: activeVersion,
       platform_name: document.getElementById("platform_name").value.trim(),
       platform_version: document.getElementById("platform_version").value.trim(),
       included_classes: ["CLASSE_1", "CLASSE_2", "CLASSE_3"],
@@ -637,6 +851,7 @@
       if (!resp.ok) throw new Error(result.detail || "Errore durante la validazione.");
 
       lastSubmissionResult = result;
+      document.getElementById("resRulesVer").textContent = result.record.submission_metadata.rules_version;
       document.getElementById("resSubId").textContent = result.record.submission_metadata.submission_id;
       document.getElementById("resTimestamp").textContent = result.record.integrity_and_audit.submitted_at;
       document.getElementById("resPayloadHash").textContent = result.record.integrity_and_audit.payload_sha256;
@@ -728,7 +943,7 @@
       const pv = data.pdf_verification;
 
       let html = `
-        <h6 class="fw-bold text-primary">1. Controllo Canonicalizzazione RFC 8785 (JCS) sul JSON Unificato</h6>
+        <h6 class="fw-bold text-primary">1. Controllo Canonicalizzazione RFC 8785 (JCS) sul JSON Unificato (${data.submission_metadata.rules_version || ""})</h6>
         <table class="table table-sm table-bordered mb-4">
           <tr>
             <th class="bg-light" style="width: 30%">Stato Verifica Payload</th>
