@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portale Checklist PAD 2.0 — Firma Unica Classi 1–3</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background-color: #f4f6f9; color: #1e293b; }
+    .pa-header { background: #003366; color: #fff; border-bottom: 4px solid #0066cc; }
+    .spid-badge { background: #0066cc; color: #fff; font-size: 0.85rem; padding: 0.35rem 0.75rem; border-radius: 4px; }
+    .req-card { border-left: 4px solid #0066cc; transition: border-color 0.2s; }
+    .req-card.status-NO { border-left-color: #dc3545; }
+    .req-card.status-NON_APPLICABILE { border-left-color: #f59e0b; }
+    .req-card.status-SI { border-left-color: #198754; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.85rem; }
+    .nav-tabs .nav-link { font-weight: 600; color: #334155; }
+    .nav-tabs .nav-link.active { color: #003366; border-bottom: 3px solid #003366; }
+    .class-pill { cursor: pointer; border: 2px solid #cbd5e1; background: #fff; transition: all 0.15s; }
+    .class-pill.active { border-color: #003366; background: #eff6ff; box-shadow: 0 2px 6px rgba(0,51,102,0.12); }
+  </style>
+</head>
+<body>
+
+<header class="pa-header py-3 mb-4 shadow-sm">
+  <div class="container d-flex flex-wrap justify-content-between align-items-center">
+    <div>
+      <h1 class="h4 mb-0">Portale Validazione Checklist PAD 2.0</h1>
+      <small class="text-light opacity-75">Determinazione AgID n. 267/2025 — Compilazione Classi 1–3 e Firma Unica ex art. 65 CAD</small>
+    </div>
+    <div class="spid-badge mt-2 mt-md-0">
+      Autenticato via <strong>SPID Livello 2</strong>
+    </div>
+  </div>
+</header>
+
+<main class="container mb-5">
+  <ul class="nav nav-tabs mb-4" id="portalTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" id="compile-tab" data-bs-toggle="tab" data-bs-target="#compilePane" type="button" role="tab">
+        1. Compilazione Classi 1–3 e Firma Unica
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="verify-tab" data-bs-toggle="tab" data-bs-target="#verifyPane" type="button" role="tab">
+        2. Verifica Integrità (JSON &amp; PDF/A-2b)
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content" id="portalTabsContent">
+    <!-- =================================================================== -->
+    <!-- TAB 1: COMPILAZIONE MULTI-CLASSE E FIRMA UNICA                      -->
+    <!-- =================================================================== -->
+    <div class="tab-pane fade show active" id="compilePane" role="tabpanel">
+      <form id="checklistForm" novalidate>
+        <!-- SEZIONE 1: DATI GENERALI -->
+        <div class="card shadow-sm mb-4">
+          <div class="card-header bg-white fw-bold text-primary">
+            1. Contesto Identità Digitale (SPID / OIDC) e Dati Piattaforma
+          </div>
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-md-5">
+                <label class="form-label">Nome Piattaforma PAD *</label>
+                <input type="text" class="form-control" id="platform_name" value="E-ProcurePA Suite" required />
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Versione *</label>
+                <input type="text" class="form-control" id="platform_version" value="4.2.0" required />
+              </div>
+              <div class="col-md-5">
+                <label class="form-label">Qualifica Dichiarante *</label>
+                <select class="form-select" id="declarant_role">
+                  <option value="LEGALE_RAPPRESENTANTE" selected>Legale Rappresentante</option>
+                  <option value="DELEGATO_AUTORIZZATO">Delegato Autorizzato</option>
+                </select>
+              </div>
+
+              <div class="col-md-5">
+                <label class="form-label">Ragione Sociale / Ente Gestore *</label>
+                <input type="text" class="form-control" id="legal_name" value="TechProcure S.p.A." required />
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">P.IVA / Codice Fiscale Ente *</label>
+                <input type="text" class="form-control" id="vat_or_tax_code" value="12345678901" required />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Domicilio Digitale (PEC) *</label>
+                <input type="email" class="form-control" id="pec" value="techprocure@legalmail.it" required />
+              </div>
+
+              <div class="col-md-3">
+                <label class="form-label">Nome Dichiarante *</label>
+                <input type="text" class="form-control" id="declarant_name" value="Mario" required />
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Cognome Dichiarante *</label>
+                <input type="text" class="form-control" id="declarant_surname" value="Rossi" required />
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Codice Fiscale *</label>
+                <input type="text" class="form-control mono" id="declarant_cf" value="RSSMRA75C12H501Z" maxlength="16" required />
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Identity Provider SPID</label>
+                <input type="text" class="form-control mono" id="spid_idp" value="https://identity.infocert.it" readonly />
+              </div>
+            </div>
+            <input type="hidden" id="spid_assertion_id" value="oidc-jti-9981726354-ab12" />
+            <input type="hidden" id="spid_auth_instant" />
+          </div>
+        </div>
+
+        <!-- SEZIONE 2: NAVIGAZIONE TRA LE CLASSI 1, 2 E 3 -->
+        <div class="card shadow-sm mb-4">
+          <div class="card-header bg-white">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+              <span class="fw-bold text-primary">2. Compilazione Requisiti Tecnici (Classi 1, 2 e 3)</span>
+              <button type="button" class="btn btn-sm btn-outline-primary" id="addReqBtn">+ Aggiungi Requisito alla Classe Corrente</button>
+            </div>
+
+            <!-- SELETTORE PILLOLE CLASSI 1-3 -->
+            <div class="row g-2" id="classSelectorGrid">
+              <!-- Popolato da JS -->
+            </div>
+          </div>
+
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+              <h2 class="h6 mb-0 fw-bold text-dark" id="currentClassHeading"></h2>
+              <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-secondary" id="prevClassBtn">&larr; Classe Precedente</button>
+                <button type="button" class="btn btn-outline-primary" id="nextClassBtn">Classe Successiva &rarr;</button>
+              </div>
+            </div>
+
+            <div id="requirementsContainer"></div>
+          </div>
+        </div>
+
+        <!-- SEZIONE 3: UNICA SOTTOSCRIZIONE FINALE -->
+        <div class="card shadow-sm border-primary mb-4">
+          <div class="card-header bg-primary text-white fw-bold">
+            3. Sottoscrizione Telematica Unica (Classi 1, 2 e 3) ex Art. 65, comma 1, lett. b) CAD
+          </div>
+          <div class="card-body">
+            <div class="alert alert-info py-2 small mb-3" id="globalSummaryBar"></div>
+
+            <div class="form-check mb-3">
+              <input class="form-check-input" type="checkbox" id="declaration_accepted" required />
+              <label class="form-check-label" for="declaration_accepted">
+                Consapevole delle sanzioni penali previste dall'art. 76 del D.P.R. 445/2000 in caso di dichiarazioni mendaci,
+                confermo con <strong>unica sottoscrizione telematica</strong> la veridicità di tutti i requisiti compilati
+                per le <strong>Classi 1, 2 e 3</strong> delle Regole Tecniche PAD 2.0 e richiedo il consolidamento crittografico
+                (RFC 8785 SHA-256) e la generazione del documento riepilogativo unico PDF/A-2b.
+              </label>
+            </div>
+            <div id="errorAlert" class="alert alert-danger d-none"></div>
+            <button type="submit" class="btn btn-primary btn-lg" id="submitBtn">
+              Apponi Firma Unica (Art. 65 CAD) e Genera PDF/A-2b
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <!-- RISULTATO CONSOLIDAMENTO -->
+      <div id="resultPanel" class="card shadow border-success d-none">
+        <div class="card-header bg-success text-white fw-bold">
+          Istanza Unificata (Classi 1–3) Consolidata con Successo
+        </div>
+        <div class="card-body">
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <div class="p-3 bg-light border rounded">
+                <div class="small text-muted">ID Sottomissione Unica</div>
+                <div class="mono fw-bold" id="resSubId"></div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="p-3 bg-light border rounded">
+                <div class="small text-muted">Timestamp Sottoscrizione (UTC)</div>
+                <div class="mono fw-bold" id="resTimestamp"></div>
+              </div>
+            </div>
+            <div class="col-12">
+              <div class="p-3 bg-light border rounded">
+                <div class="small text-muted">Impronta SHA-256 Payload Unificato Classi 1–3 (Canonicalizzazione RFC 8785 - JCS)</div>
+                <div class="mono fw-bold text-primary text-break" id="resPayloadHash"></div>
+              </div>
+            </div>
+            <div class="col-12">
+              <div class="p-3 bg-light border rounded">
+                <div class="small text-muted">Impronta SHA-256 Documento Riepilogativo PDF/A-2b</div>
+                <div class="mono fw-bold text-dark text-break" id="resPdfHash"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            <button type="button" class="btn btn-danger" id="downloadPdfBtn">
+              Scarica Riepilogo Unico PDF/A-2b (.pdf)
+            </button>
+            <button type="button" class="btn btn-dark" id="downloadJsonBtn">
+              Scarica Record Unico Canonicalizzato + Audit (.json)
+            </button>
+          </div>
+
+          <label class="form-label fw-bold small text-muted">Anteprima Record JSON Consolidato (Classi 1, 2 e 3):</label>
+          <pre class="bg-dark text-light p-3 rounded mono" style="max-height: 360px; overflow: auto;" id="jsonPreview"></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: VERIFICA INTEGRITÀ JSON E PDF/A                              -->
+    <!-- =================================================================== -->
+    <div class="tab-pane fade" id="verifyPane" role="tabpanel">
+      <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white fw-bold text-primary">
+          Verifica Indipendente RFC 8785 (JCS) e Conformità PDF/A-2b
+        </div>
+        <div class="card-body">
+          <p class="text-muted small">
+            Carica il file <code>.json</code> consolidato e (opzionalmente) il relativo documento riepilogativo <code>.pdf</code>
+            per ricalcolare l'impronta SHA-256 canonicalizzata e verificare che nessuno dei due file abbia subito alterazioni.
+          </p>
+
+          <form id="verifyForm">
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label class="form-label fw-bold">1. Record JSON della Checklist (.json) *</label>
+                <input type="file" class="form-control" id="verifyJsonInput" accept=".json,application/json" required />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-bold">2. Riepilogo PDF/A-2b (.pdf) — Opzionale</label>
+                <input type="file" class="form-control" id="verifyPdfInput" accept=".pdf,application/pdf" />
+              </div>
+            </div>
+
+            <div id="verifyErrorAlert" class="alert alert-danger d-none"></div>
+            <button type="submit" class="btn btn-primary" id="verifyBtn">
+              Esegui Verifica Crittografica
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div id="verifyResultPanel" class="card shadow d-none">
+        <div class="card-header text-white fw-bold" id="verifyResultHeader"></div>
+        <div class="card-body" id="verifyResultBody"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  const CLASS_ORDER = ["CLASSE_1", "CLASSE_2", "CLASSE_3"];
+  const CLASS_LABELS = {
+    CLASSE_1: { short: "Classe 1", title: "Classe 1 — Accesso, Identità Digitale e Gestione" },
+    CLASSE_2: { short: "Classe 2", title: "Classe 2 — Gare, Offerte e Valutazione" },
+    CLASSE_3: { short: "Classe 3", title: "Classe 3 — Interoperabilità PDND, ANAC e FVOE" }
+  };
+
+  // Stato persistente contemporaneo per tutte e 3 le classi
+  const stateByClass = {
+    CLASSE_1: [
+      {
+        certification_class: "CLASSE_1",
+        requirement_id: "REQ-C1-01",
+        section: "Autenticazione e Identità Digitale",
+        description: "Accesso tramite SPID (Livello 2 e 3), CIE ed eIDAS con verifica della titolarità ad agire per conto dell'ente o dell'operatore economico.",
+        compliance_status: "SI",
+        justification: "",
+        evidence_references: []
+      },
+      {
+        certification_class: "CLASSE_1",
+        requirement_id: "REQ-C1-02",
+        section: "Gestione Profili e Deleghe RUP",
+        description: "Assegnazione granulare dei ruoli (RUP, punto ordinante, punto istruttore, commissario) e tracciamento delle deleghe operative.",
+        compliance_status: "SI",
+        justification: "",
+        evidence_references: []
+      },
+      {
+        certification_class: "CLASSE_1",
+        requirement_id: "REQ-C1-03",
+        section: "Fascicolo di Gara e Audit Log Immutabile",
+        description: "Registrazione cronologica immodificabile di tutti gli eventi di sistema, accessi, caricamenti e comunicazioni con marca temporale.",
+        compliance_status: "SI",
+        justification: "",
+        evidence_references: []
+      }
+    ],
+    CLASSE_2: [
+      {
+        certification_class: "CLASSE_2",
+        requirement_id: "REQ-C2-01",
+        section: "Segretezza e Cifratura delle Offerte",
+        description: "Cifratura asimmetrica delle buste amministrative, tecniche ed economiche e impossibilità tecnica di decifratura prima della scadenza del termine.",
+        compliance_status: "SI",
+        justification: "",
+        evidence_references: []
+      },
+      {
+        certification_class: "CLASSE_2",
+        requirement_id: "REQ-C2-02",
+        section: "Gestione Lotti, OEPV e Soccorso Istruttorio",
+        description: "Supporto a gare multilotto, criterio del minor prezzo e OEPV con gestione tracciata delle sedute di gara e del soccorso istruttorio.",
+        compliance_status: "SI",
+        justification: "",
+        evidence_references: []
+      },
+      {
+        certification_class: "CLASSE_2",
+        requirement_id: "REQ-C2-03",
+        section: "Gestione Aste Elettroniche",
+        description: "Supporto allo svolgimento di aste elettroniche ai sensi dell'art. 33 del D.Lgs. 36/2023 con rilanci tracciati in tempo reale.",
+        compliance_status: "NON_APPLICABILE",
+        justification: "La piattaforma non eroga funzionalità di asta elettronica ai sensi dell'art. 33 del D.Lgs. 36/2023.",
+        evidence_references: []
+      }
+    ],
+    CLASSE_3: [
+      {
+        certification_class: "CLASSE_3",
+        requirement_id: "REQ-C3-01",
+        section: "Interoperabilità PDND e BDNCP (ANAC)",
+        description: "Autenticazione tramite voucher PDND (JWT asserzioni) e colloquio con gli e-service BDNCP per acquisizione CIG e invio schede.",
+        compliance_status: "SI",
+        justification: "",
+        evidence_references: []
+      },
+      {
+        certification_class: "CLASSE_3",
+        requirement_id: "REQ-C3-02",
+        section: "Integrazione FVOE 2.0",
+        description: "Interoperabilità con il Fascicolo Virtuale dell'Operatore Economico (FVOE 2.0) per la verifica dei requisiti di ordine generale e speciale.",
+        compliance_status: "SI",
+        justification: "",
+        evidence_references: []
+      },
+      {
+        certification_class: "CLASSE_3",
+        requirement_id: "REQ-C3-03",
+        section: "Pubblicità Legale (PVL e TED)",
+        description: "Trasmissione automatizzata dei bandi, avvisi ed esiti di gara alla Piattaforma per la Pubblicità a Valore Legale (PVL) e eForms TED.",
+        compliance_status: "SI",
+        justification: "",
+        evidence_references: []
+      }
+    ]
+  };
+
+  let activeClass = "CLASSE_1";
+  const visitedClasses = new Set(["CLASSE_1"]);
+  const clientEvents = [];
+  let lastSubmissionResult = null;
+
+  document.getElementById("spid_auth_instant").value = new Date(Date.now() - 120000).toISOString().replace(/\.\d{3}Z$/, "Z");
+
+  function logClientEvent(type, details) {
+    clientEvents.push({
+      event_timestamp: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+      event_type: type,
+      actor_ip: "client-browser",
+      user_agent_hash: "0".repeat(64),
+      details
+    });
+  }
+
+  async function sha256File(file) {
+    const buffer = await file.arrayBuffer();
+    const hashBuffer = await crypto.subtle.digest("SHA-256", buffer);
+    return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  function validateClassStatus(cls) {
+    const list = stateByClass[cls];
+    if (!list || list.length === 0) return { valid: false, reason: "Nessun requisito" };
+    for (const r of list) {
+      if ((r.compliance_status === "NO" || r.compliance_status === "NON_APPLICABILE") &&
+          (!r.justification || r.justification.trim().length < 15)) {
+        return { valid: false, reason: `Giustificazione incompleta su ${r.requirement_id}` };
+      }
+    }
+    return { valid: true, reason: `${list.length} requisiti validi` };
+  }
+
+  function renderClassSelectorAndSummary() {
+    const grid = document.getElementById("classSelectorGrid");
+    grid.innerHTML = "";
+
+    let totalReqs = 0;
+    let totalSi = 0;
+    let totalNo = 0;
+    let totalNa = 0;
+
+    CLASS_ORDER.forEach((cls) => {
+      const status = validateClassStatus(cls);
+      const isVisited = visitedClasses.has(cls);
+      const isActive = (cls === activeClass);
+      const list = stateByClass[cls];
+
+      totalReqs += list.length;
+      list.forEach(item => {
+        if (item.compliance_status === "SI") totalSi++;
+        else if (item.compliance_status === "NO") totalNo++;
+        else totalNa++;
+      });
+
+      const badgeHtml = !status.valid
+        ? `<span class="badge bg-danger">Da completare</span>`
+        : isVisited
+          ? `<span class="badge bg-success">Verificata (${list.length})</span>`
+          : `<span class="badge bg-warning text-dark">Da revisionare (${list.length})</span>`;
+
+      const col = document.createElement("div");
+      col.className = "col-md-4";
+      col.innerHTML = `
+        <div class="p-2 rounded class-pill ${isActive ? "active" : ""}" onclick="switchClass('${cls}')">
+          <div class="d-flex justify-content-between align-items-center">
+            <strong class="text-primary">${CLASS_LABELS[cls].short}</strong>
+            ${badgeHtml}
+          </div>
+          <div class="small text-muted text-truncate mt-1">${CLASS_LABELS[cls].title.split("— ")[1]}</div>
+        </div>
+      `;
+      grid.appendChild(col);
+    });
+
+    document.getElementById("currentClassHeading").textContent = CLASS_LABELS[activeClass].title;
+    const idx = CLASS_ORDER.indexOf(activeClass);
+    document.getElementById("prevClassBtn").disabled = (idx === 0);
+    document.getElementById("nextClassBtn").disabled = (idx === CLASS_ORDER.length - 1);
+
+    document.getElementById("globalSummaryBar").innerHTML = `
+      <strong>Riepilogo complessivo pronto per firma unica:</strong>
+      Totale requisiti Classi 1–3: <strong>${totalReqs}</strong>
+      (<span class="text-success fw-bold">${totalSi} SI</span>,
+       <span class="text-danger fw-bold">${totalNo} NO</span>,
+       <span class="text-warning-emphasis fw-bold">${totalNa} NON APPLICABILI</span>).
+    `;
+  }
+
+  window.switchClass = (cls) => {
+    activeClass = cls;
+    visitedClasses.add(cls);
+    renderAll();
+  };
+
+  document.getElementById("prevClassBtn").addEventListener("click", () => {
+    const idx = CLASS_ORDER.indexOf(activeClass);
+    if (idx > 0) switchClass(CLASS_ORDER[idx - 1]);
+  });
+
+  document.getElementById("nextClassBtn").addEventListener("click", () => {
+    const idx = CLASS_ORDER.indexOf(activeClass);
+    if (idx < CLASS_ORDER.length - 1) switchClass(CLASS_ORDER[idx + 1]);
+  });
+
+  function renderRequirements() {
+    const container = document.getElementById("requirementsContainer");
+    container.innerHTML = "";
+    const list = stateByClass[activeClass];
+
+    list.forEach((req, idx) => {
+      const needsJustification = req.compliance_status === "NO" || req.compliance_status === "NON_APPLICABILE";
+      const card = document.createElement("div");
+      card.className = `card mb-3 req-card status-${req.compliance_status}`;
+
+      const evidenceBadges = req.evidence_references.map((ev, evIdx) => `
+        <span class="badge bg-secondary me-1 mb-1">
+          ${ev.file_name} (sha256: ${ev.file_sha256.slice(0, 10)}...)
+          <button type="button" class="btn-close btn-close-white ms-1" style="font-size:0.6rem" onclick="removeEvidence(${idx}, ${evIdx})"></button>
+        </span>
+      `).join("");
+
+      card.innerHTML = `
+        <div class="card-body">
+          <div class="row g-2 align-items-start">
+            <div class="col-md-2">
+              <label class="form-label small fw-bold">ID Requisito</label>
+              <input type="text" class="form-control form-control-sm mono" value="${req.requirement_id}"
+                onchange="updateReq(${idx}, 'requirement_id', this.value)" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Sezione</label>
+              <input type="text" class="form-control form-control-sm" value="${req.section}"
+                onchange="updateReq(${idx}, 'section', this.value)" />
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Esito Conformità</label>
+              <select class="form-select form-select-sm fw-bold" onchange="updateStatus(${idx}, this.value)">
+                <option value="SI" ${req.compliance_status === "SI" ? "selected" : ""}>SI (Conforme)</option>
+                <option value="NO" ${req.compliance_status === "NO" ? "selected" : ""}>NO (Non Conforme)</option>
+                <option value="NON_APPLICABILE" ${req.compliance_status === "NON_APPLICABILE" ? "selected" : ""}>NON APPLICABILE</option>
+              </select>
+            </div>
+            <div class="col-md-3 text-md-end">
+              <label class="form-label small d-block">&nbsp;</label>
+              <label class="btn btn-sm btn-outline-secondary mb-0">
+                + Allega Evidenza (SHA-256)
+                <input type="file" hidden onchange="attachEvidence(${idx}, this.files[0])" />
+              </label>
+            </div>
+            <div class="col-12">
+              <label class="form-label small text-muted mb-1">Descrizione Requisito</label>
+              <input type="text" class="form-control form-control-sm" value="${req.description}"
+                onchange="updateReq(${idx}, 'description', this.value)" />
+            </div>
+            ${needsJustification ? `
+              <div class="col-12 mt-2">
+                <label class="form-label small fw-bold text-danger">
+                  Giustificazione obbligatoria per esito "${req.compliance_status}" (minimo 15 caratteri) *
+                </label>
+                <textarea class="form-control form-control-sm border-danger" rows="2"
+                  placeholder="Inserire motivazione tecnica o normativa..."
+                  oninput="updateReq(${idx}, 'justification', this.value)">${req.justification || ""}</textarea>
+              </div>
+            ` : ""}
+            ${evidenceBadges ? `<div class="col-12 mt-2">${evidenceBadges}</div>` : ""}
+          </div>
+        </div>
+      `;
+      container.appendChild(card);
+    });
+  }
+
+  function renderAll() {
+    renderClassSelectorAndSummary();
+    renderRequirements();
+  }
+
+  window.updateReq = (idx, field, val) => {
+    stateByClass[activeClass][idx][field] = val;
+    renderClassSelectorAndSummary();
+  };
+
+  window.updateStatus = (idx, val) => {
+    stateByClass[activeClass][idx].compliance_status = val;
+    if (val === "SI") stateByClass[activeClass][idx].justification = null;
+    renderAll();
+  };
+
+  window.attachEvidence = async (idx, file) => {
+    if (!file) return;
+    const hash = await sha256File(file);
+    stateByClass[activeClass][idx].evidence_references.push({ file_name: file.name, file_sha256: hash });
+    logClientEvent("CHECKLIST_SAVED_DRAFT", `Allegata evidenza ${file.name} (${activeClass} - ${stateByClass[activeClass][idx].requirement_id})`);
+    renderAll();
+  };
+
+  window.removeEvidence = (idx, evIdx) => {
+    stateByClass[activeClass][idx].evidence_references.splice(evIdx, 1);
+    renderAll();
+  };
+
+  document.getElementById("addReqBtn").addEventListener("click", () => {
+    const classPrefix = activeClass.replace("CLASSE_", "C");
+    const nextNum = String(stateByClass[activeClass].length + 1).padStart(2, "0");
+    stateByClass[activeClass].push({
+      certification_class: activeClass,
+      requirement_id: `REQ-${classPrefix}-${nextNum}`,
+      section: "Nuova Sezione Tecnica",
+      description: "Descrizione del requisito di verifica PAD 2.0",
+      compliance_status: "SI",
+      justification: null,
+      evidence_references: []
+    });
+    renderAll();
+  });
+
+  // --- SUBMIT UNIFICATO (CLASSI 1, 2 E 3 CON UNICA FIRMA) ---
+  document.getElementById("checklistForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errorAlert = document.getElementById("errorAlert");
+    errorAlert.classList.add("d-none");
+
+    // Verifica preliminare su tutte e 3 le classi prima dell'invio
+    for (const cls of CLASS_ORDER) {
+      const check = validateClassStatus(cls);
+      if (!check.valid) {
+        switchClass(cls);
+        errorAlert.textContent = `Impossibile apporre la firma unica: verificare ${CLASS_LABELS[cls].short} (${check.reason}).`;
+        errorAlert.classList.remove("d-none");
+        return;
+      }
+    }
+
+    if (!document.getElementById("declaration_accepted").checked) {
+      errorAlert.textContent = "È necessario spuntare la dichiarazione unica di responsabilità ex art. 65 CAD.";
+      errorAlert.classList.remove("d-none");
+      return;
+    }
+
+    logClientEvent("SUMMARY_PREVIEW_VIEWED", "Riepilogo unificato Classi 1, 2 e 3 verificato prima della firma unica");
+
+    const unifiedItems = [
+      ...stateByClass.CLASSE_1,
+      ...stateByClass.CLASSE_2,
+      ...stateByClass.CLASSE_3
+    ];
+
+    const payload = {
+      platform_name: document.getElementById("platform_name").value.trim(),
+      platform_version: document.getElementById("platform_version").value.trim(),
+      included_classes: ["CLASSE_1", "CLASSE_2", "CLASSE_3"],
+      legal_name: document.getElementById("legal_name").value.trim(),
+      vat_or_tax_code: document.getElementById("vat_or_tax_code").value.trim(),
+      pec: document.getElementById("pec").value.trim(),
+      declarant_name: document.getElementById("declarant_name").value.trim(),
+      declarant_surname: document.getElementById("declarant_surname").value.trim(),
+      declarant_cf: document.getElementById("declarant_cf").value.trim().toUpperCase(),
+      declarant_role: document.getElementById("declarant_role").value,
+      spid_idp: document.getElementById("spid_idp").value.trim(),
+      spid_assertion_id: document.getElementById("spid_assertion_id").value,
+      spid_auth_instant: document.getElementById("spid_auth_instant").value,
+      declaration_statement_accepted: true,
+      items: unifiedItems,
+      client_events: clientEvents
+    };
+
+    const btn = document.getElementById("submitBtn");
+    btn.disabled = true;
+    btn.textContent = "Consolidamento unico Classi 1–3 in corso...";
+
+    try {
+      const resp = await fetch("/api/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const result = await resp.json();
+      if (!resp.ok) throw new Error(result.detail || "Errore durante la validazione.");
+
+      lastSubmissionResult = result;
+      document.getElementById("resSubId").textContent = result.record.submission_metadata.submission_id;
+      document.getElementById("resTimestamp").textContent = result.record.integrity_and_audit.submitted_at;
+      document.getElementById("resPayloadHash").textContent = result.record.integrity_and_audit.payload_sha256;
+      document.getElementById("resPdfHash").textContent = result.record.integrity_and_audit.generated_pdfa_sha256;
+      document.getElementById("jsonPreview").textContent = JSON.stringify(result.record, null, 2);
+
+      const panel = document.getElementById("resultPanel");
+      panel.classList.remove("d-none");
+      panel.scrollIntoView({ behavior: "smooth" });
+    } catch (err) {
+      errorAlert.textContent = err.message;
+      errorAlert.classList.remove("d-none");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Apponi Firma Unica (Art. 65 CAD) e Genera PDF/A-2b";
+    }
+  });
+
+  document.getElementById("downloadPdfBtn").addEventListener("click", () => {
+    if (!lastSubmissionResult) return;
+    const byteChars = atob(lastSubmissionResult.pdfa_base64);
+    const byteNumbers = new Array(byteChars.length);
+    for (let i = 0; i < byteChars.length; i++) byteNumbers[i] = byteChars.charCodeAt(i);
+    const blob = new Blob([new Uint8Array(byteNumbers)], { type: "application/pdf" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${lastSubmissionResult.filename_prefix}.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById("downloadJsonBtn").addEventListener("click", () => {
+    if (!lastSubmissionResult) return;
+    const blob = new Blob([JSON.stringify(lastSubmissionResult.record, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${lastSubmissionResult.filename_prefix}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // --- SUBMIT VERIFICA INTEGRITÀ ---
+  document.getElementById("verifyForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errBox = document.getElementById("verifyErrorAlert");
+    const resPanel = document.getElementById("verifyResultPanel");
+    errBox.classList.add("d-none");
+    resPanel.classList.add("d-none");
+
+    const jsonInput = document.getElementById("verifyJsonInput");
+    const pdfInput = document.getElementById("verifyPdfInput");
+
+    if (!jsonInput.files.length) {
+      errBox.textContent = "Seleziona un file JSON da verificare.";
+      errBox.classList.remove("d-none");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("json_file", jsonInput.files[0]);
+    if (pdfInput.files.length) {
+      formData.append("pdf_file", pdfInput.files[0]);
+    }
+
+    const btn = document.getElementById("verifyBtn");
+    btn.disabled = true;
+    btn.textContent = "Verifica in corso...";
+
+    try {
+      const resp = await fetch("/api/verify", {
+        method: "POST",
+        body: formData
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || "Errore durante la verifica.");
+
+      const header = document.getElementById("verifyResultHeader");
+      const body = document.getElementById("verifyResultBody");
+
+      resPanel.className = `card shadow ${data.overall_valid ? "border-success" : "border-danger"}`;
+      header.className = `card-header text-white fw-bold ${data.overall_valid ? "bg-success" : "bg-danger"}`;
+      header.textContent = data.overall_valid
+        ? "ESITO POSITIVO — Integrità Crittografica Verificata (Classi 1–3 Intatte)"
+        : "ESITO NEGATIVO — Rilevata Alterazione o Incoerenza nei File";
+
+      const jv = data.json_verification;
+      const pv = data.pdf_verification;
+
+      let html = `
+        <h6 class="fw-bold text-primary">1. Controllo Canonicalizzazione RFC 8785 (JCS) sul JSON Unificato</h6>
+        <table class="table table-sm table-bordered mb-4">
+          <tr>
+            <th class="bg-light" style="width: 30%">Stato Verifica Payload</th>
+            <td>${jv.payload_hash_match
+              ? '<span class="badge bg-success">CORRISPONDENTE</span>'
+              : '<span class="badge bg-danger">ALTERATO / NON CORRISPONDENTE</span>'}</td>
+          </tr>
+          <tr>
+            <th class="bg-light">SHA-256 Dichiarato nel JSON</th>
+            <td class="mono text-break">${jv.declared_payload_sha256}</td>
+          </tr>
+          <tr>
+            <th class="bg-light">SHA-256 Ricalcolato (RFC 8785)</th>
+            <td class="mono text-break ${jv.payload_hash_match ? "text-success" : "text-danger fw-bold"}">${jv.recomputed_payload_sha256}</td>
+          </tr>
+        </table>
+      `;
+
+      if (pv) {
+        html += `
+          <h6 class="fw-bold text-primary">2. Controllo Documento Riepilogativo Unico PDF/A-2b</h6>
+          <table class="table table-sm table-bordered mb-0">
+            <tr>
+              <th class="bg-light" style="width: 30%">Integrità Binaria PDF</th>
+              <td>${pv.binary_hash_match
+                ? '<span class="badge bg-success">INTEGRO (SHA-256 CORRISPONDENTE)</span>'
+                : '<span class="badge bg-danger">FILE MODIFICATO / NON CORRISPONDENTE</span>'}</td>
+            </tr>
+            <tr>
+              <th class="bg-light">SHA-256 Atteso (dal JSON)</th>
+              <td class="mono text-break">${pv.declared_pdfa_sha256}</td>
+            </tr>
+            <tr>
+              <th class="bg-light">SHA-256 Calcolato sul PDF</th>
+              <td class="mono text-break ${pv.binary_hash_match ? "text-success" : "text-danger fw-bold"}">${pv.recomputed_pdfa_sha256}</td>
+            </tr>
+            <tr>
+              <th class="bg-light">Metadati XMP PDF/A</th>
+              <td>Part: <b>${pv.pdfa_part || "Assente"}</b> | Conformance: <b>${pv.pdfa_conformance || "Assente"}</b></td>
+            </tr>
+            <tr>
+              <th class="bg-light">Ancoraggio Hash in XMP</th>
+              <td>${pv.xmp_payload_hash_match
+                ? '<span class="badge bg-success">PRESENTE E COERENTE</span>'
+                : '<span class="badge bg-danger">NON TROVATO / INCOERENTE</span>'}
+                <div class="mono small text-muted mt-1">${pv.xmp_description}</div>
+              </td>
+            </tr>
+          </table>
+        `;
+      } else {
+        html += `<div class="alert alert-secondary mb-0 small">Nessun file PDF/A allegato per il controllo incrociato.</div>`;
+      }
+
+      body.innerHTML = html;
+      resPanel.classList.remove("d-none");
+      resPanel.scrollIntoView({ behavior: "smooth" });
+    } catch (err) {
+      errBox.textContent = err.message;
+      errBox.classList.remove("d-none");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Esegui Verifica Crittografica";
+    }
+  });
+
+  renderAll();
+</script>
+</body>
+</html>
