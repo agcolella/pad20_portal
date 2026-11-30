@@ -56,11 +56,11 @@
     </li>
   </ul>
 
-  <div class="tab-content" id="portalTabsContent">
+<div class="tab-content" id="portalTabsContent">
     <!-- =================================================================== -->
     <!-- TAB 1: COMPILAZIONE MULTI-CLASSE E FIRMA UNICA                      -->
     <!-- =================================================================== -->
-    <div class="tab-pane fade show active" id="compilePane" role="tabpanel">
+    <div class="tab-pane fade show active" id="compilePane" role="tabpanel" aria-labelledby="compile-tab">
       <form id="checklistForm" novalidate>
         <!-- SEZIONE 0: SCELTA VERSIONE REGOLE TECNICHE -->
         <div class="card shadow-sm mb-4 border-primary">
@@ -98,8 +98,11 @@
 
         <!-- SEZIONE 1: DATI GENERALI E ATTRIBUTI DA AGID LOGIN -->
         <div class="card shadow-sm mb-4">
-          <div class="card-header bg-white fw-bold text-primary">
-            1. Contesto Identità Digitale (AgID Login) e Dati Piattaforma
+          <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="fw-bold text-primary">1. Contesto Identità Digitale (AgID Login) e Dati Piattaforma</span>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="fillDemoPlatformBtn">
+              Precompila Dati Demo Piattaforma
+            </button>
           </div>
           <div class="card-body">
             <div class="row g-3">
@@ -167,8 +170,6 @@
                 </select>
               </div>
             </div>
-
-            <!-- SELETTORE PILLOLE CLASSI 1-3 -->
             <div class="row g-2" id="classSelectorGrid"></div>
           </div>
 
@@ -180,7 +181,6 @@
                 <button type="button" class="btn btn-outline-primary" id="nextClassBtn">Classe Successiva &rarr;</button>
               </div>
             </div>
-
             <div id="requirementsContainer"></div>
           </div>
         </div>
@@ -192,7 +192,6 @@
           </div>
           <div class="card-body">
             <div class="alert alert-info py-2 small mb-3" id="globalSummaryBar"></div>
-
             <div class="form-check mb-3">
               <input class="form-check-input" type="checkbox" id="declaration_accepted" required />
               <label class="form-check-label" for="declaration_accepted">
@@ -268,12 +267,12 @@
           <pre class="bg-dark text-light p-3 rounded mono" style="max-height: 360px; overflow: auto;" id="jsonPreview"></pre>
         </div>
       </div>
-    </div>
+    </div> <!-- CHIUSURA ESATTA TAB 1 (#compilePane) -->
 
     <!-- =================================================================== -->
     <!-- TAB 2: VERIFICA INTEGRITÀ JSON E PDF/A                              -->
     <!-- =================================================================== -->
-    <div class="tab-pane fade" id="verifyPane" role="tabpanel">
+    <div class="tab-pane fade" id="verifyPane" role="tabpanel" aria-labelledby="verify-tab">
       <div class="card shadow-sm mb-4">
         <div class="card-header bg-white fw-bold text-primary">
           Verifica Indipendente RFC 8785 (JCS), Registro Centrale e Conformità PDF/A-2b
@@ -308,12 +307,12 @@
         <div class="card-header text-white fw-bold" id="verifyResultHeader"></div>
         <div class="card-body" id="verifyResultBody"></div>
       </div>
-    </div>
+    </div> <!-- CHIUSURA ESATTA TAB 2 (#verifyPane) -->
 
     <!-- =================================================================== -->
     <!-- TAB 3: ARCHIVIO ISTANZE PROTOCOLLATE                                -->
     <!-- =================================================================== -->
-    <div class="tab-pane fade" id="archivePane" role="tabpanel">
+    <div class="tab-pane fade" id="archivePane" role="tabpanel" aria-labelledby="archive-tab">
       <div class="card shadow-sm">
         <div class="card-header bg-white d-flex justify-content-between align-items-center">
           <span class="fw-bold text-primary">Registro Istanze PAD Consolidate</span>
@@ -343,8 +342,8 @@
           </div>
         </div>
       </div>
-    </div>
-  </div>
+    </div> <!-- CHIUSURA ESATTA TAB 3 (#archivePane) -->
+  </div> <!-- CHIUSURA .tab-content -->
 </main>
 
 <!-- MODALE SIMULATORE AGID LOGIN (ATTIVA SOLO SE AGID_LOGIN_DEMO_MODE=true) -->
@@ -357,9 +356,18 @@
       </div>
       <form id="agidDemoForm">
         <div class="modal-body">
-          <div class="alert alert-info small py-2">
+        <div class="alert alert-info small py-2">
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              <button type="button" class="btn btn-sm btn-outline-primary" onclick="fillDemoUser('SPID', 'https://identity.infocert.it', 'Mario', 'Rossi', 'RSSMRA80A01H501U')">
+                  Profilo Demo 1 (SPID - Mario Rossi)
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillDemoUser('CIE', 'https://idserver.servizicie.interno.gov.it', 'Giulia', 'Bianchi', 'BNCGLI85M41F205X')">
+                  Profilo Demo 2 (CIE - Giulia Bianchi)
+              </button>
+            </div>  
             In produzione (<code>AGID_LOGIN_DEMO_MODE=false</code>), il pulsante <strong>Entra con AgID Login</strong>
             reindirizza direttamente al provider federato <code>https://login.agid.gov.it</code>.
+          
           </div>
           <div class="mb-3">
             <label class="form-label fw-bold">Schema eID Federato dietro AgID Login *</label>
@@ -1407,6 +1415,24 @@
 
   document.getElementById("refreshArchiveBtn").addEventListener("click", loadArchiveTable);
   document.getElementById("archive-tab").addEventListener("shown.bs.tab", loadArchiveTable);
+
+window.fillDemoUser = (scheme, idp, name, surname, cf) => {
+  document.getElementById("demo_eid_scheme").value = scheme;
+  document.getElementById("demo_origin_idp").value = idp;
+  document.getElementById("demo_given_name").value = name;
+  document.getElementById("demo_family_name").value = surname;
+  document.getElementById("demo_fiscal_code").value = cf;
+};
+
+document.getElementById("fillDemoPlatformBtn").addEventListener("click", () => {
+  document.getElementById("platform_name").value = "Piattaforma Acquisti Digitali PA";
+  document.getElementById("platform_version").value = "2.1.0-demo";
+  document.getElementById("declarant_role").value = "LEGALE_RAPPRESENTANTE";
+  document.getElementById("legal_name").value = "Ente Pubblico / Gestore Demo S.p.A.";
+  document.getElementById("vat_or_tax_code").value = "12345678901";
+  document.getElementById("pec").value = "protocollo.pad@pec.esempio.it";
+  saveDraftToLocalStorage();
+});
 
   // Avvio
   restoreDraftFromLocalStorage();

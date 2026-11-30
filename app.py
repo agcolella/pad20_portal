@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Literal, Optional
 import httpx
 import jwt
 import pikepdf
-from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field, model_validator
@@ -38,7 +38,20 @@ except ImportError:
 
 
 # ==============================================================================
-# CONFIGURAZIONE AMBIENTE & AGID LOGIN (OIDC)
+# CARICAMENTO AUTOMATICO .env (SE PRESENTE)
+# ==============================================================================
+
+_env_file = Path(".env")
+if _env_file.exists():
+    for _line in _env_file.read_text(encoding="utf-8").splitlines():
+        _line = _line.strip()
+        if _line and not _line.startswith("#") and "=" in _line:
+            _k, _v = _line.split("=", 1)
+            os.environ.setdefault(_k.strip(), _v.strip())
+
+
+# ==============================================================================
+# CONFIGURAZIONE AMBIENTE & AGID LOGIN (OIDC / DEMO PUBBLICA)
 # ==============================================================================
 
 STORAGE_DIR = Path(os.getenv("PAD_STORAGE_DIR", "./storage")).resolve()
@@ -49,10 +62,11 @@ SESSION_SECRET = os.getenv("PAD_SESSION_SECRET", "").encode("utf-8")
 if not SESSION_SECRET:
     SESSION_SECRET = secrets.token_bytes(32)
 
-SESSION_TTL_SECONDS = int(os.getenv("PAD_SESSION_TTL", "3600"))
+SESSION_TTL_SECONDS = int(os.getenv("PAD_SESSION_TTL", "7200"))
 SESSION_COOKIE_NAME = "pad_agid_session"
 OIDC_STATE_COOKIE_NAME = "pad_agid_oidc_tx"
 COOKIE_SECURE = os.getenv("PAD_COOKIE_SECURE", "false").lower() == "true"
+MAX_DEMO_SUBMISSIONS = int(os.getenv("PAD_MAX_DEMO_SUBMISSIONS", "200"))
 
 AGID_LOGIN_ISSUER = os.getenv("AGID_LOGIN_ISSUER", "https://login.agid.gov.it").rstrip("/")
 AGID_LOGIN_CLIENT_ID = os.getenv("AGID_LOGIN_CLIENT_ID", "").strip()
@@ -138,6 +152,27 @@ def get_db():
 init_storage()
 
 
+def prune_old_demo_records() -> None:
+    """In modalità demo mantiene al massimo MAX_DEMO_SUBMISSIONS istanze su disco e DB."""
+    if not AGID_LOGIN_DEMO_MODE:
+        return
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT id, json_path, pdf_path FROM submissions ORDER BY id DESC LIMIT -1 OFFSET ?",
+            (MAX_DEMO_SUBMISSIONS,),
+        ).fetchall()
+        for r in rows:
+            for p_str in (r["json_path"], r["pdf_path"]):
+                try:
+                    p = Path(p_str)
+                    if p.exists():
+                        p.unlink()
+                except Exception:
+                    pass
+            conn.execute("DELETE FROM submissions WHERE id = ?", (r["id"],))
+        conn.commit()
+
+
 # ==============================================================================
 # FUNZIONI TOKEN FIRMATI (COOKIE SESSIONE E TRANSAZIONE OIDC PKCE)
 # ==============================================================================
@@ -216,7 +251,6 @@ async def get_agid_oidc_discovery() -> Dict[str, Any]:
 def _normalize_fiscal_code(raw_cf: Optional[str]) -> str:
     if not raw_cf:
         return ""
-    # AgID Login / SPID / CIE possono restituire "TINIT-RSSMRA75C12H501Z" oppure "RSSMRA75C12H501Z"
     cleaned = raw_cf.strip().upper()
     if cleaned.startswith("TINIT-"):
         cleaned = cleaned[6:]
@@ -243,7 +277,6 @@ def _extract_agid_claims(claims: Dict[str, Any]) -> Dict[str, str]:
     ).strip()
     assertion_id = str(claims.get("jti") or claims.get("sid") or f"agid-{uuid.uuid4()}").strip()
 
-    # Distingue il canale federato usato dietro AgID Login
     acr_lower = acr.lower()
     if "cie" in acr_lower or "cie" in origin_idp.lower():
         eid_scheme = "CIE (Carta d'Identità Elettronica)"
@@ -437,6 +470,7 @@ def build_pdfa(
     buf = io.BytesIO()
 
     rules_label = RULES_VERSION_LABELS.get(meta["rules_version"], meta["rules_version"])
+    is_demo = bool(meta.get("demo_mode"))
 
     doc = SimpleDocTemplate(
         buf,
@@ -466,9 +500,10 @@ def build_pdfa(
     s_mono = ParagraphStyle("M", parent=s_cell, fontName=font_mono, fontSize=7)
 
     classes_label = ", ".join(meta["included_classes"])
+    demo_prefix = "[AMBIENTE DEMO / COLLAUDO] " if is_demo else ""
 
     story = [
-        Paragraph(f"CHECKLIST UNIFICATA DI CONFORMITÀ PAD — {_escape_xml(rules_label.upper())}", s_title),
+        Paragraph(f"{demo_prefix}CHECKLIST UNIFICATA DI CONFORMITÀ PAD — {_escape_xml(rules_label.upper())}", s_title),
         Paragraph(
             f"Protocollo: <b>{_escape_xml(meta['protocol_number'])}</b> | Istanza unica ex art. 65, c. 1, lett. b) CAD | ID: {meta['submission_id']}",
             s_sub,
@@ -531,7 +566,7 @@ def build_pdfa(
 
     seal_rows = [[
         Paragraph(
-            f"Documento riepilogativo unico comprensivo dei {len(payload['items'])} requisiti delle Classi 1, 2 e 3 "
+            f"{demo_prefix}Documento riepilogativo unico comprensivo dei {len(payload['items'])} requisiti delle Classi 1, 2 e 3 "
             f"({_escape_xml(rules_label)}), protocollato con n. <b>{_escape_xml(meta['protocol_number'])}</b> "
             f"a seguito di autenticazione federata AgID Login e conferma esplicita unica ex art. 65, comma 1, lett. b) D.Lgs. 82/2005.<br/>"
             f"<b>SHA-256 Payload Unificato (RFC 8785):</b> <font name='{font_mono}'>{payload_sha256}</font>",
@@ -581,7 +616,7 @@ def build_pdfa(
 
 app = FastAPI(
     title="Portale Validazione Checklist PAD 1.0 / 2.0 (AgID Login & Art. 65 CAD)",
-    version="2.1.0",
+    version="2.2.0-demo",
 )
 
 app.add_middleware(
@@ -611,7 +646,7 @@ async def index():
 
 
 # ------------------------------------------------------------------------------
-# ENDPOINT AUTENTICAZIONE AGID LOGIN (OIDC + PKCE + SESSIONE)
+# ENDPOINT AUTENTICAZIONE AGID LOGIN (OIDC + PKCE + SESSIONE DEMO)
 # ------------------------------------------------------------------------------
 
 @app.get("/api/auth/me")
@@ -630,7 +665,7 @@ async def agid_auth_login(request: Request):
     if AGID_LOGIN_DEMO_MODE:
         raise HTTPException(
             status_code=400,
-            detail="Modalità collaudo attiva (AGID_LOGIN_DEMO_MODE=true): utilizzare il flusso di simulazione AgID Login.",
+            detail="Modalità demo attiva (AGID_LOGIN_DEMO_MODE=true): utilizzare la finestra di accesso demo AgID Login.",
         )
 
     discovery = await get_agid_oidc_discovery()
@@ -741,7 +776,6 @@ async def agid_auth_callback(
             if claims.get("nonce") != tx_data["nonce"]:
                 raise ValueError("Verifica nonce OIDC fallita.")
 
-            # Arricchisce con eventuali attributi dall'endpoint userinfo di AgID Login
             if userinfo_endpoint and access_token:
                 ui_resp = await client.get(
                     userinfo_endpoint,
@@ -802,13 +836,13 @@ async def create_demo_agid_session(body: DemoAgidLoginRequest):
         "origin_idp": body.origin_idp.strip(),
         "eid_scheme": scheme_label,
         "acr": acr_val,
-        "assertion_id": f"agid-oidc-{uuid.uuid4()}",
+        "assertion_id": f"agid-demo-{uuid.uuid4()}",
         "fiscal_code": body.fiscal_code,
         "given_name": body.given_name.strip(),
         "family_name": body.family_name.strip(),
         "email": "",
         "auth_instant": auth_instant,
-        "mode": "AGID_LOGIN_COLLAUDO",
+        "mode": "AGID_LOGIN_DEMO",
     }
 
     session_cookie = sign_cookie_payload(session_payload, ttl_seconds=SESSION_TTL_SECONDS)
@@ -852,7 +886,8 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
         with get_db() as conn:
             cur = conn.execute("SELECT COALESCE(MAX(id), 0) + 1 AS next_seq FROM submissions")
             next_seq = cur.fetchone()["next_seq"]
-        protocol_number = f"PAD-{now_utc.year}-{next_seq:06d}"
+        prefix = "DEMO-PAD" if AGID_LOGIN_DEMO_MODE else "PAD"
+        protocol_number = f"{prefix}-{now_utc.year}-{next_seq:06d}"
 
         submission_metadata = {
             "submission_id": submission_id,
@@ -861,7 +896,8 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
             "platform_name": data.platform_name,
             "platform_version": data.platform_version,
             "included_classes": ["CLASSE_1", "CLASSE_2", "CLASSE_3"],
-            "status": "SUBMITTED_ART65_CAD",
+            "status": "DEMO_SUBMITTED_ART65_CAD" if AGID_LOGIN_DEMO_MODE else "SUBMITTED_ART65_CAD",
+            "demo_mode": AGID_LOGIN_DEMO_MODE,
         }
 
         declarant_context = {
@@ -980,6 +1016,8 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
                 ),
             )
             conn.commit()
+
+        prune_old_demo_records()
 
         return {
             "record": final_record,
