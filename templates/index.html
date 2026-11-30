@@ -16,7 +16,7 @@
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.85rem; }
     .nav-tabs .nav-link { font-weight: 600; color: #334155; }
     .nav-tabs .nav-link.active { color: #003366; border-bottom: 3px solid #003366; }
-    .class-pill, .version-pill { cursor: pointer; border: 2px solid #cbd5e1; background: #fff; transition: all 0.15s; }
+    .class-pill, .version-pill { cursor: pointer; border: 2px solid #cbd5e1; background: #fff; transition: all 0.15s; user-select: none; }
     .class-pill.active, .version-pill.active { border-color: #003366; background: #eff6ff; box-shadow: 0 2px 6px rgba(0,51,102,0.12); }
   </style>
 </head>
@@ -62,7 +62,7 @@
           <div class="card-body">
             <div class="row g-3" id="versionSelectorGrid">
               <div class="col-md-6">
-                <div class="p-3 rounded version-pill" id="pill_PAD_1.0_CAP_3" onclick="selectRulesVersion('PAD_1.0_CAP_3')">
+                <div class="p-3 rounded version-pill" id="pill_PAD_1.0_CAP_3" data-version="PAD_1.0_CAP_3">
                   <div class="d-flex justify-content-between align-items-center">
                     <strong class="text-primary">Regole Tecniche v. 1.0 (01/06/2023) — Cap. 3</strong>
                     <span class="badge bg-secondary">72 requisiti</span>
@@ -73,7 +73,7 @@
                 </div>
               </div>
               <div class="col-md-6">
-                <div class="p-3 rounded version-pill active" id="pill_PAD_2.0_ALLEGATO_2" onclick="selectRulesVersion('PAD_2.0_ALLEGATO_2')">
+                <div class="p-3 rounded version-pill active" id="pill_PAD_2.0_ALLEGATO_2" data-version="PAD_2.0_ALLEGATO_2">
                   <div class="d-flex justify-content-between align-items-center">
                     <strong class="text-primary">Regole Tecniche v. 2.0 — Allegato 2 Checklist</strong>
                     <span class="badge bg-primary">71 requisiti</span>
@@ -342,7 +342,6 @@
           makeReq("CLASSE_1", "[3.2-5]", "[3.2-5] Separazione organizzativa", "Nel caso in cui il Titolare ed il Gestore della piattaforma siano il medesimo soggetto, garantire una separazione organizzativa interna che consenta di attribuire le responsabilità individuate delle Regole tecniche ai ruoli di Gestore e Titolare.")
         ],
         CLASSE_2: [
-          // Classe 2-a (par. 3.3.1)
           makeReq("CLASSE_2", "[3.3.1.1-1]", "[3.3.1.1] Classe 2-a: Accesso digitale alla piattaforma", "La piattaforma deve consentire l'identificazione degli utenti tramite i meccanismi di identificazione elettronica SPID e CIE."),
           makeReq("CLASSE_2", "[3.3.1.1-2]", "[3.3.1.1] Classe 2-a: Accesso digitale alla piattaforma", "La piattaforma deve consentire l'identificazione elettronica degli utenti anche tramite altri meccanismi, in conformità alla normativa vigente. In particolare, per gli utenti europei, la piattaforma dovrebbe utilizzare le funzionalità del nodo eIDAS italiano [FICEP]."),
           makeReq("CLASSE_2", "[3.3.1.1-3]", "[3.3.1.1] Classe 2-a: Accesso digitale alla piattaforma", "I meccanismi di autenticazione ulteriori di cui al [3.3.1.1-2] resi disponibili dalla piattaforma devono essere classificati dal Titolare secondo una propria valutazione, rispetto alle definizioni di livello di garanzia dello standard ISO/IEC 29115 (LoA2, LoA3 o LoA4)."),
@@ -365,7 +364,6 @@
           makeReq("CLASSE_2", "[3.3.1.4-2]", "[3.3.1.4] Classe 2-a: Comunicazioni digitali", "La piattaforma deve consentire alle stazioni appaltanti di inserire nel fascicolo di gara eventuali comunicazioni tra OE e SA avvenute su canali di comunicazione diversi dalla piattaforma, tra cui la mail e la posta certificata, tracciando l'operazione nel Registro di sistema."),
           makeReq("CLASSE_2", "[3.3.1.4-3]", "[3.3.1.4] Classe 2-a: Comunicazioni digitali", "La piattaforma deve dichiarare esplicitamente a tutti gli utenti coinvolti dove avvengono le comunicazioni che hanno rilevanza in relazione alla procedura e richiedere i consensi necessari."),
           makeReq("CLASSE_2", "[3.3.1.4-4]", "[3.3.1.4] Classe 2-a: Comunicazioni digitali", "La piattaforma può prevedere ulteriori meccanismi di notifica indicando in modo chiaro quale sia il canale che produce gli effetti di comunicazione."),
-          // Classe 2-b (par. 3.3.2)
           makeReq("CLASSE_2", "[3.3.2.1-1]", "[3.3.2.1] Classe 2-b: a) Redazione o acquisizione atti nativi digitali", "La piattaforma deve garantire la redazione o acquisizione degli atti in formato nativo digitale in tutte le attività del ciclo di vita del contratto previste nel Quadro sinottico, nel rispetto del paragrafo 2.1.1 delle Linee Guida [LG_DOC_INF], dell'allegato 2 (formati) e dell'allegato 5 (metadati)."),
           makeReq("CLASSE_2", "[3.3.2.1-2]", "[3.3.2.1] Classe 2-b: a) Redazione o acquisizione atti nativi digitali", "La piattaforma deve dichiarare all'utente le dimensioni massime e i formati acquisibili dei file."),
           makeReq("CLASSE_2", "[3.3.2.1-3]", "[3.3.2.1] Classe 2-b: a) Redazione o acquisizione atti nativi digitali", "La piattaforma può indicare limitazioni di formato per ragioni di sicurezza, ad esempio in relazione ai codici eseguibili."),
@@ -518,16 +516,17 @@
     };
   }
 
+  // CHIAVI RACCHIUSE TRA APICI PER EVITARE SYNTAX ERROR SUI PUNTI (.)
   const catalogsByVersion = {
-    PAD_1.0_CAP_3: buildRT10Catalog(),
-    PAD_2.0_ALLEGATO_2: buildRT20Catalog()
+    "PAD_1.0_CAP_3": buildRT10Catalog(),
+    "PAD_2.0_ALLEGATO_2": buildRT20Catalog()
   };
 
   let activeVersion = "PAD_2.0_ALLEGATO_2";
   let activeClass = "CLASSE_1";
   const visitedByVersion = {
-    PAD_1.0_CAP_3: new Set(["CLASSE_1"]),
-    PAD_2.0_ALLEGATO_2: new Set(["CLASSE_1"])
+    "PAD_1.0_CAP_3": new Set(["CLASSE_1"]),
+    "PAD_2.0_ALLEGATO_2": new Set(["CLASSE_1"])
   };
 
   const clientEvents = [];
@@ -579,13 +578,21 @@
     return { valid: true, reason: `${list.length} requisiti validi` };
   }
 
-  window.selectRulesVersion = (ver) => {
+  function selectRulesVersion(ver) {
+    if (!catalogsByVersion[ver]) return;
     activeVersion = ver;
-    document.querySelectorAll(".version-pill").forEach(el => el.classList.remove("active"));
-    document.getElementById(`pill_${ver}`).classList.add("active");
+    document.querySelectorAll(".version-pill").forEach(el => {
+      el.classList.toggle("active", el.getAttribute("data-version") === ver);
+    });
     logClientEvent("CHECKLIST_SAVED_DRAFT", `Selezionata versione Regole Tecniche: ${ver}`);
     renderAll();
-  };
+  }
+
+  document.querySelectorAll(".version-pill").forEach(pill => {
+    pill.addEventListener("click", () => {
+      selectRulesVersion(pill.getAttribute("data-version"));
+    });
+  });
 
   function renderClassSelectorAndSummary() {
     const currentCatalog = catalogsByVersion[activeVersion];
