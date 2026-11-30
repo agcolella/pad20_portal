@@ -3,12 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Portale Checklist PAD 1.0 / 2.0 — Firma Unica Classi 1–3</title>
+  <title>Portale Checklist PAD 1.0 / 2.0 — AgID Login &amp; Firma Unica</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <style>
     body { background-color: #f4f6f9; color: #1e293b; }
     .pa-header { background: #003366; color: #fff; border-bottom: 4px solid #0066cc; }
-    .spid-badge { background: #0066cc; color: #fff; font-size: 0.85rem; padding: 0.35rem 0.75rem; border-radius: 4px; }
+    .agid-btn { background-color: #0066cc; border-color: #0059b3; color: #fff; font-weight: 600; }
+    .agid-btn:hover { background-color: #0052a3; border-color: #00478f; color: #fff; }
+    .agid-badge { background: #0059b3; color: #fff; font-size: 0.85rem; padding: 0.4rem 0.75rem; border-radius: 4px; border: 1px solid rgba(255,255,255,0.25); }
     .req-card { border-left: 4px solid #0066cc; transition: border-color 0.2s; }
     .req-card.status-NO { border-left-color: #dc3545; }
     .req-card.status-NON_APPLICABILE { border-left-color: #f59e0b; }
@@ -23,18 +25,19 @@
 <body>
 
 <header class="pa-header py-3 mb-4 shadow-sm">
-  <div class="container d-flex flex-wrap justify-content-between align-items-center">
+  <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
     <div>
       <h1 class="h4 mb-0">Portale Validazione Checklist PAD (RT 1.0 Cap. 3 / RT 2.0)</h1>
-      <small class="text-light opacity-75">Compilazione integrale Classi 1–3 e Firma Unica ex art. 65 CAD</small>
+      <small class="text-light opacity-75">Autenticazione Federata AgID Login &bull; Firma Unica Classi 1–3 ex art. 65 CAD</small>
     </div>
-    <div class="spid-badge mt-2 mt-md-0">
-      Autenticato via <strong>SPID Livello 2</strong>
-    </div>
+    <div id="agidHeaderArea" class="d-flex align-items-center gap-2"></div>
   </div>
 </header>
 
 <main class="container mb-5">
+  <!-- BANNER STATO AUTENTICAZIONE AGID LOGIN -->
+  <div id="authNoticeBanner" class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center mb-4"></div>
+
   <ul class="nav nav-tabs mb-4" id="portalTabs" role="tablist">
     <li class="nav-item" role="presentation">
       <button class="nav-link active" id="compile-tab" data-bs-toggle="tab" data-bs-target="#compilePane" type="button" role="tab">
@@ -44,6 +47,11 @@
     <li class="nav-item" role="presentation">
       <button class="nav-link" id="verify-tab" data-bs-toggle="tab" data-bs-target="#verifyPane" type="button" role="tab">
         2. Verifica Integrità (JSON &amp; PDF/A-2b)
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="archive-tab" data-bs-toggle="tab" data-bs-target="#archivePane" type="button" role="tab">
+        3. Registro Istanze Protocollate
       </button>
     </li>
   </ul>
@@ -56,8 +64,9 @@
       <form id="checklistForm" novalidate>
         <!-- SEZIONE 0: SCELTA VERSIONE REGOLE TECNICHE -->
         <div class="card shadow-sm mb-4 border-primary">
-          <div class="card-header bg-white fw-bold text-primary">
-            0. Selezione Versione Regole Tecniche AgID
+          <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold text-primary">0. Selezione Versione Regole Tecniche AgID</span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="resetDraftBtn">Azzera Bozza</button>
           </div>
           <div class="card-body">
             <div class="row g-3" id="versionSelectorGrid">
@@ -87,20 +96,20 @@
           </div>
         </div>
 
-        <!-- SEZIONE 1: DATI GENERALI -->
+        <!-- SEZIONE 1: DATI GENERALI E ATTRIBUTI DA AGID LOGIN -->
         <div class="card shadow-sm mb-4">
           <div class="card-header bg-white fw-bold text-primary">
-            1. Contesto Identità Digitale (SPID / OIDC) e Dati Piattaforma
+            1. Contesto Identità Digitale (AgID Login) e Dati Piattaforma
           </div>
           <div class="card-body">
             <div class="row g-3">
               <div class="col-md-5">
                 <label class="form-label">Nome Piattaforma PAD *</label>
-                <input type="text" class="form-control" id="platform_name" value="E-ProcurePA Suite" required />
+                <input type="text" class="form-control" id="platform_name" placeholder="Es. Suite E-Procurement PA" required />
               </div>
               <div class="col-md-2">
                 <label class="form-label">Versione *</label>
-                <input type="text" class="form-control" id="platform_version" value="4.2.0" required />
+                <input type="text" class="form-control" id="platform_version" placeholder="Es. 2.0.0" required />
               </div>
               <div class="col-md-5">
                 <label class="form-label">Qualifica Dichiarante *</label>
@@ -112,36 +121,34 @@
 
               <div class="col-md-5">
                 <label class="form-label">Ragione Sociale / Ente Gestore *</label>
-                <input type="text" class="form-control" id="legal_name" value="TechProcure S.p.A." required />
+                <input type="text" class="form-control" id="legal_name" placeholder="Denominazione titolare o gestore PAD" required />
               </div>
               <div class="col-md-3">
-                <label class="form-label">P.IVA / Codice Fiscale Ente *</label>
-                <input type="text" class="form-control" id="vat_or_tax_code" value="12345678901" required />
+                <label class="form-label">P.IVA (11 cifre) / CF Ente (16 car.) *</label>
+                <input type="text" class="form-control mono text-uppercase" id="vat_or_tax_code" maxlength="16" placeholder="12345678901" required />
               </div>
               <div class="col-md-4">
                 <label class="form-label">Domicilio Digitale (PEC) *</label>
-                <input type="email" class="form-control" id="pec" value="techprocure@legalmail.it" required />
+                <input type="email" class="form-control" id="pec" placeholder="protocollo@pec.ente.it" required />
               </div>
 
               <div class="col-md-3">
-                <label class="form-label">Nome Dichiarante *</label>
-                <input type="text" class="form-control" id="declarant_name" value="Mario" required />
+                <label class="form-label">Nome (da AgID Login)</label>
+                <input type="text" class="form-control bg-light" id="declarant_name" readonly placeholder="Autenticarsi con AgID Login" />
               </div>
               <div class="col-md-3">
-                <label class="form-label">Cognome Dichiarante *</label>
-                <input type="text" class="form-control" id="declarant_surname" value="Rossi" required />
+                <label class="form-label">Cognome (da AgID Login)</label>
+                <input type="text" class="form-control bg-light" id="declarant_surname" readonly placeholder="Autenticarsi con AgID Login" />
               </div>
               <div class="col-md-3">
-                <label class="form-label">Codice Fiscale *</label>
-                <input type="text" class="form-control mono" id="declarant_cf" value="RSSMRA75C12H501Z" maxlength="16" required />
+                <label class="form-label">Codice Fiscale (da AgID Login)</label>
+                <input type="text" class="form-control mono bg-light" id="declarant_cf" readonly placeholder="Autenticarsi con AgID Login" />
               </div>
               <div class="col-md-3">
-                <label class="form-label">Identity Provider SPID</label>
-                <input type="text" class="form-control mono" id="spid_idp" value="https://identity.infocert.it" readonly />
+                <label class="form-label">Schema / IdP Origine</label>
+                <input type="text" class="form-control mono bg-light" id="agid_scheme_info" readonly placeholder="Non autenticato" />
               </div>
             </div>
-            <input type="hidden" id="spid_assertion_id" value="oidc-jti-9981726354-ab12" />
-            <input type="hidden" id="spid_auth_instant" />
           </div>
         </div>
 
@@ -191,13 +198,13 @@
               <label class="form-check-label" for="declaration_accepted">
                 Consapevole delle sanzioni penali previste dall'art. 76 del D.P.R. 445/2000 in caso di dichiarazioni mendaci,
                 confermo con <strong>unica sottoscrizione telematica</strong> la veridicità di tutti i requisiti compilati
-                per le <strong>Classi 1, 2 e 3</strong> delle Regole Tecniche selezionate e richiedo il consolidamento crittografico
-                (RFC 8785 SHA-256) e la generazione del documento riepilogativo unico PDF/A-2b.
+                per le <strong>Classi 1, 2 e 3</strong> delle Regole Tecniche selezionate e richiedo la protocollazione,
+                il consolidamento crittografico (RFC 8785 SHA-256) e la generazione del documento riepilogativo unico PDF/A-2b.
               </label>
             </div>
             <div id="errorAlert" class="alert alert-danger d-none"></div>
             <button type="submit" class="btn btn-primary btn-lg" id="submitBtn">
-              Apponi Firma Unica (Art. 65 CAD) e Genera PDF/A-2b
+              Apponi Firma Unica (Art. 65 CAD), Protocolla e Genera PDF/A-2b
             </button>
           </div>
         </div>
@@ -206,23 +213,29 @@
       <!-- RISULTATO CONSOLIDAMENTO -->
       <div id="resultPanel" class="card shadow border-success d-none">
         <div class="card-header bg-success text-white fw-bold">
-          Istanza Unificata (Classi 1–3) Consolidata con Successo
+          Istanza Unificata (Classi 1–3) Protocollata e Consolidata con Successo
         </div>
         <div class="card-body">
           <div class="row g-3 mb-3">
-            <div class="col-md-4">
+            <div class="col-md-3">
               <div class="p-3 bg-light border rounded">
-                <div class="small text-muted">Versione Regole Tecniche</div>
+                <div class="small text-muted">Numero Protocollo</div>
+                <div class="mono fw-bold text-success" id="resProtocol"></div>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="p-3 bg-light border rounded">
+                <div class="small text-muted">Regime Regole Tecniche</div>
                 <div class="mono fw-bold text-primary" id="resRulesVer"></div>
               </div>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
               <div class="p-3 bg-light border rounded">
-                <div class="small text-muted">ID Sottomissione Unica</div>
+                <div class="small text-muted">ID Sottomissione</div>
                 <div class="mono fw-bold" id="resSubId"></div>
               </div>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
               <div class="p-3 bg-light border rounded">
                 <div class="small text-muted">Timestamp Sottoscrizione (UTC)</div>
                 <div class="mono fw-bold" id="resTimestamp"></div>
@@ -263,12 +276,12 @@
     <div class="tab-pane fade" id="verifyPane" role="tabpanel">
       <div class="card shadow-sm mb-4">
         <div class="card-header bg-white fw-bold text-primary">
-          Verifica Indipendente RFC 8785 (JCS) e Conformità PDF/A-2b
+          Verifica Indipendente RFC 8785 (JCS), Registro Centrale e Conformità PDF/A-2b
         </div>
         <div class="card-body">
           <p class="text-muted small">
             Carica il file <code>.json</code> consolidato e (opzionalmente) il relativo documento riepilogativo <code>.pdf</code>
-            per ricalcolare l'impronta SHA-256 canonicalizzata e verificare che nessuno dei due file abbia subito alterazioni.
+            per ricalcolare l'impronta SHA-256 canonicalizzata, riscontrarla con il registro centrale e verificare l'integrità del PDF/A-2b.
           </p>
 
           <form id="verifyForm">
@@ -296,13 +309,106 @@
         <div class="card-body" id="verifyResultBody"></div>
       </div>
     </div>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: ARCHIVIO ISTANZE PROTOCOLLATE                                -->
+    <!-- =================================================================== -->
+    <div class="tab-pane fade" id="archivePane" role="tabpanel">
+      <div class="card shadow-sm">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+          <span class="fw-bold text-primary">Registro Istanze PAD Consolidate</span>
+          <button type="button" class="btn btn-outline-primary btn-sm" id="refreshArchiveBtn">
+            Aggiorna Elenco
+          </button>
+        </div>
+        <div class="card-body">
+          <div class="table-responsive">
+            <table class="table table-hover table-sm align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th>Protocollo</th>
+                  <th>Data UTC</th>
+                  <th>Regime</th>
+                  <th>Piattaforma</th>
+                  <th>Titolare / Gestore</th>
+                  <th>Dichiarante</th>
+                  <th>Identità</th>
+                  <th>Artefatti</th>
+                </tr>
+              </thead>
+              <tbody id="archiveTableBody">
+                <tr><td colspan="8" class="text-center text-muted py-3">Caricamento archivio...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </main>
+
+<!-- MODALE SIMULATORE AGID LOGIN (ATTIVA SOLO SE AGID_LOGIN_DEMO_MODE=true) -->
+<div class="modal fade" id="agidDemoModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title">AgID Login — Ambiente di Collaudo OIDC</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="agidDemoForm">
+        <div class="modal-body">
+          <div class="alert alert-info small py-2">
+            In produzione (<code>AGID_LOGIN_DEMO_MODE=false</code>), il pulsante <strong>Entra con AgID Login</strong>
+            reindirizza direttamente al provider federato <code>https://login.agid.gov.it</code>.
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Schema eID Federato dietro AgID Login *</label>
+            <select class="form-select" id="demo_eid_scheme">
+              <option value="SPID" selected>SPID (Livello 2 / Livello 3)</option>
+              <option value="CIE">CIE (Carta d'Identità Elettronica — Livello 2 / 3)</option>
+              <option value="eIDAS">eIDAS / Nodo Italiano FICEP</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Identity Provider Originario *</label>
+            <select class="form-select" id="demo_origin_idp">
+              <option value="https://identity.infocert.it">InfoCert ID</option>
+              <option value="https://posteid.poste.it">PosteID (Poste Italiane)</option>
+              <option value="https://loginspid.aruba.it">Aruba ID</option>
+              <option value="https://idserver.servizicie.interno.gov.it">Ministero dell'Interno (Entra con CIE)</option>
+              <option value="https://ficep.eid.gov.it">Nodo eIDAS Italiano (FICEP)</option>
+            </select>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label fw-bold">Nome *</label>
+              <input type="text" class="form-control" id="demo_given_name" required />
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-bold">Cognome *</label>
+              <input type="text" class="form-control" id="demo_family_name" required />
+            </div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label fw-bold">Codice Fiscale *</label>
+            <input type="text" class="form-control mono text-uppercase" id="demo_fiscal_code" maxlength="16" placeholder="16 caratteri alfanumerici" required />
+          </div>
+          <div id="agidDemoError" class="alert alert-danger d-none mt-3 mb-0 small"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
+          <button type="submit" class="btn agid-btn" id="agidDemoSubmitBtn">Completa Autenticazione AgID Login</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
   const JUSTIFICATION_REGEX = /^[A-Za-z0-9À-ÖØ-öø-ÿ\s.,;:()'\-\/]+$/;
   const CLASS_ORDER = ["CLASSE_1", "CLASSE_2", "CLASSE_3"];
+  const DRAFT_STORAGE_KEY = "pad_portal_draft_agid_v1";
 
   function makeReq(cls, id, section, description, defaultStatus = "SI", defaultJust = "") {
     return {
@@ -317,7 +423,7 @@
   }
 
   // ============================================================================
-  // CATALOGO 1: REGOLE TECNICHE v. 1.0 DEL 01/06/2023 — CAPITOLO 3
+  // CATALOGO 1: REGOLE TECNICHE v. 1.0 DEL 01/06/2023 — CAPITOLO 3 (72 REQUISITI)
   // ============================================================================
   function buildRT10Catalog() {
     return {
@@ -416,7 +522,7 @@
   }
 
   // ============================================================================
-  // CATALOGO 2: REGOLE TECNICHE v. 2.0 — ALLEGATO 2 CHECKLIST
+  // CATALOGO 2: REGOLE TECNICHE v. 2.0 — ALLEGATO 2 CHECKLIST (71 REQUISITI)
   // ============================================================================
   function buildRT20Catalog() {
     return {
@@ -504,7 +610,7 @@
           makeReq("CLASSE_3", "[3.3.3.1-1]", "[3.3.3.1] Conformità al modello di interoperabilità (MODI)", "La PAD deve identificare la persona fisica che effettua operazioni sulla piattaforma che comportano l'utilizzo di e-service ANAC tramite SPID o CIE, o altro mezzo di identificazione elettronica notificato a norma dell'articolo 9 del Regolamento eIDAS."),
           makeReq("CLASSE_3", "[3.3.3.1-2]", "[3.3.3.1] Conformità al modello di interoperabilità (MODI)", "La PAD deve effettuare le richieste agli e-service ANAC applicando i pattern previsti nelle Linee guida sull'interoperabilità tecnica delle Pubbliche Amministrazioni al fine di indicare almeno l'utente che sta eseguendo operazioni sulla piattaforma e il livello di garanzia associato all'identità digitale dello stesso utente in conformità con il Modello di interoperabilità."),
           makeReq("CLASSE_3", "[3.3.3.1-3]", "[3.3.3.1] Conformità al modello di interoperabilità (MODI)", "Se l'e-service ANAC richiamato restituisce l'evidenza dell'esigenza di un livello di garanzia più elevato di quello dichiarato dalla PAD in relazione all'utente che sta operando, la PAD deve provvedere alla ri-identificazione dell'utente assicurando un livello di garanzia almeno equivalente."),
-          makeReq("CLASSE_3", "[3.3.3.2-1]", "[3.3.3.2] Interazione con e-service ANAC tramite PDND", "Nelle attività di pianificazione e pubblicazione la PAD deve creare l'istanza ed acquisire i relativi codici identificativi ad essa associati."),
+          makeReq("CLASSE_3", "[3.3.3.2-1]", "[3.3.3.2] Interazione con e-service ANAC tramite PDND", "Nelle attività di pianificazione e pubblicazione la PAD deve creare l'istanza ed acquisire i relativi codici identificativi ad esso associati."),
           makeReq("CLASSE_3", "[3.3.3.2-2]", "[3.3.3.2] Interazione con e-service ANAC tramite PDND", "La PAD deve garantire la trasmissione dei dati e documenti necessari per l'aggiornamento della BDNCP (articolo 22, comma 2, lettera b) del Codice)."),
           makeReq("CLASSE_3", "[3.3.3.2-3]", "[3.3.3.2] Interazione con e-service ANAC tramite PDND", "La PAD deve garantire l'interoperabilità con il FVOE (articolo 22, comma 2, lettera d) del Codice) gestendo la richiesta ed il recupero dei documenti necessari per le verifiche da parte della SA, per le fasi di Affidamento ed Esecuzione."),
           makeReq("CLASSE_3", "[3.3.3.2-4]", "[3.3.3.2] Interazione con e-service ANAC tramite PDND", "La PAD deve supportare tutte le tipologie di certificazione messe a disposizione dagli enti certificanti, per il tramite degli e-service ANAC, come documentate nell'apposita sezione del GitHub ANAC della documentazione."),
@@ -516,8 +622,7 @@
     };
   }
 
-  // CHIAVI RACCHIUSE TRA APICI PER EVITARE SYNTAX ERROR SUI PUNTI (.)
-  const catalogsByVersion = {
+  let catalogsByVersion = {
     "PAD_1.0_CAP_3": buildRT10Catalog(),
     "PAD_2.0_ALLEGATO_2": buildRT20Catalog()
   };
@@ -529,10 +634,17 @@
     "PAD_2.0_ALLEGATO_2": new Set(["CLASSE_1"])
   };
 
+  let authState = { authenticated: false, demo_mode: true, issuer: "https://login.agid.gov.it", session: null };
   const clientEvents = [];
   let lastSubmissionResult = null;
 
-  document.getElementById("spid_auth_instant").value = new Date(Date.now() - 120000).toISOString().replace(/\.\d{3}Z$/, "Z");
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
 
   function logClientEvent(type, details) {
     clientEvents.push({
@@ -544,6 +656,229 @@
     });
   }
 
+  // ============================================================================
+  // GESTIONE SESSIONE AGID LOGIN (OIDC PRODUZIONE E COLLAUDO)
+  // ============================================================================
+  function triggerAgidLogin() {
+    if (authState.demo_mode) {
+      new bootstrap.Modal(document.getElementById("agidDemoModal")).show();
+    } else {
+      window.location.href = "/api/auth/login";
+    }
+  }
+
+  async function logoutAgidLogin() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    authState.authenticated = false;
+    authState.session = null;
+    applyAgidAuthUI();
+  }
+
+  async function refreshAgidAuthState() {
+    try {
+      const resp = await fetch("/api/auth/me");
+      if (resp.ok) {
+        authState = await resp.json();
+      }
+    } catch (_) {}
+    applyAgidAuthUI();
+  }
+
+  function applyAgidAuthUI() {
+    const headerArea = document.getElementById("agidHeaderArea");
+    const banner = document.getElementById("authNoticeBanner");
+    const urlParams = new URLSearchParams(window.location.search);
+    const authError = urlParams.get("auth_error");
+
+    if (authState.authenticated && authState.session) {
+      const s = authState.session;
+      headerArea.innerHTML = `
+        <span class="agid-badge">
+          AgID Login (${escapeHtml(s.eid_scheme)}): <strong>${escapeHtml(s.given_name)} ${escapeHtml(s.family_name)}</strong> (${escapeHtml(s.fiscal_code)})
+        </span>
+        <button type="button" class="btn btn-outline-light btn-sm" id="agidLogoutBtn">Esci</button>
+      `;
+      document.getElementById("agidLogoutBtn").addEventListener("click", logoutAgidLogin);
+
+      banner.className = "alert alert-success d-flex flex-wrap justify-content-between align-items-center mb-4 py-2";
+      banner.innerHTML = `
+        <div>
+          <strong>Autenticato tramite AgID Login</strong> — Schema: <b>${escapeHtml(s.eid_scheme)}</b>
+          | IdP: <span class="mono">${escapeHtml(s.origin_idp)}</span>
+          | Assertion: <span class="mono">${escapeHtml(s.assertion_id)}</span>
+        </div>
+        <span class="badge bg-success">Abilitato alla Firma Unica Art. 65 CAD</span>
+      `;
+
+      document.getElementById("declarant_name").value = s.given_name;
+      document.getElementById("declarant_surname").value = s.family_name;
+      document.getElementById("declarant_cf").value = s.fiscal_code;
+      document.getElementById("agid_scheme_info").value = `${s.eid_scheme} (${s.origin_idp})`;
+    } else {
+      headerArea.innerHTML = `
+        <button type="button" class="btn agid-btn btn-sm px-3 py-2" id="agidHeaderLoginBtn">
+          Entra con AgID Login
+        </button>
+      `;
+      document.getElementById("agidHeaderLoginBtn").addEventListener("click", triggerAgidLogin);
+
+      if (authError) {
+        banner.className = "alert alert-danger d-flex flex-wrap justify-content-between align-items-center mb-4";
+        banner.innerHTML = `
+          <div><strong>Errore AgID Login:</strong> ${escapeHtml(authError)}</div>
+          <button type="button" class="btn agid-btn btn-sm mt-2 mt-md-0" id="agidBannerLoginBtn">Riprova con AgID Login</button>
+        `;
+      } else {
+        banner.className = "alert alert-warning d-flex flex-wrap justify-content-between align-items-center mb-4";
+        banner.innerHTML = `
+          <div>
+            <strong>Sessione AgID Login non attiva:</strong> puoi compilare la checklist e consultare l'archivio o verificare i file,
+            ma per protocollare l'istanza con <strong>Firma Unica ex art. 65 CAD</strong> è richiesta l'identificazione tramite <strong>AgID Login (SPID / CIE / eIDAS)</strong>.
+          </div>
+          <button type="button" class="btn agid-btn btn-sm mt-2 mt-md-0" id="agidBannerLoginBtn">
+            Entra con AgID Login
+          </button>
+        `;
+      }
+      document.getElementById("agidBannerLoginBtn").addEventListener("click", triggerAgidLogin);
+
+      document.getElementById("declarant_name").value = "";
+      document.getElementById("declarant_surname").value = "";
+      document.getElementById("declarant_cf").value = "";
+      document.getElementById("agid_scheme_info").value = "";
+    }
+  }
+
+  document.getElementById("agidDemoForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById("agidDemoError");
+    errEl.classList.add("d-none");
+
+    const btn = document.getElementById("agidDemoSubmitBtn");
+    btn.disabled = true;
+    btn.textContent = "Autenticazione in corso...";
+
+    try {
+      const resp = await fetch("/api/auth/demo-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eid_scheme: document.getElementById("demo_eid_scheme").value,
+          origin_idp: document.getElementById("demo_origin_idp").value,
+          given_name: document.getElementById("demo_given_name").value.trim(),
+          family_name: document.getElementById("demo_family_name").value.trim(),
+          fiscal_code: document.getElementById("demo_fiscal_code").value.trim().toUpperCase()
+        })
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        const msg = Array.isArray(data.detail) ? data.detail.map(d => d.msg).join(" ") : (data.detail || "Errore autenticazione AgID Login.");
+        throw new Error(msg);
+      }
+      authState.authenticated = true;
+      authState.session = data.session;
+      applyAgidAuthUI();
+      bootstrap.Modal.getInstance(document.getElementById("agidDemoModal")).hide();
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.classList.remove("d-none");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Completa Autenticazione AgID Login";
+    }
+  });
+
+  // ============================================================================
+  // PERSISTENZA BOZZA LOCALE (LOCALSTORAGE)
+  // ============================================================================
+  function saveDraftToLocalStorage() {
+    try {
+      const draft = {
+        activeVersion,
+        activeClass,
+        platform_name: document.getElementById("platform_name").value,
+        platform_version: document.getElementById("platform_version").value,
+        declarant_role: document.getElementById("declarant_role").value,
+        legal_name: document.getElementById("legal_name").value,
+        vat_or_tax_code: document.getElementById("vat_or_tax_code").value,
+        pec: document.getElementById("pec").value,
+        states: {}
+      };
+      for (const ver of Object.keys(catalogsByVersion)) {
+        draft.states[ver] = {};
+        for (const cls of CLASS_ORDER) {
+          draft.states[ver][cls] = catalogsByVersion[ver].classes[cls].map(r => ({
+            requirement_id: r.requirement_id,
+            compliance_status: r.compliance_status,
+            justification: r.justification,
+            evidence_references: r.evidence_references
+          }));
+        }
+      }
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+    } catch (_) {}
+  }
+
+  function restoreDraftFromLocalStorage() {
+    try {
+      const rawDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (!rawDraft) return;
+      const draft = JSON.parse(rawDraft);
+      if (draft.platform_name) document.getElementById("platform_name").value = draft.platform_name;
+      if (draft.platform_version) document.getElementById("platform_version").value = draft.platform_version;
+      if (draft.declarant_role) document.getElementById("declarant_role").value = draft.declarant_role;
+      if (draft.legal_name) document.getElementById("legal_name").value = draft.legal_name;
+      if (draft.vat_or_tax_code) document.getElementById("vat_or_tax_code").value = draft.vat_or_tax_code;
+      if (draft.pec) document.getElementById("pec").value = draft.pec;
+
+      if (draft.states) {
+        for (const ver of Object.keys(catalogsByVersion)) {
+          if (!draft.states[ver]) continue;
+          for (const cls of CLASS_ORDER) {
+            const savedList = draft.states[ver][cls];
+            if (!Array.isArray(savedList)) continue;
+            const mapById = new Map(savedList.map(s => [s.requirement_id, s]));
+            catalogsByVersion[ver].classes[cls].forEach(item => {
+              const saved = mapById.get(item.requirement_id);
+              if (saved) {
+                item.compliance_status = saved.compliance_status || "SI";
+                item.justification = saved.justification || "";
+                item.evidence_references = Array.isArray(saved.evidence_references) ? saved.evidence_references : [];
+              }
+            });
+          }
+        }
+      }
+      if (draft.activeVersion && catalogsByVersion[draft.activeVersion]) {
+        activeVersion = draft.activeVersion;
+      }
+      if (draft.activeClass && CLASS_ORDER.includes(draft.activeClass)) {
+        activeClass = draft.activeClass;
+      }
+    } catch (_) {}
+  }
+
+  ["platform_name", "platform_version", "declarant_role", "legal_name", "vat_or_tax_code", "pec"].forEach(id => {
+    document.getElementById(id).addEventListener("input", saveDraftToLocalStorage);
+  });
+
+  document.getElementById("resetDraftBtn").addEventListener("click", () => {
+    if (!confirm("Azzerare tutti i dati inseriti e ripristinare i requisiti allo stato iniziale?")) return;
+    localStorage.removeItem(DRAFT_STORAGE_KEY);
+    catalogsByVersion = {
+      "PAD_1.0_CAP_3": buildRT10Catalog(),
+      "PAD_2.0_ALLEGATO_2": buildRT20Catalog()
+    };
+    ["platform_name", "platform_version", "legal_name", "vat_or_tax_code", "pec"].forEach(id => {
+      document.getElementById(id).value = "";
+    });
+    document.getElementById("declaration_accepted").checked = false;
+    selectRulesVersion("PAD_2.0_ALLEGATO_2");
+  });
+
+  // ============================================================================
+  // LOGICA CHECKLIST
+  // ============================================================================
   async function sha256File(file) {
     const buffer = await file.arrayBuffer();
     const hashBuffer = await crypto.subtle.digest("SHA-256", buffer);
@@ -585,6 +920,7 @@
       el.classList.toggle("active", el.getAttribute("data-version") === ver);
     });
     logClientEvent("CHECKLIST_SAVED_DRAFT", `Selezionata versione Regole Tecniche: ${ver}`);
+    saveDraftToLocalStorage();
     renderAll();
   }
 
@@ -657,6 +993,7 @@
   window.switchClass = (cls) => {
     activeClass = cls;
     visitedByVersion[activeVersion].add(cls);
+    saveDraftToLocalStorage();
     renderAll();
   };
 
@@ -696,7 +1033,7 @@
 
       const evidenceBadges = req.evidence_references.map((ev, evIdx) => `
         <span class="badge bg-secondary me-1 mb-1">
-          ${ev.file_name} (sha256: ${ev.file_sha256.slice(0, 10)}...)
+          ${escapeHtml(ev.file_name)} (sha256: ${ev.file_sha256.slice(0, 10)}...)
           <button type="button" class="btn-close btn-close-white ms-1" style="font-size:0.6rem" onclick="removeEvidence(${idx}, ${evIdx})"></button>
         </span>
       `).join("");
@@ -705,10 +1042,10 @@
         <div class="card-body py-2 px-3">
           <div class="row g-2 align-items-center">
             <div class="col-md-2">
-              <span class="mono fw-bold text-primary">${req.requirement_id}</span>
+              <span class="mono fw-bold text-primary">${escapeHtml(req.requirement_id)}</span>
             </div>
             <div class="col-md-5">
-              <span class="small fw-semibold text-secondary">${req.section}</span>
+              <span class="small fw-semibold text-secondary">${escapeHtml(req.section)}</span>
             </div>
             <div class="col-md-3">
               <select class="form-select form-select-sm fw-bold" onchange="updateStatus(${idx}, this.value)">
@@ -724,7 +1061,7 @@
               </label>
             </div>
             <div class="col-12">
-              <p class="small mb-1 text-dark">${req.description}</p>
+              <p class="small mb-1 text-dark">${escapeHtml(req.description)}</p>
             </div>
             ${needsJustification ? `
               <div class="col-12 mt-1">
@@ -733,9 +1070,9 @@
                 </label>
                 <textarea class="form-control form-control-sm ${jCheck.valid ? "border-success" : "border-danger"}" rows="2"
                   placeholder="Inserire motivazione tecnica o normativa usando solo lettere, numeri e punteggiatura di base..."
-                  oninput="onJustificationInput(${idx}, this)">${req.justification || ""}</textarea>
+                  oninput="onJustificationInput(${idx}, this)">${escapeHtml(req.justification || "")}</textarea>
                 <div class="small text-danger mt-1 ${jCheck.valid ? "d-none" : ""}" id="justErr_${activeVersion}_${activeClass}_${idx}">
-                  ${jCheck.error || ""}
+                  ${escapeHtml(jCheck.error || "")}
                 </div>
               </div>
             ` : ""}
@@ -748,6 +1085,9 @@
   }
 
   function renderAll() {
+    document.querySelectorAll(".version-pill").forEach(el => {
+      el.classList.toggle("active", el.getAttribute("data-version") === activeVersion);
+    });
     renderClassSelectorAndSummary();
     renderRequirements();
   }
@@ -769,12 +1109,14 @@
         errEl.classList.remove("d-none");
       }
     }
+    saveDraftToLocalStorage();
     renderClassSelectorAndSummary();
   };
 
   window.updateStatus = (idx, val) => {
     catalogsByVersion[activeVersion].classes[activeClass][idx].compliance_status = val;
     if (val === "SI") catalogsByVersion[activeVersion].classes[activeClass][idx].justification = null;
+    saveDraftToLocalStorage();
     renderAll();
   };
 
@@ -784,11 +1126,13 @@
     const reqObj = catalogsByVersion[activeVersion].classes[activeClass][idx];
     reqObj.evidence_references.push({ file_name: file.name, file_sha256: hash });
     logClientEvent("CHECKLIST_SAVED_DRAFT", `Allegata evidenza ${file.name} (${activeVersion} ${activeClass} ${reqObj.requirement_id})`);
+    saveDraftToLocalStorage();
     renderAll();
   };
 
   window.removeEvidence = (idx, evIdx) => {
     catalogsByVersion[activeVersion].classes[activeClass][idx].evidence_references.splice(evIdx, 1);
+    saveDraftToLocalStorage();
     renderAll();
   };
 
@@ -797,6 +1141,13 @@
     e.preventDefault();
     const errorAlert = document.getElementById("errorAlert");
     errorAlert.classList.add("d-none");
+
+    if (!authState.authenticated) {
+      errorAlert.textContent = "Autenticazione tramite AgID Login (SPID / CIE / eIDAS) richiesta prima di apporre la firma unica ex art. 65 CAD.";
+      errorAlert.classList.remove("d-none");
+      triggerAgidLogin();
+      return;
+    }
 
     const currentCatalog = catalogsByVersion[activeVersion];
 
@@ -830,15 +1181,9 @@
       platform_version: document.getElementById("platform_version").value.trim(),
       included_classes: ["CLASSE_1", "CLASSE_2", "CLASSE_3"],
       legal_name: document.getElementById("legal_name").value.trim(),
-      vat_or_tax_code: document.getElementById("vat_or_tax_code").value.trim(),
-      pec: document.getElementById("pec").value.trim(),
-      declarant_name: document.getElementById("declarant_name").value.trim(),
-      declarant_surname: document.getElementById("declarant_surname").value.trim(),
-      declarant_cf: document.getElementById("declarant_cf").value.trim().toUpperCase(),
+      vat_or_tax_code: document.getElementById("vat_or_tax_code").value.trim().toUpperCase(),
+      pec: document.getElementById("pec").value.trim().toLowerCase(),
       declarant_role: document.getElementById("declarant_role").value,
-      spid_idp: document.getElementById("spid_idp").value.trim(),
-      spid_assertion_id: document.getElementById("spid_assertion_id").value,
-      spid_auth_instant: document.getElementById("spid_auth_instant").value,
       declaration_statement_accepted: true,
       items: unifiedItems,
       client_events: clientEvents
@@ -846,7 +1191,7 @@
 
     const btn = document.getElementById("submitBtn");
     btn.disabled = true;
-    btn.textContent = "Consolidamento unico Classi 1–3 in corso...";
+    btn.textContent = "Protocollazione e consolidamento in corso...";
 
     try {
       const resp = await fetch("/api/submit", {
@@ -855,9 +1200,13 @@
         body: JSON.stringify(payload)
       });
       const result = await resp.json();
-      if (!resp.ok) throw new Error(result.detail || "Errore durante la validazione.");
+      if (!resp.ok) {
+        const msg = Array.isArray(result.detail) ? result.detail.map(d => d.msg).join(" | ") : (result.detail || "Errore durante la validazione.");
+        throw new Error(msg);
+      }
 
       lastSubmissionResult = result;
+      document.getElementById("resProtocol").textContent = result.record.submission_metadata.protocol_number;
       document.getElementById("resRulesVer").textContent = result.record.submission_metadata.rules_version;
       document.getElementById("resSubId").textContent = result.record.submission_metadata.submission_id;
       document.getElementById("resTimestamp").textContent = result.record.integrity_and_audit.submitted_at;
@@ -868,12 +1217,13 @@
       const panel = document.getElementById("resultPanel");
       panel.classList.remove("d-none");
       panel.scrollIntoView({ behavior: "smooth" });
+      loadArchiveTable();
     } catch (err) {
       errorAlert.textContent = err.message;
       errorAlert.classList.remove("d-none");
     } finally {
       btn.disabled = false;
-      btn.textContent = "Apponi Firma Unica (Art. 65 CAD) e Genera PDF/A-2b";
+      btn.textContent = "Apponi Firma Unica (Art. 65 CAD), Protocolla e Genera PDF/A-2b";
     }
   });
 
@@ -948,9 +1298,10 @@
 
       const jv = data.json_verification;
       const pv = data.pdf_verification;
+      const av = data.archive_verification;
 
       let html = `
-        <h6 class="fw-bold text-primary">1. Controllo Canonicalizzazione RFC 8785 (JCS) sul JSON Unificato (${data.submission_metadata.rules_version || ""})</h6>
+        <h6 class="fw-bold text-primary">1. Controllo Canonicalizzazione RFC 8785 (JCS) sul JSON Unificato (${escapeHtml(data.submission_metadata.rules_version || "")})</h6>
         <table class="table table-sm table-bordered mb-4">
           <tr>
             <th class="bg-light" style="width: 30%">Stato Verifica Payload</th>
@@ -960,12 +1311,19 @@
           </tr>
           <tr>
             <th class="bg-light">SHA-256 Dichiarato nel JSON</th>
-            <td class="mono text-break">${jv.declared_payload_sha256}</td>
+            <td class="mono text-break">${escapeHtml(jv.declared_payload_sha256)}</td>
           </tr>
           <tr>
             <th class="bg-light">SHA-256 Ricalcolato (RFC 8785)</th>
-            <td class="mono text-break ${jv.payload_hash_match ? "text-success" : "text-danger fw-bold"}">${jv.recomputed_payload_sha256}</td>
+            <td class="mono text-break ${jv.payload_hash_match ? "text-success" : "text-danger fw-bold"}">${escapeHtml(jv.recomputed_payload_sha256)}</td>
           </tr>
+          ${av ? `
+          <tr>
+            <th class="bg-light">Riscontro Registro Centrale</th>
+            <td>${av.registry_hash_match
+              ? `<span class="badge bg-success">PROTOCOLLO ${escapeHtml(av.protocol_number)} CONFERMATO (${escapeHtml(av.registered_at)})</span>`
+              : `<span class="badge bg-danger">DIFFORME DAL REGISTRO (${escapeHtml(av.protocol_number)})</span>`}</td>
+          </tr>` : ""}
         </table>
       `;
 
@@ -981,22 +1339,22 @@
             </tr>
             <tr>
               <th class="bg-light">SHA-256 Atteso (dal JSON)</th>
-              <td class="mono text-break">${pv.declared_pdfa_sha256}</td>
+              <td class="mono text-break">${escapeHtml(pv.declared_pdfa_sha256)}</td>
             </tr>
             <tr>
               <th class="bg-light">SHA-256 Calcolato sul PDF</th>
-              <td class="mono text-break ${pv.binary_hash_match ? "text-success" : "text-danger fw-bold"}">${pv.recomputed_pdfa_sha256}</td>
+              <td class="mono text-break ${pv.binary_hash_match ? "text-success" : "text-danger fw-bold"}">${escapeHtml(pv.recomputed_pdfa_sha256)}</td>
             </tr>
             <tr>
               <th class="bg-light">Metadati XMP PDF/A</th>
-              <td>Part: <b>${pv.pdfa_part || "Assente"}</b> | Conformance: <b>${pv.pdfa_conformance || "Assente"}</b></td>
+              <td>Part: <b>${escapeHtml(pv.pdfa_part || "Assente")}</b> | Conformance: <b>${escapeHtml(pv.pdfa_conformance || "Assente")}</b></td>
             </tr>
             <tr>
               <th class="bg-light">Ancoraggio Hash in XMP</th>
               <td>${pv.xmp_payload_hash_match
                 ? '<span class="badge bg-success">PRESENTE E COERENTE</span>'
                 : '<span class="badge bg-danger">NON TROVATO / INCOERENTE</span>'}
-                <div class="mono small text-muted mt-1">${pv.xmp_description}</div>
+                <div class="mono small text-muted mt-1">${escapeHtml(pv.xmp_description)}</div>
               </td>
             </tr>
           </table>
@@ -1017,7 +1375,44 @@
     }
   });
 
+  // --- ARCHIVIO ISTANZE PROTOCOLLATE ---
+  async function loadArchiveTable() {
+    const tbody = document.getElementById("archiveTableBody");
+    try {
+      const resp = await fetch("/api/submissions");
+      const data = await resp.json();
+      if (!data.items || data.items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-3">Nessuna istanza consolidata presente in archivio.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = data.items.map(row => `
+        <tr>
+          <td class="mono fw-bold text-primary">${escapeHtml(row.protocol_number)}</td>
+          <td class="mono small">${escapeHtml(row.submitted_at)}</td>
+          <td><span class="badge ${row.rules_version === "PAD_1.0_CAP_3" ? "bg-secondary" : "bg-primary"}">${escapeHtml(row.rules_version)}</span></td>
+          <td>${escapeHtml(row.platform_name)} <small class="text-muted">v.${escapeHtml(row.platform_version)}</small></td>
+          <td>${escapeHtml(row.legal_name)}<br/><small class="mono text-muted">${escapeHtml(row.vat_or_tax_code)}</small></td>
+          <td>${escapeHtml(row.declarant_full_name)}<br/><small class="mono text-muted">${escapeHtml(row.declarant_cf)}</small></td>
+          <td class="small">${escapeHtml(row.auth_provider)}</td>
+          <td>
+            <a class="btn btn-sm btn-outline-danger" href="/api/submissions/${encodeURIComponent(row.submission_id)}/download/pdf">PDF/A</a>
+            <a class="btn btn-sm btn-outline-dark" href="/api/submissions/${encodeURIComponent(row.submission_id)}/download/json">JSON</a>
+          </td>
+        </tr>
+      `).join("");
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-3">Errore caricamento archivio: ${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+
+  document.getElementById("refreshArchiveBtn").addEventListener("click", loadArchiveTable);
+  document.getElementById("archive-tab").addEventListener("shown.bs.tab", loadArchiveTable);
+
+  // Avvio
+  restoreDraftFromLocalStorage();
   renderAll();
+  refreshAgidAuthState();
+  loadArchiveTable();
 </script>
 </body>
 </html>

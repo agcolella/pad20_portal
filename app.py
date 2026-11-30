@@ -1,16 +1,26 @@
 import base64
 import hashlib
+import hmac
 import io
 import json
 import os
 import re
+import secrets
+import sqlite3
+import time
+import urllib.parse
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
 
+import httpx
+import jwt
 import pikepdf
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field, model_validator
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -26,30 +36,270 @@ try:
 except ImportError:
     HAS_RFC8785 = False
 
-app = FastAPI(title="Portale Validazione Checklist PAD 1.0 / 2.0 (Art. 65 CAD)")
+
+# ==============================================================================
+# CONFIGURAZIONE AMBIENTE & AGID LOGIN (OIDC)
+# ==============================================================================
+
+STORAGE_DIR = Path(os.getenv("PAD_STORAGE_DIR", "./storage")).resolve()
+ARTIFACTS_DIR = STORAGE_DIR / "artifacts"
+DB_PATH = STORAGE_DIR / "pad_registry.db"
+
+SESSION_SECRET = os.getenv("PAD_SESSION_SECRET", "").encode("utf-8")
+if not SESSION_SECRET:
+    SESSION_SECRET = secrets.token_bytes(32)
+
+SESSION_TTL_SECONDS = int(os.getenv("PAD_SESSION_TTL", "3600"))
+SESSION_COOKIE_NAME = "pad_agid_session"
+OIDC_STATE_COOKIE_NAME = "pad_agid_oidc_tx"
+COOKIE_SECURE = os.getenv("PAD_COOKIE_SECURE", "false").lower() == "true"
+
+AGID_LOGIN_ISSUER = os.getenv("AGID_LOGIN_ISSUER", "https://login.agid.gov.it").rstrip("/")
+AGID_LOGIN_CLIENT_ID = os.getenv("AGID_LOGIN_CLIENT_ID", "").strip()
+AGID_LOGIN_CLIENT_SECRET = os.getenv("AGID_LOGIN_CLIENT_SECRET", "").strip()
+AGID_LOGIN_REDIRECT_URI = os.getenv("AGID_LOGIN_REDIRECT_URI", "").strip()
+AGID_LOGIN_SCOPES = os.getenv("AGID_LOGIN_SCOPES", "openid profile fiscal_number").strip()
+AGID_LOGIN_ACR_VALUES = os.getenv(
+    "AGID_LOGIN_ACR_VALUES",
+    "https://www.spid.gov.it/SpidL2 https://www.spid.gov.it/SpidL3",
+).strip()
+
+_demo_env = os.getenv("AGID_LOGIN_DEMO_MODE", "true").lower() == "true"
+AGID_LOGIN_DEMO_MODE = _demo_env or (not bool(AGID_LOGIN_CLIENT_ID))
+
+ALLOWED_ORIGINS = [
+    o.strip() for o in os.getenv("PAD_ALLOWED_ORIGINS", "*").split(",") if o.strip()
+]
 
 JUSTIFICATION_ALLOWED_REGEX = re.compile(r"^[A-Za-z0-9À-ÖØ-öø-ÿ\s.,;:()'\-\/]+$")
+CF_REGEX = re.compile(r"^[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]$")
+VAT_OR_CF_REGEX = re.compile(r"^([0-9]{11}|[A-Z0-9]{16})$")
+PEC_REGEX = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
 
 RULES_VERSION_LABELS = {
     "PAD_1.0_CAP_3": "Regole Tecniche v. 1.0 del 01/06/2023 (Capitolo 3)",
     "PAD_2.0_ALLEGATO_2": "Regole Tecniche v. 2.0 (Allegato 2 - Checklist)",
 }
 
+_oidc_discovery_cache: Dict[str, Any] = {"fetched_at": 0.0, "doc": None}
+_jwks_clients: Dict[str, jwt.PyJWKClient] = {}
+
 
 # ==============================================================================
-# MODELLI PYDANTIC MULTI-VERSIONE (RT 1.0 CAP. 3 vs RT 2.0 ALLEGATO 2)
+# INIZIALIZZAZIONE DATABASE SQLITE (REGISTRO PROTOCOLLO E ARCHIVIO)
 # ==============================================================================
+
+def init_storage() -> None:
+    STORAGE_DIR.mkdir(parents=True, exist_ok=True)
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA synchronous=NORMAL;")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS submissions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                submission_id TEXT UNIQUE NOT NULL,
+                protocol_number TEXT UNIQUE NOT NULL,
+                rules_version TEXT NOT NULL,
+                platform_name TEXT NOT NULL,
+                platform_version TEXT NOT NULL,
+                legal_name TEXT NOT NULL,
+                vat_or_tax_code TEXT NOT NULL,
+                pec TEXT NOT NULL,
+                declarant_cf TEXT NOT NULL,
+                declarant_full_name TEXT NOT NULL,
+                declarant_role TEXT NOT NULL,
+                auth_provider TEXT NOT NULL,
+                payload_sha256 TEXT NOT NULL,
+                pdfa_sha256 TEXT NOT NULL,
+                submitted_at TEXT NOT NULL,
+                json_path TEXT NOT NULL,
+                pdf_path TEXT NOT NULL
+            );
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_submissions_submitted_at ON submissions(submitted_at DESC);"
+        )
+        conn.commit()
+
+
+@contextmanager
+def get_db():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+init_storage()
+
+
+# ==============================================================================
+# FUNZIONI TOKEN FIRMATI (COOKIE SESSIONE E TRANSAZIONE OIDC PKCE)
+# ==============================================================================
+
+def _b64url_encode(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(data: str) -> bytes:
+    padding = "=" * ((4 - len(data) % 4) % 4)
+    return base64.urlsafe_b64decode(data + padding)
+
+
+def sign_cookie_payload(payload: Dict[str, Any], ttl_seconds: int) -> str:
+    now = int(time.time())
+    body = {**payload, "iat": now, "exp": now + ttl_seconds}
+    raw = json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    b64 = _b64url_encode(raw)
+    sig = hmac.new(SESSION_SECRET, b64.encode("ascii"), hashlib.sha256).digest()
+    return f"{b64}.{_b64url_encode(sig)}"
+
+
+def verify_cookie_payload(token: str) -> Optional[Dict[str, Any]]:
+    try:
+        parts = token.split(".")
+        if len(parts) != 2:
+            return None
+        b64, sig_b64 = parts
+        expected_sig = hmac.new(SESSION_SECRET, b64.encode("ascii"), hashlib.sha256).digest()
+        if not hmac.compare_digest(_b64url_decode(sig_b64), expected_sig):
+            return None
+        data = json.loads(_b64url_decode(b64).decode("utf-8"))
+        if int(data.get("exp", 0)) < int(time.time()):
+            return None
+        return data
+    except Exception:
+        return None
+
+
+def get_current_agid_session(request: Request) -> Optional[Dict[str, Any]]:
+    cookie_val = request.cookies.get(SESSION_COOKIE_NAME)
+    if not cookie_val:
+        return None
+    return verify_cookie_payload(cookie_val)
+
+
+def require_agid_session(request: Request) -> Dict[str, Any]:
+    session = get_current_agid_session(request)
+    if not session:
+        raise HTTPException(
+            status_code=401,
+            detail="Sessione AgID Login assente o scaduta. Effettuare l'accesso tramite AgID Login (SPID / CIE / eIDAS).",
+        )
+    return session
+
+
+# ==============================================================================
+# INTEGRAZIONE OPENID CONNECT — AGID LOGIN
+# ==============================================================================
+
+async def get_agid_oidc_discovery() -> Dict[str, Any]:
+    now = time.time()
+    if _oidc_discovery_cache["doc"] and (now - _oidc_discovery_cache["fetched_at"] < 3600):
+        return _oidc_discovery_cache["doc"]
+
+    well_known_url = f"{AGID_LOGIN_ISSUER}/.well-known/openid-configuration"
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        resp = await client.get(well_known_url)
+        resp.raise_for_status()
+        doc = resp.json()
+        _oidc_discovery_cache["doc"] = doc
+        _oidc_discovery_cache["fetched_at"] = now
+        return doc
+
+
+def _normalize_fiscal_code(raw_cf: Optional[str]) -> str:
+    if not raw_cf:
+        return ""
+    # AgID Login / SPID / CIE possono restituire "TINIT-RSSMRA75C12H501Z" oppure "RSSMRA75C12H501Z"
+    cleaned = raw_cf.strip().upper()
+    if cleaned.startswith("TINIT-"):
+        cleaned = cleaned[6:]
+    return cleaned
+
+
+def _extract_agid_claims(claims: Dict[str, Any]) -> Dict[str, str]:
+    raw_cf = (
+        claims.get("fiscal_number")
+        or claims.get("https://attributes.eid.gov.it/fiscal_number")
+        or claims.get("fiscalNumber")
+        or ""
+    )
+    cf = _normalize_fiscal_code(raw_cf)
+    given_name = str(claims.get("given_name") or claims.get("name") or "").strip()
+    family_name = str(claims.get("family_name") or "").strip()
+    email = str(claims.get("email") or "").strip()
+    acr = str(claims.get("acr") or "https://www.spid.gov.it/SpidL2").strip()
+    origin_idp = str(
+        claims.get("idp")
+        or claims.get("entity_id")
+        or claims.get("iss")
+        or AGID_LOGIN_ISSUER
+    ).strip()
+    assertion_id = str(claims.get("jti") or claims.get("sid") or f"agid-{uuid.uuid4()}").strip()
+
+    # Distingue il canale federato usato dietro AgID Login
+    acr_lower = acr.lower()
+    if "cie" in acr_lower or "cie" in origin_idp.lower():
+        eid_scheme = "CIE (Carta d'Identità Elettronica)"
+    elif "eidas" in acr_lower or "ficep" in origin_idp.lower():
+        eid_scheme = "eIDAS / FICEP"
+    else:
+        eid_scheme = "SPID"
+
+    return {
+        "issuer": AGID_LOGIN_ISSUER,
+        "origin_idp": origin_idp,
+        "eid_scheme": eid_scheme,
+        "acr": acr,
+        "assertion_id": assertion_id,
+        "fiscal_code": cf,
+        "given_name": given_name,
+        "family_name": family_name,
+        "email": email,
+    }
+
+
+def _resolve_redirect_uri(request: Request) -> str:
+    if AGID_LOGIN_REDIRECT_URI:
+        return AGID_LOGIN_REDIRECT_URI
+    return str(request.url_for("agid_auth_callback"))
+
+
+# ==============================================================================
+# MODELLI PYDANTIC
+# ==============================================================================
+
+class DemoAgidLoginRequest(BaseModel):
+    eid_scheme: Literal["SPID", "CIE", "eIDAS"] = "SPID"
+    origin_idp: str = "https://identity.infocert.it"
+    given_name: str = Field(min_length=2, max_length=80)
+    family_name: str = Field(min_length=2, max_length=80)
+    fiscal_code: str = Field(min_length=16, max_length=16)
+
+    @model_validator(mode="after")
+    def validate_cf(self):
+        self.fiscal_code = self.fiscal_code.strip().upper()
+        if not CF_REGEX.match(self.fiscal_code):
+            raise ValueError("Codice Fiscale formalmente non valido (formato atteso: 16 caratteri alfanumerici italiani).")
+        return self
+
 
 class EvidenceRef(BaseModel):
-    file_name: str
+    file_name: str = Field(min_length=1, max_length=255)
     file_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
 class ChecklistItem(BaseModel):
     certification_class: Literal["CLASSE_1", "CLASSE_2", "CLASSE_3"]
-    requirement_id: str
-    section: str
-    description: str
+    requirement_id: str = Field(min_length=1, max_length=40)
+    section: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1, max_length=2000)
     compliance_status: Literal["SI", "NO", "NON_APPLICABILE"]
     justification: Optional[str] = None
     evidence_references: List[EvidenceRef] = Field(default_factory=list)
@@ -77,25 +327,27 @@ class ChecklistItem(BaseModel):
 
 class SubmissionRequest(BaseModel):
     rules_version: Literal["PAD_1.0_CAP_3", "PAD_2.0_ALLEGATO_2"]
-    platform_name: str = Field(min_length=2)
-    platform_version: str = Field(min_length=1)
+    platform_name: str = Field(min_length=2, max_length=150)
+    platform_version: str = Field(min_length=1, max_length=50)
     included_classes: List[Literal["CLASSE_1", "CLASSE_2", "CLASSE_3"]]
-    legal_name: str = Field(min_length=2)
+    legal_name: str = Field(min_length=2, max_length=200)
     vat_or_tax_code: str = Field(min_length=11, max_length=16)
-    pec: str
-    declarant_name: str
-    declarant_surname: str
-    declarant_cf: str = Field(pattern=r"^[A-Z0-9]{16}$")
+    pec: str = Field(min_length=5, max_length=150)
     declarant_role: Literal["LEGALE_RAPPRESENTANTE", "DELEGATO_AUTORIZZATO"]
-    spid_idp: str
-    spid_assertion_id: str
-    spid_auth_instant: str
     declaration_statement_accepted: Literal[True]
-    items: List[ChecklistItem] = Field(min_length=1)
+    items: List[ChecklistItem] = Field(min_length=1, max_length=200)
     client_events: List[Dict[str, str]] = Field(default_factory=list)
 
     @model_validator(mode="after")
-    def check_all_three_classes_present(self):
+    def validate_business_rules(self):
+        self.vat_or_tax_code = self.vat_or_tax_code.strip().upper()
+        self.pec = self.pec.strip().lower()
+
+        if not VAT_OR_CF_REGEX.match(self.vat_or_tax_code):
+            raise ValueError("Partita IVA (11 cifre) o Codice Fiscale Ente (16 caratteri) non valido.")
+        if not PEC_REGEX.match(self.pec):
+            raise ValueError("Indirizzo PEC formalmente non valido.")
+
         required_classes = {"CLASSE_1", "CLASSE_2", "CLASSE_3"}
         present_in_items = {item.certification_class for item in self.items}
         missing = required_classes - present_in_items
@@ -108,7 +360,7 @@ class SubmissionRequest(BaseModel):
 
 
 # ==============================================================================
-# CANONICALIZZAZIONE RFC 8785 E PDF/A-2b
+# CANONICALIZZAZIONE RFC 8785 E GENERAZIONE PDF/A-2b
 # ==============================================================================
 
 def canonicalize_jcs(data: Any) -> bytes:
@@ -198,7 +450,7 @@ def build_pdfa(
 
     styles = getSampleStyleSheet()
     s_title = ParagraphStyle(
-        "T", parent=styles["Heading1"], fontName=font_bold, fontSize=11.5,
+        "T", parent=styles["Heading1"], fontName=font_bold, fontSize=11,
         textColor=colors.HexColor("#003366"), spaceAfter=3
     )
     s_sub = ParagraphStyle(
@@ -218,10 +470,10 @@ def build_pdfa(
     story = [
         Paragraph(f"CHECKLIST UNIFICATA DI CONFORMITÀ PAD — {_escape_xml(rules_label.upper())}", s_title),
         Paragraph(
-            f"Istanza unica ex art. 65, c. 1, lett. b) CAD | ID Sottomissione: {meta['submission_id']}",
+            f"Protocollo: <b>{_escape_xml(meta['protocol_number'])}</b> | Istanza unica ex art. 65, c. 1, lett. b) CAD | ID: {meta['submission_id']}",
             s_sub,
         ),
-        Paragraph("1. Identificazione Piattaforma, Titolare e Sessione SPID", s_sec),
+        Paragraph("1. Identificazione Piattaforma, Titolare e Sessione AgID Login", s_sec),
     ]
 
     subj = declarant["subject"]
@@ -229,12 +481,14 @@ def build_pdfa(
     auth = declarant["auth_session"]
 
     info_rows = [
+        [Paragraph("<b>Protocollo / Stato:</b>", s_cell), Paragraph(f"<b>{_escape_xml(meta['protocol_number'])}</b> — {meta['status']}", s_cell)],
         [Paragraph("<b>Regime Tecnico:</b>", s_cell), Paragraph(f"<b>{_escape_xml(rules_label)}</b>", s_cell)],
         [Paragraph("<b>Piattaforma:</b>", s_cell), Paragraph(f"{_escape_xml(meta['platform_name'])} v.{_escape_xml(meta['platform_version'])} — Ambito: <b>{classes_label}</b>", s_cell)],
         [Paragraph("<b>Titolare / Gestore:</b>", s_cell), Paragraph(f"{_escape_xml(org['legal_name'])} — P.IVA/CF: {_escape_xml(org['vat_or_tax_code'])} — PEC: {_escape_xml(org['pec'])}", s_cell)],
         [Paragraph("<b>Dichiarante:</b>", s_cell), Paragraph(f"{_escape_xml(subj['given_name'])} {_escape_xml(subj['family_name'])} (CF: {subj['fiscal_code']}) — {subj['role']}", s_cell)],
-        [Paragraph("<b>Sessione SPID:</b>", s_cell), Paragraph(f"{_escape_xml(auth['idp_entity_id'])} ({auth['spid_level']}) | Assertion: {_escape_xml(auth['assertion_id'])}", s_mono)],
-        [Paragraph("<b>Timestamp:</b>", s_cell), Paragraph(f"Login: {auth['auth_instant']} | Firma Unica Art. 65 CAD: {submitted_at}", s_mono)],
+        [Paragraph("<b>Identity Provider:</b>", s_cell), Paragraph(f"AgID Login ({_escape_xml(auth['issuer'])}) — Schema: {_escape_xml(auth['eid_scheme'])} | IdP: {_escape_xml(auth['origin_idp'])}", s_mono)],
+        [Paragraph("<b>Asserzione / ACR:</b>", s_cell), Paragraph(f"ACR: {_escape_xml(auth['acr'])} | Assertion: {_escape_xml(auth['assertion_id'])}", s_mono)],
+        [Paragraph("<b>Timestamp (UTC):</b>", s_cell), Paragraph(f"Login: {auth['auth_instant']} | Firma Unica Art. 65 CAD: {submitted_at}", s_mono)],
     ]
     t_info = Table(info_rows, colWidths=[38 * mm, 148 * mm])
     t_info.setStyle(TableStyle([
@@ -278,7 +532,8 @@ def build_pdfa(
     seal_rows = [[
         Paragraph(
             f"Documento riepilogativo unico comprensivo dei {len(payload['items'])} requisiti delle Classi 1, 2 e 3 "
-            f"({_escape_xml(rules_label)}), consolidato a seguito di conferma esplicita unica del dichiarante ex art. 65, comma 1, lett. b) D.Lgs. 82/2005.<br/>"
+            f"({_escape_xml(rules_label)}), protocollato con n. <b>{_escape_xml(meta['protocol_number'])}</b> "
+            f"a seguito di autenticazione federata AgID Login e conferma esplicita unica ex art. 65, comma 1, lett. b) D.Lgs. 82/2005.<br/>"
             f"<b>SHA-256 Payload Unificato (RFC 8785):</b> <font name='{font_mono}'>{payload_sha256}</font>",
             s_cell,
         )
@@ -297,40 +552,294 @@ def build_pdfa(
     out_pdfa = io.BytesIO()
     with pikepdf.open(buf) as pdf:
         with pdf.open_metadata(set_pikepdf_as_editor=False) as xmp:
-            xmp["dc:title"] = f"Checklist Unificata PAD ({meta['rules_version']}) - {meta['platform_name']}"
+            xmp["dc:title"] = f"Checklist Unificata PAD ({meta['rules_version']}) - {meta['protocol_number']}"
             xmp["dc:description"] = f"RFC8785 SHA-256: {payload_sha256}"
             xmp["pdfaid:part"] = "2"
             xmp["pdfaid:conformance"] = "B"
 
         icc = _find_srgb_icc()
         if icc:
-            icc_stream = pikepdf.Stream(pdf, icc)
+            icc_stream = pdf.make_stream(icc)
             icc_stream[pikepdf.Name.N] = 3
-            pdf.Root[pikepdf.Name.OutputIntents] = pikepdf.Array([
-                pikepdf.Dictionary({
-                    pikepdf.Name.Type: pikepdf.Name.OutputIntent,
-                    pikepdf.Name.S: pikepdf.Name.GTS_PDFA1,
-                    pikepdf.Name.OutputConditionIdentifier: "sRGB IEC61966-2.1",
-                    pikepdf.Name.Info: "sRGB IEC61966-2.1",
-                    pikepdf.Name.DestOutputProfile: icc_stream,
-                })
-            ])
-        pdf.save(out_pdfa, linearize=True)
+            output_intent = pikepdf.Dictionary(
+                Type=pikepdf.Name.OutputIntent,
+                S=pikepdf.Name.GTS_PDFA1,
+                OutputConditionIdentifier="sRGB IEC61966-2.1",
+                Info="sRGB IEC61966-2.1",
+                DestOutputProfile=icc_stream,
+            )
+            pdf.Root[pikepdf.Name.OutputIntents] = pikepdf.Array([output_intent])
+
+        pdf.save(out_pdfa)
 
     return out_pdfa.getvalue()
 
 
 # ==============================================================================
-# ROTTE API
+# APPLICAZIONE FASTAPI
 # ==============================================================================
+
+app = FastAPI(
+    title="Portale Validazione Checklist PAD 1.0 / 2.0 (AgID Login & Art. 65 CAD)",
+    version="2.1.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/health")
+async def health():
+    return {
+        "status": "ok",
+        "identity_provider": "AgID Login (OIDC)",
+        "issuer": AGID_LOGIN_ISSUER,
+        "demo_mode": AGID_LOGIN_DEMO_MODE,
+        "rfc8785_native": HAS_RFC8785,
+        "timestamp_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+
 
 @app.get("/", response_class=HTMLResponse)
 async def index():
     return FileResponse("templates/index.html")
 
 
+# ------------------------------------------------------------------------------
+# ENDPOINT AUTENTICAZIONE AGID LOGIN (OIDC + PKCE + SESSIONE)
+# ------------------------------------------------------------------------------
+
+@app.get("/api/auth/me")
+async def auth_me(request: Request):
+    session = get_current_agid_session(request)
+    return {
+        "authenticated": session is not None,
+        "demo_mode": AGID_LOGIN_DEMO_MODE,
+        "issuer": AGID_LOGIN_ISSUER,
+        "session": session,
+    }
+
+
+@app.get("/api/auth/login")
+async def agid_auth_login(request: Request):
+    if AGID_LOGIN_DEMO_MODE:
+        raise HTTPException(
+            status_code=400,
+            detail="Modalità collaudo attiva (AGID_LOGIN_DEMO_MODE=true): utilizzare il flusso di simulazione AgID Login.",
+        )
+
+    discovery = await get_agid_oidc_discovery()
+    auth_endpoint = discovery["authorization_endpoint"]
+    redirect_uri = _resolve_redirect_uri(request)
+
+    state = secrets.token_urlsafe(32)
+    nonce = secrets.token_urlsafe(32)
+    code_verifier = secrets.token_urlsafe(64)
+    code_challenge = _b64url_encode(hashlib.sha256(code_verifier.encode("ascii")).digest())
+
+    params = {
+        "response_type": "code",
+        "client_id": AGID_LOGIN_CLIENT_ID,
+        "redirect_uri": redirect_uri,
+        "scope": AGID_LOGIN_SCOPES,
+        "state": state,
+        "nonce": nonce,
+        "code_challenge": code_challenge,
+        "code_challenge_method": "S256",
+        "acr_values": AGID_LOGIN_ACR_VALUES,
+        "prompt": "login",
+    }
+
+    tx_cookie = sign_cookie_payload(
+        {
+            "state": state,
+            "nonce": nonce,
+            "code_verifier": code_verifier,
+            "redirect_uri": redirect_uri,
+        },
+        ttl_seconds=600,
+    )
+
+    auth_url = f"{auth_endpoint}?{urllib.parse.urlencode(params)}"
+    resp = RedirectResponse(url=auth_url, status_code=302)
+    resp.set_cookie(
+        key=OIDC_STATE_COOKIE_NAME,
+        value=tx_cookie,
+        max_age=600,
+        httponly=True,
+        secure=COOKIE_SECURE,
+        samesite="lax",
+    )
+    return resp
+
+
+@app.get("/api/auth/callback", name="agid_auth_callback")
+async def agid_auth_callback(
+    request: Request,
+    code: Optional[str] = None,
+    state: Optional[str] = None,
+    error: Optional[str] = None,
+    error_description: Optional[str] = None,
+):
+    if error:
+        err_msg = urllib.parse.quote(f"AgID Login ha restituito errore: {error} ({error_description or ''})")
+        return RedirectResponse(url=f"/?auth_error={err_msg}", status_code=302)
+
+    tx_raw = request.cookies.get(OIDC_STATE_COOKIE_NAME)
+    tx_data = verify_cookie_payload(tx_raw) if tx_raw else None
+    if not tx_data or not code or not state or not hmac.compare_digest(state, tx_data["state"]):
+        err_msg = urllib.parse.quote("Transazione OIDC AgID Login non valida o scaduta (state mismatch).")
+        return RedirectResponse(url=f"/?auth_error={err_msg}", status_code=302)
+
+    try:
+        discovery = await get_agid_oidc_discovery()
+        token_endpoint = discovery["token_endpoint"]
+        jwks_uri = discovery["jwks_uri"]
+        userinfo_endpoint = discovery.get("userinfo_endpoint")
+
+        token_form = {
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": tx_data["redirect_uri"],
+            "client_id": AGID_LOGIN_CLIENT_ID,
+            "code_verifier": tx_data["code_verifier"],
+        }
+        if AGID_LOGIN_CLIENT_SECRET:
+            token_form["client_secret"] = AGID_LOGIN_CLIENT_SECRET
+
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            token_resp = await client.post(
+                token_endpoint,
+                data=token_form,
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+            )
+            token_resp.raise_for_status()
+            tokens = token_resp.json()
+
+            id_token = tokens.get("id_token")
+            access_token = tokens.get("access_token")
+            if not id_token:
+                raise ValueError("Risposta token da AgID Login priva di id_token.")
+
+            if jwks_uri not in _jwks_clients:
+                _jwks_clients[jwks_uri] = jwt.PyJWKClient(jwks_uri)
+            signing_key = _jwks_clients[jwks_uri].get_signing_key_from_jwt(id_token)
+
+            claims = jwt.decode(
+                id_token,
+                signing_key.key,
+                algorithms=["RS256", "RS384", "RS512", "ES256", "ES384"],
+                audience=AGID_LOGIN_CLIENT_ID,
+                issuer=discovery.get("issuer", AGID_LOGIN_ISSUER),
+            )
+
+            if claims.get("nonce") != tx_data["nonce"]:
+                raise ValueError("Verifica nonce OIDC fallita.")
+
+            # Arricchisce con eventuali attributi dall'endpoint userinfo di AgID Login
+            if userinfo_endpoint and access_token:
+                ui_resp = await client.get(
+                    userinfo_endpoint,
+                    headers={"Authorization": f"Bearer {access_token}"},
+                )
+                if ui_resp.status_code == 200:
+                    claims.update(ui_resp.json())
+
+        extracted = _extract_agid_claims(claims)
+        if not extracted["fiscal_code"] or not CF_REGEX.match(extracted["fiscal_code"]):
+            raise ValueError("Attributo codice fiscale non presente o non valido nell'asserzione AgID Login.")
+
+        auth_instant = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        session_payload = {
+            **extracted,
+            "auth_instant": auth_instant,
+            "mode": "OIDC_PRODUCTION",
+        }
+
+        session_cookie = sign_cookie_payload(session_payload, ttl_seconds=SESSION_TTL_SECONDS)
+        resp = RedirectResponse(url="/", status_code=302)
+        resp.delete_cookie(OIDC_STATE_COOKIE_NAME)
+        resp.set_cookie(
+            key=SESSION_COOKIE_NAME,
+            value=session_cookie,
+            max_age=SESSION_TTL_SECONDS,
+            httponly=True,
+            secure=COOKIE_SECURE,
+            samesite="lax",
+        )
+        return resp
+
+    except Exception as exc:
+        err_msg = urllib.parse.quote(f"Errore verifica token AgID Login: {exc}")
+        resp = RedirectResponse(url=f"/?auth_error={err_msg}", status_code=302)
+        resp.delete_cookie(OIDC_STATE_COOKIE_NAME)
+        return resp
+
+
+@app.post("/api/auth/demo-session")
+async def create_demo_agid_session(body: DemoAgidLoginRequest):
+    if not AGID_LOGIN_DEMO_MODE:
+        raise HTTPException(
+            status_code=403,
+            detail="Simulatore disabilitato in produzione (AGID_LOGIN_DEMO_MODE=false).",
+        )
+
+    scheme_map = {
+        "SPID": ("SPID", "https://www.spid.gov.it/SpidL2"),
+        "CIE": ("CIE (Carta d'Identità Elettronica)", "https://www.eid.gov.it/CieL2"),
+        "eIDAS": ("eIDAS / FICEP", "http://eidas.europa.eu/LoA/substantial"),
+    }
+    scheme_label, acr_val = scheme_map[body.eid_scheme]
+    auth_instant = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    session_payload = {
+        "issuer": AGID_LOGIN_ISSUER,
+        "origin_idp": body.origin_idp.strip(),
+        "eid_scheme": scheme_label,
+        "acr": acr_val,
+        "assertion_id": f"agid-oidc-{uuid.uuid4()}",
+        "fiscal_code": body.fiscal_code,
+        "given_name": body.given_name.strip(),
+        "family_name": body.family_name.strip(),
+        "email": "",
+        "auth_instant": auth_instant,
+        "mode": "AGID_LOGIN_COLLAUDO",
+    }
+
+    session_cookie = sign_cookie_payload(session_payload, ttl_seconds=SESSION_TTL_SECONDS)
+    resp = JSONResponse({"authenticated": True, "session": session_payload})
+    resp.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=session_cookie,
+        max_age=SESSION_TTL_SECONDS,
+        httponly=True,
+        secure=COOKIE_SECURE,
+        samesite="lax",
+    )
+    return resp
+
+
+@app.post("/api/auth/logout")
+async def agid_logout():
+    resp = JSONResponse({"logged_out": True})
+    resp.delete_cookie(SESSION_COOKIE_NAME)
+    resp.delete_cookie(OIDC_STATE_COOKIE_NAME)
+    return resp
+
+
+# ------------------------------------------------------------------------------
+# SOTTOMISSIONE UNICA (CLASSI 1-3) CON PROTOCOLLAZIONE E PERSISTENZA
+# ------------------------------------------------------------------------------
+
 @app.post("/api/submit")
 async def submit_checklist(data: SubmissionRequest, request: Request):
+    session = require_agid_session(request)
+
     try:
         now_utc = datetime.now(timezone.utc)
         submitted_at = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -340,8 +849,14 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
         ua_raw = request.headers.get("user-agent", "unknown")
         ua_hash = compute_sha256(ua_raw.encode("utf-8"))
 
+        with get_db() as conn:
+            cur = conn.execute("SELECT COALESCE(MAX(id), 0) + 1 AS next_seq FROM submissions")
+            next_seq = cur.fetchone()["next_seq"]
+        protocol_number = f"PAD-{now_utc.year}-{next_seq:06d}"
+
         submission_metadata = {
             "submission_id": submission_id,
+            "protocol_number": protocol_number,
             "rules_version": data.rules_version,
             "platform_name": data.platform_name,
             "platform_version": data.platform_version,
@@ -350,18 +865,20 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
         }
 
         declarant_context = {
-            "identity_provider": "SPID",
+            "identity_provider": "AgID Login",
             "auth_session": {
                 "protocol": "OIDC",
-                "idp_entity_id": data.spid_idp,
-                "assertion_id": data.spid_assertion_id,
-                "spid_level": "SpidL2",
-                "auth_instant": data.spid_auth_instant,
+                "issuer": session["issuer"],
+                "eid_scheme": session["eid_scheme"],
+                "origin_idp": session["origin_idp"],
+                "assertion_id": session["assertion_id"],
+                "acr": session["acr"],
+                "auth_instant": session["auth_instant"],
             },
             "subject": {
-                "fiscal_code": data.declarant_cf,
-                "given_name": data.declarant_name,
-                "family_name": data.declarant_surname,
+                "fiscal_code": session["fiscal_code"],
+                "given_name": session["given_name"],
+                "family_name": session["family_name"],
                 "role": data.declarant_role,
             },
             "organization": {
@@ -392,11 +909,11 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
 
         audit_trail = [
             {
-                "event_timestamp": data.spid_auth_instant,
-                "event_type": "SPID_LOGIN_SUCCESS",
+                "event_timestamp": session["auth_instant"],
+                "event_type": "AGID_LOGIN_OIDC_SUCCESS",
                 "actor_ip": client_ip,
                 "user_agent_hash": ua_hash,
-                "details": f"Sessione SPID validata ({data.spid_idp})",
+                "details": f"Autenticazione federata AgID Login ({session['eid_scheme']} - {session['origin_idp']})",
             },
             *data.client_events,
             {
@@ -404,7 +921,10 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
                 "event_type": "ART65_SINGLE_SIGNATURE_CONFIRMATION",
                 "actor_ip": client_ip,
                 "user_agent_hash": ua_hash,
-                "details": f"Conferma esplicita unica per {data.rules_version} (Classi 1, 2 e 3) ex art. 65 c. 1 lett. b) CAD",
+                "details": (
+                    f"Protocollazione {protocol_number} e conferma esplicita unica per "
+                    f"{data.rules_version} (Classi 1, 2 e 3) ex art. 65 c. 1 lett. b) CAD"
+                ),
             },
         ]
 
@@ -422,15 +942,105 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
         }
 
         short_ver = "RT10" if data.rules_version == "PAD_1.0_CAP_3" else "RT20"
+        filename_prefix = f"{protocol_number}_{short_ver}_C1_C3"
+        json_file_path = ARTIFACTS_DIR / f"{submission_id}.json"
+        pdf_file_path = ARTIFACTS_DIR / f"{submission_id}.pdf"
+
+        json_file_path.write_text(json.dumps(final_record, indent=2, ensure_ascii=False), encoding="utf-8")
+        pdf_file_path.write_bytes(pdfa_bytes)
+
+        with get_db() as conn:
+            conn.execute(
+                """
+                INSERT INTO submissions (
+                    submission_id, protocol_number, rules_version, platform_name, platform_version,
+                    legal_name, vat_or_tax_code, pec, declarant_cf, declarant_full_name,
+                    declarant_role, auth_provider, payload_sha256, pdfa_sha256,
+                    submitted_at, json_path, pdf_path
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    submission_id,
+                    protocol_number,
+                    data.rules_version,
+                    data.platform_name,
+                    data.platform_version,
+                    data.legal_name,
+                    data.vat_or_tax_code,
+                    data.pec,
+                    session["fiscal_code"],
+                    f"{session['given_name']} {session['family_name']}",
+                    data.declarant_role,
+                    f"AgID Login ({session['eid_scheme']})",
+                    payload_sha256,
+                    pdfa_sha256,
+                    submitted_at,
+                    str(json_file_path),
+                    str(pdf_file_path),
+                ),
+            )
+            conn.commit()
+
         return {
             "record": final_record,
             "pdfa_base64": base64.b64encode(pdfa_bytes).decode("ascii"),
-            "filename_prefix": f"checklist_{short_ver}_C1_C3_{submission_id[:8]}",
+            "filename_prefix": filename_prefix,
         }
 
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
+
+# ------------------------------------------------------------------------------
+# ARCHIVIO ISTANZE PROTOCOLLATE & DOWNLOAD ARTEFATTI
+# ------------------------------------------------------------------------------
+
+@app.get("/api/submissions")
+async def list_submissions(limit: int = 50):
+    safe_limit = max(1, min(limit, 200))
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT submission_id, protocol_number, rules_version, platform_name, platform_version,
+                   legal_name, vat_or_tax_code, declarant_cf, declarant_full_name,
+                   auth_provider, payload_sha256, pdfa_sha256, submitted_at
+            FROM submissions
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (safe_limit,),
+        ).fetchall()
+    return {"items": [dict(r) for r in rows]}
+
+
+@app.get("/api/submissions/{submission_id}/download/{artifact_type}")
+async def download_submission_artifact(submission_id: str, artifact_type: Literal["pdf", "json"]):
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT protocol_number, rules_version, json_path, pdf_path FROM submissions WHERE submission_id = ?",
+            (submission_id,),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Istanza non trovata nel registro.")
+
+    short_ver = "RT10" if row["rules_version"] == "PAD_1.0_CAP_3" else "RT20"
+    if artifact_type == "pdf":
+        p = Path(row["pdf_path"])
+        if not p.exists():
+            raise HTTPException(status_code=404, detail="File PDF/A-2b non disponibile su disco.")
+        return FileResponse(p, media_type="application/pdf", filename=f"{row['protocol_number']}_{short_ver}.pdf")
+
+    p = Path(row["json_path"])
+    if not p.exists():
+        raise HTTPException(status_code=404, detail="File JSON non disponibile su disco.")
+    return FileResponse(p, media_type="application/json", filename=f"{row['protocol_number']}_{short_ver}.json")
+
+
+# ------------------------------------------------------------------------------
+# VERIFICA INTEGRITÀ CRITTOGRAFICA E RISCONTRO REGISTRO
+# ------------------------------------------------------------------------------
 
 @app.post("/api/verify")
 async def verify_artifacts(
@@ -450,9 +1060,26 @@ async def verify_artifacts(
         )
 
     audit_block = record["integrity_and_audit"]
+    meta_block = record.get("submission_metadata", {})
     declared_payload_hash = audit_block.get("payload_sha256", "")
     recomputed_payload_hash = compute_sha256(canonicalize_jcs(record["checklist_payload"]))
     json_valid = (declared_payload_hash == recomputed_payload_hash)
+
+    archive_check = None
+    sub_id = meta_block.get("submission_id")
+    if sub_id:
+        with get_db() as conn:
+            row = conn.execute(
+                "SELECT protocol_number, payload_sha256, pdfa_sha256, submitted_at FROM submissions WHERE submission_id = ?",
+                (sub_id,),
+            ).fetchone()
+        if row:
+            archive_check = {
+                "found_in_registry": True,
+                "protocol_number": row["protocol_number"],
+                "registered_at": row["submitted_at"],
+                "registry_hash_match": (row["payload_sha256"] == recomputed_payload_hash),
+            }
 
     pdf_check = None
     if pdf_file is not None and pdf_file.filename:
@@ -488,11 +1115,15 @@ async def verify_artifacts(
             "overall_pdf_valid": pdf_binary_match and xmp_hash_match and (xmp_part == "2"),
         }
 
-    overall_valid = json_valid and (pdf_check["overall_pdf_valid"] if pdf_check else True)
+    overall_valid = (
+        json_valid
+        and (pdf_check["overall_pdf_valid"] if pdf_check else True)
+        and (archive_check["registry_hash_match"] if archive_check else True)
+    )
 
     return {
         "overall_valid": overall_valid,
-        "submission_metadata": record.get("submission_metadata", {}),
+        "submission_metadata": meta_block,
         "declarant_context": record.get("declarant_context", {}),
         "json_verification": {
             "filename": json_file.filename,
@@ -501,5 +1132,6 @@ async def verify_artifacts(
             "recomputed_payload_sha256": recomputed_payload_hash,
             "payload_hash_match": json_valid,
         },
+        "archive_verification": archive_check,
         "pdf_verification": pdf_check,
     }
