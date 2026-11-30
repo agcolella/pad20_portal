@@ -1,0 +1,11 @@
+services:
+  pad-portal:
+    build: .
+    container_name: pad-checklist-portal
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./storage:/data/storage
