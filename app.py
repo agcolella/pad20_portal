@@ -681,7 +681,7 @@ def build_pdfa(
 
 app = FastAPI(
     title="Portale Validazione Checklist PAD 1.0 / 2.0 (SPID / CIE AgID Login & Art. 65 CAD)",
-    version="2.4.0",
+    version="2.5.0",
 )
 
 app.add_middleware(
@@ -994,7 +994,10 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
         with get_db() as conn:
             cur = conn.execute("SELECT COALESCE(MAX(id), 0) + 1 AS next_seq FROM submissions")
             next_seq = cur.fetchone()["next_seq"]
-        prefix = "DEMO-PAD" if AGID_LOGIN_DEMO_MODE else "PAD"
+
+        scheme_upper = session["eid_scheme"].upper()
+        scheme_tag = "CIE" if "CIE" in scheme_upper else ("EIDAS" if "EIDAS" in scheme_upper else "SPID")
+        prefix = f"DEMO-{scheme_tag}" if AGID_LOGIN_DEMO_MODE else f"PAD-{scheme_tag}"
         protocol_number = f"{prefix}-{now_utc.year}-{next_seq:06d}"
 
         submission_metadata = {
@@ -1144,24 +1147,54 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
 
 
 # ------------------------------------------------------------------------------
-# ARCHIVIO ISTANZE PROTOCOLLATE & DOWNLOAD ARTEFATTI
+# ARCHIVIO ISTANZE PROTOCOLLATE (SEPARATO PER AMBIENTE SPID / CIE) & DOWNLOAD
 # ------------------------------------------------------------------------------
 
 @app.get("/api/submissions")
-async def list_submissions(limit: int = 50):
+async def list_submissions(
+    request: Request,
+    limit: int = 50,
+    env: Optional[Literal["SPID", "CIE", "EIDAS"]] = None,
+):
     safe_limit = max(1, min(limit, 200))
+    session = get_current_agid_session(request)
+
+    active_env = env
+    if not active_env and session:
+        sch = str(session.get("eid_scheme", "")).upper()
+        if "CIE" in sch:
+            active_env = "CIE"
+        elif "EIDAS" in sch:
+            active_env = "EIDAS"
+        else:
+            active_env = "SPID"
+
     with get_db() as conn:
-        rows = conn.execute(
-            """
-            SELECT submission_id, protocol_number, rules_version, platform_name, platform_version,
-                   legal_name, vat_or_tax_code, declarant_cf, declarant_full_name,
-                   auth_provider, payload_sha256, pdfa_sha256, submitted_at
-            FROM submissions
-            ORDER BY id DESC
-            LIMIT ?
-            """,
-            (safe_limit,),
-        ).fetchall()
+        if active_env:
+            rows = conn.execute(
+                """
+                SELECT submission_id, protocol_number, rules_version, platform_name, platform_version,
+                       legal_name, vat_or_tax_code, declarant_cf, declarant_full_name,
+                       auth_provider, payload_sha256, pdfa_sha256, submitted_at
+                FROM submissions
+                WHERE UPPER(auth_provider) LIKE ?
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (f"%{active_env}%", safe_limit),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT submission_id, protocol_number, rules_version, platform_name, platform_version,
+                       legal_name, vat_or_tax_code, declarant_cf, declarant_full_name,
+                       auth_provider, payload_sha256, pdfa_sha256, submitted_at
+                FROM submissions
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (safe_limit,),
+            ).fetchall()
     return {"items": [dict(r) for r in rows]}
 
 

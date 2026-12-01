@@ -20,6 +20,21 @@
     .nav-tabs .nav-link.active { color: #003366; border-bottom: 3px solid #003366; }
     .class-pill, .version-pill { cursor: pointer; border: 2px solid #cbd5e1; background: #fff; transition: all 0.15s; user-select: none; }
     .class-pill.active, .version-pill.active { border-color: #003366; background: #eff6ff; box-shadow: 0 2px 6px rgba(0,51,102,0.12); }
+    #scrollTopBtn {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 1050;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 51, 102, 0.28);
+      font-size: 1.25rem;
+      line-height: 1;
+    }
   </style>
 </head>
 <body>
@@ -28,7 +43,7 @@
   <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
     <div>
       <h1 class="h4 mb-0">Portale Validazione Checklist PAD (RT 1.0 Cap. 3 / RT 2.0)</h1>
-      <small class="text-light opacity-75">Autenticazione Federata AgID Login &bull; Firma Unica Classi 1–3 e Test PCP ANAC ex art. 65 CAD</small>
+      <small class="text-light opacity-75">Autenticazione Federata AgID Login (SPID / CIE) &bull; Firma Unica Classi 1–3 e Test PCP ANAC ex art. 65 CAD</small>
     </div>
     <div id="agidHeaderArea" class="d-flex align-items-center gap-2"></div>
   </div>
@@ -73,7 +88,7 @@
         <div class="card shadow-sm mb-4 border-primary">
           <div class="card-header bg-white d-flex justify-content-between align-items-center">
             <span class="fw-bold text-primary">0. Selezione Versione Regole Tecniche AgID</span>
-            <button type="button" class="btn btn-outline-secondary btn-sm" id="resetDraftBtn">Azzera Bozza</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="resetDraftBtn">Azzera Bozza Ambiente Corrente</button>
           </div>
           <div class="card-body">
             <div class="row g-3" id="versionSelectorGrid">
@@ -108,7 +123,7 @@
           <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
             <span class="fw-bold text-primary">1. Contesto Identità Digitale (AgID Login) e Dati Piattaforma</span>
             <button type="button" class="btn btn-outline-primary btn-sm" id="fillDemoPlatformBtn">
-              Precompila Dati Demo Piattaforma
+              Ripristina Piattaforma Demo Ambiente Corrente
             </button>
           </div>
           <div class="card-body">
@@ -144,15 +159,15 @@
 
               <div class="col-md-3">
                 <label class="form-label">Nome (da AgID Login)</label>
-                <input type="text" class="form-control bg-light" id="declarant_name" readonly placeholder="Autenticarsi con AgID Login" />
+                <input type="text" class="form-control bg-light" id="declarant_name" readonly placeholder="Autenticarsi con SPID / CIE" />
               </div>
               <div class="col-md-3">
                 <label class="form-label">Cognome (da AgID Login)</label>
-                <input type="text" class="form-control bg-light" id="declarant_surname" readonly placeholder="Autenticarsi con AgID Login" />
+                <input type="text" class="form-control bg-light" id="declarant_surname" readonly placeholder="Autenticarsi con SPID / CIE" />
               </div>
               <div class="col-md-3">
                 <label class="form-label">Codice Fiscale (da AgID Login)</label>
-                <input type="text" class="form-control mono bg-light" id="declarant_cf" readonly placeholder="Autenticarsi con AgID Login" />
+                <input type="text" class="form-control mono bg-light" id="declarant_cf" readonly placeholder="Autenticarsi con SPID / CIE" />
               </div>
               <div class="col-md-3">
                 <label class="form-label">Schema / IdP Origine</label>
@@ -408,7 +423,7 @@
       <div class="tab-pane fade" id="archivePane" role="tabpanel" aria-labelledby="archive-tab">
         <div class="card shadow-sm">
           <div class="card-header bg-white d-flex justify-content-between align-items-center">
-            <span class="fw-bold text-primary">Registro Istanze PAD Consolidate</span>
+            <span class="fw-bold text-primary" id="archiveTitle">Registro Istanze PAD Consolidate</span>
             <button type="button" class="btn btn-outline-primary btn-sm" id="refreshArchiveBtn">
               Aggiorna Elenco
             </button>
@@ -440,6 +455,11 @@
   </form>
 </main>
 
+<!-- PULSANTE FISSO TORNA ALL'INIZIO PAGINA -->
+<button type="button" class="btn btn-primary" id="scrollTopBtn" title="Torna all'inizio della pagina" aria-label="Torna all'inizio della pagina">
+  &#8593;
+</button>
+
 <!-- MODALE SIMULATORE AGID LOGIN (SPID / CIE / eIDAS) -->
 <div class="modal fade" id="agidDemoModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog">
@@ -451,7 +471,7 @@
       <form id="agidDemoForm">
         <div class="modal-body">
           <div class="alert alert-info small py-2">
-            <div class="fw-bold mb-2">Accesso rapido collaudo (1 clic):</div>
+            <div class="fw-bold mb-2">Accesso rapido collaudo (ambienti separati):</div>
             <div class="d-flex flex-wrap gap-2 mb-2">
               <button type="button" class="btn btn-sm btn-primary" onclick="fillDemoUser('SPID', 'https://identity.infocert.it', 'Mario', 'Rossi', 'RSSMRA80A01H501U')">
                 SPID — Mario Rossi
@@ -512,7 +532,6 @@
 <script>
   const JUSTIFICATION_REGEX = /^[A-Za-z0-9À-ÖØ-öø-ÿ\s.,;:()'\-\/]+$/;
   const CLASS_ORDER = ["CLASSE_1", "CLASSE_2", "CLASSE_3"];
-  const DRAFT_STORAGE_KEY = "pad_portal_draft_agid_v1";
 
   function makeReq(cls, id, section, description, defaultStatus = "SI", defaultJust = "") {
     return {
@@ -742,6 +761,84 @@
   const clientEvents = [];
   let lastSubmissionResult = null;
 
+  // ============================================================================
+  // AMBIENTI SEPARATI SPID VS CIE (PIATTAFORME, BOZZE E REGISTRO DISTINTI)
+  // ============================================================================
+  function getCurrentEnvKey() {
+    if (!authState.authenticated || !authState.session) return "ANON";
+    const scheme = String(authState.session.eid_scheme || "").toUpperCase();
+    if (scheme.includes("CIE")) return "CIE";
+    if (scheme.includes("EIDAS")) return "EIDAS";
+    return "SPID";
+  }
+
+  function getDraftStorageKey() {
+    return `pad_portal_draft_agid_v2_${getCurrentEnvKey()}`;
+  }
+
+  const DEMO_PLATFORMS_BY_ENV = {
+    SPID: {
+      platform_name: "Piattaforma Acquisti Digitali PA (Ambiente SPID)",
+      platform_version: "2.1.0-spid",
+      declarant_role: "LEGALE_RAPPRESENTANTE",
+      legal_name: "Comune di Roma — Direzione Appalti e Contratti S.p.A.",
+      vat_or_tax_code: "02438750586",
+      pec: "protocollo.pad.spid@pec.esempio.it",
+      default_version: "PAD_2.0_ALLEGATO_2"
+    },
+    CIE: {
+      platform_name: "Portale Gare Telematiche Regionale (Ambiente CIE)",
+      platform_version: "1.4.2-cie",
+      declarant_role: "DELEGATO_AUTORIZZATO",
+      legal_name: "Centrale Regionale Acquisti e Innovazione S.r.l.",
+      vat_or_tax_code: "12345678901",
+      pec: "centrale.acquisti.cie@pec.esempio.it",
+      default_version: "PAD_1.0_CAP_3"
+    },
+    ANON: {
+      platform_name: "Piattaforma Acquisti Digitali PA",
+      platform_version: "2.0.0-demo",
+      declarant_role: "LEGALE_RAPPRESENTANTE",
+      legal_name: "Ente Pubblico / Gestore Demo S.p.A.",
+      vat_or_tax_code: "12345678901",
+      pec: "protocollo.pad@pec.esempio.it",
+      default_version: "PAD_2.0_ALLEGATO_2"
+    }
+  };
+
+  function applyDefaultPlatformForCurrentEnv(forceOverwrite = false) {
+    const env = getCurrentEnvKey();
+    const preset = DEMO_PLATFORMS_BY_ENV[env] || DEMO_PLATFORMS_BY_ENV.ANON;
+    if (forceOverwrite || !document.getElementById("platform_name").value.trim()) {
+      document.getElementById("platform_name").value = preset.platform_name;
+      document.getElementById("platform_version").value = preset.platform_version;
+      document.getElementById("declarant_role").value = preset.declarant_role;
+      document.getElementById("legal_name").value = preset.legal_name;
+      document.getElementById("vat_or_tax_code").value = preset.vat_or_tax_code;
+      document.getElementById("pec").value = preset.pec;
+    }
+  }
+
+  function resetInMemoryWorkspaceForEnv() {
+    catalogsByVersion = {
+      "PAD_1.0_CAP_3": buildRT10Catalog(),
+      "PAD_2.0_ALLEGATO_2": buildRT20Catalog()
+    };
+    ["platform_name", "platform_version", "legal_name", "vat_or_tax_code", "pec"].forEach(id => {
+      document.getElementById(id).value = "";
+    });
+    document.getElementById("declaration_accepted").checked = false;
+    document.getElementById("pcp-test-tbody").innerHTML = "";
+    document.getElementById("pcp-validation-alerts").innerHTML = "";
+    document.getElementById("resultPanel").classList.add("d-none");
+    lastSubmissionResult = null;
+
+    const env = getCurrentEnvKey();
+    const preset = DEMO_PLATFORMS_BY_ENV[env] || DEMO_PLATFORMS_BY_ENV.ANON;
+    activeVersion = preset.default_version;
+    activeClass = "CLASSE_1";
+  }
+
   function escapeHtml(str) {
     return String(str || "")
       .replace(/&/g, "&amp;")
@@ -760,6 +857,15 @@
     });
   }
 
+  // Pulsante fisso freccia verso l'alto (Torna all'inizio)
+  const scrollTopBtn = document.getElementById("scrollTopBtn");
+  window.addEventListener("scroll", () => {
+    scrollTopBtn.style.display = window.scrollY > 240 ? "flex" : "none";
+  });
+  scrollTopBtn.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
   // Navigazione rapida tra Tab 1 e Tab 2
   document.getElementById("goToPcpTabBtn").addEventListener("click", () => {
     const tabTrigger = bootstrap.Tab.getOrCreateInstance(document.getElementById("pcp-anac-tab"));
@@ -774,9 +880,9 @@
   });
 
   // ============================================================================
-  // GESTIONE SESSIONE AGID LOGIN (OIDC PRODUZIONE E COLLAUDO)
+  // GESTIONE SESSIONE AGID LOGIN (OIDC PRODUZIONE E COLLAUDO SPID / CIE)
   // ============================================================================
-function triggerAgidLogin(preferredScheme = "SPID") {
+  function triggerAgidLogin(preferredScheme = "SPID") {
     if (authState.demo_mode !== false) {
       if (preferredScheme === "CIE") {
         fillDemoUser("CIE", "https://idserver.servizicie.interno.gov.it", "Giulia", "Bianchi", "BNCGLI85M41F205X");
@@ -804,7 +910,11 @@ function triggerAgidLogin(preferredScheme = "SPID") {
     await fetch("/api/auth/logout", { method: "POST" });
     authState.authenticated = false;
     authState.session = null;
+    resetInMemoryWorkspaceForEnv();
+    restoreDraftFromLocalStorage();
     applyAgidAuthUI();
+    renderAll();
+    loadArchiveTable();
   }
 
   async function refreshAgidAuthState() {
@@ -817,28 +927,31 @@ function triggerAgidLogin(preferredScheme = "SPID") {
     applyAgidAuthUI();
   }
 
-function applyAgidAuthUI() {
+  function applyAgidAuthUI() {
     const headerArea = document.getElementById("agidHeaderArea");
     const banner = document.getElementById("authNoticeBanner");
     const urlParams = new URLSearchParams(window.location.search);
     const authError = urlParams.get("auth_error");
+    const env = getCurrentEnvKey();
 
     if (authState.authenticated && authState.session) {
       const s = authState.session;
+      const envBadgeClass = env === "CIE" ? "bg-info text-dark" : "bg-primary";
       headerArea.innerHTML = `
+        <span class="badge ${envBadgeClass} px-2 py-2">AMBIENTE ${escapeHtml(env)}</span>
         <span class="agid-badge">
           ${escapeHtml(s.eid_scheme)}: <strong>${escapeHtml(s.given_name)} ${escapeHtml(s.family_name)}</strong> (${escapeHtml(s.fiscal_code)})
         </span>
-        <button type="button" class="btn btn-outline-light btn-sm" id="agidLogoutBtn">Esci</button>
+        <button type="button" class="btn btn-outline-light btn-sm" id="agidLogoutBtn">Esci / Cambia Utente</button>
       `;
       document.getElementById("agidLogoutBtn").addEventListener("click", logoutAgidLogin);
 
       banner.className = "alert alert-success d-flex flex-wrap justify-content-between align-items-center mb-4 py-2";
       banner.innerHTML = `
         <div>
+          <span class="badge ${envBadgeClass} me-2">AMBIENTE ISOLATO: ${escapeHtml(env)}</span>
           <strong>Autenticato tramite AgID Login</strong> — Schema: <b>${escapeHtml(s.eid_scheme)}</b>
           | IdP: <span class="mono">${escapeHtml(s.origin_idp)}</span>
-          | Assertion: <span class="mono">${escapeHtml(s.assertion_id || "OIDC-SESSION")}</span>
         </div>
         <span class="badge bg-success">Abilitato alla Firma Unica Art. 65 CAD</span>
       `;
@@ -874,8 +987,8 @@ function applyAgidAuthUI() {
         banner.className = "alert alert-warning d-flex flex-wrap justify-content-between align-items-center mb-4";
         banner.innerHTML = `
           <div>
-            <strong>Sessione SPID / CIE non attiva:</strong> puoi compilare la checklist (Tab 1 e Tab 2),
-            ma per apporre la <strong>Firma Unica ex art. 65 CAD</strong> è richiesta l'identificazione tramite <strong>SPID o CIE (AgID Login)</strong>.
+            <strong>Sessione SPID / CIE non attiva:</strong> accedi con <strong>SPID</strong> (Mario Rossi — Piattaforma Acquisti Digitali PA)
+            oppure con <strong>CIE</strong> (Giulia Bianchi — Portale Gare Telematiche Regionale). I due ambienti sono completamente separati.
           </div>
           <div class="d-flex gap-2 mt-2 mt-md-0">
             <button type="button" class="btn agid-btn btn-sm" id="spidBannerLoginBtn">Entra con SPID</button>
@@ -921,14 +1034,19 @@ function applyAgidAuthUI() {
       }
       authState.authenticated = true;
       authState.session = data.session;
+      resetInMemoryWorkspaceForEnv();
+      restoreDraftFromLocalStorage();
+      applyDefaultPlatformForCurrentEnv(false);
       applyAgidAuthUI();
+      renderAll();
+      loadArchiveTable();
       bootstrap.Modal.getInstance(document.getElementById("agidDemoModal")).hide();
     } catch (err) {
       errEl.textContent = err.message;
       errEl.classList.remove("d-none");
     } finally {
       btn.disabled = false;
-      btn.textContent = "Completa Autenticazione AgID Login";
+      btn.textContent = "Completa Autenticazione SPID / CIE";
     }
   });
 
@@ -1315,7 +1433,7 @@ function applyAgidAuthUI() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `Checklist_Classe3_Test_PCP_ANAC_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      a.download = `Checklist_Classe3_Test_PCP_ANAC_${getCurrentEnvKey()}_${new Date().toISOString().slice(0, 10)}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -1326,7 +1444,7 @@ function applyAgidAuthUI() {
     }
   };
 
-window.esportaPCPJson = () => {
+  window.esportaPCPJson = () => {
     const alertBox = document.getElementById("pcp-validation-alerts");
     const rows = collectPcpRows();
 
@@ -1349,6 +1467,7 @@ window.esportaPCPJson = () => {
 
     const exportPayload = {
       schema: "PAD_CLASSE_3_TEST_PCP_ANAC",
+      environment: getCurrentEnvKey(),
       rules_version: activeVersion,
       exported_at_utc: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
       platform: {
@@ -1379,13 +1498,13 @@ window.esportaPCPJson = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `Checklist_Classe3_Test_PCP_ANAC_${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `Checklist_Classe3_Test_PCP_ANAC_${getCurrentEnvKey()}_${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-  };  
+  };
 
   // ============================================================================
-  // PERSISTENZA BOZZA LOCALE (LOCALSTORAGE)
+  // PERSISTENZA BOZZA LOCALE SEPARATA PER AMBIENTE (LOCALSTORAGE)
   // ============================================================================
   function saveDraftToLocalStorage() {
     try {
@@ -1412,14 +1531,15 @@ window.esportaPCPJson = () => {
           }));
         }
       }
-      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+      localStorage.setItem(getDraftStorageKey(), JSON.stringify(draft));
     } catch (_) {}
   }
 
   function restoreDraftFromLocalStorage() {
     try {
-      const rawDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
+      const rawDraft = localStorage.getItem(getDraftStorageKey());
       if (!rawDraft) {
+        applyDefaultPlatformForCurrentEnv(false);
         aggiungiRigaPCP({}, true);
         return;
       }
@@ -1461,7 +1581,9 @@ window.esportaPCPJson = () => {
       if (draft.activeClass && CLASS_ORDER.includes(draft.activeClass)) {
         activeClass = draft.activeClass;
       }
+      applyDefaultPlatformForCurrentEnv(false);
     } catch (_) {
+      applyDefaultPlatformForCurrentEnv(false);
       aggiungiRigaPCP({}, true);
     }
   }
@@ -1471,20 +1593,14 @@ window.esportaPCPJson = () => {
   });
 
   document.getElementById("resetDraftBtn").addEventListener("click", () => {
-    if (!confirm("Azzerare tutti i dati inseriti e ripristinare i requisiti allo stato iniziale?")) return;
-    localStorage.removeItem(DRAFT_STORAGE_KEY);
-    catalogsByVersion = {
-      "PAD_1.0_CAP_3": buildRT10Catalog(),
-      "PAD_2.0_ALLEGATO_2": buildRT20Catalog()
-    };
-    ["platform_name", "platform_version", "legal_name", "vat_or_tax_code", "pec"].forEach(id => {
-      document.getElementById(id).value = "";
-    });
-    document.getElementById("declaration_accepted").checked = false;
-    document.getElementById("pcp-test-tbody").innerHTML = "";
-    document.getElementById("pcp-validation-alerts").innerHTML = "";
+    const env = getCurrentEnvKey();
+    if (!confirm(`Azzerare tutti i dati inseriti nell'ambiente ${env} e ripristinare i requisiti allo stato iniziale?`)) return;
+    localStorage.removeItem(getDraftStorageKey());
+    resetInMemoryWorkspaceForEnv();
+    applyDefaultPlatformForCurrentEnv(true);
     aggiungiRigaPCP({}, true);
-    selectRulesVersion("PAD_2.0_ALLEGATO_2");
+    saveDraftToLocalStorage();
+    renderAll();
   });
 
   // ============================================================================
@@ -1599,7 +1715,7 @@ window.esportaPCPJson = () => {
       : `<span class="badge bg-warning text-dark ms-1">Aree A_1–A_5 incomplete</span>`;
 
     document.getElementById("globalSummaryBar").innerHTML = `
-      <strong>Riepilogo unificato (${labels.summaryName}) pronto per firma unica:</strong>
+      <strong>Riepilogo unificato (${labels.summaryName} — Ambiente ${escapeHtml(getCurrentEnvKey())}) pronto per firma unica:</strong>
       Requisiti Classi 1–3: <strong>${totalReqs}</strong>
       (<span class="text-success fw-bold">${totalSi} SI</span>,
        <span class="text-danger fw-bold">${totalNo} NO</span>,
@@ -2019,14 +2135,22 @@ window.esportaPCPJson = () => {
     }
   });
 
-  // --- ARCHIVIO ISTANZE PROTOCOLLATE ---
+  // --- ARCHIVIO ISTANZE PROTOCOLLATE (SEPARATO PER AMBIENTE SPID / CIE) ---
   async function loadArchiveTable() {
     const tbody = document.getElementById("archiveTableBody");
+    const env = getCurrentEnvKey();
+    const titleEl = document.getElementById("archiveTitle");
+    if (titleEl) {
+      titleEl.textContent = env !== "ANON"
+        ? `Registro Istanze PAD Consolidate — Ambiente ${env}`
+        : "Registro Istanze PAD Consolidate";
+    }
+    const query = env !== "ANON" ? `?env=${encodeURIComponent(env)}` : "";
     try {
-      const resp = await fetch("/api/submissions");
+      const resp = await fetch(`/api/submissions${query}`);
       const data = await resp.json();
       if (!data.items || data.items.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-3">Nessuna istanza consolidata presente in archivio.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-3">Nessuna istanza consolidata presente per l'ambiente ${escapeHtml(env)}.</td></tr>`;
         return;
       }
       tbody.innerHTML = data.items.map(row => `
@@ -2063,21 +2187,18 @@ window.esportaPCPJson = () => {
   };
 
   document.getElementById("fillDemoPlatformBtn").addEventListener("click", () => {
-    document.getElementById("platform_name").value = "Piattaforma Acquisti Digitali PA";
-    document.getElementById("platform_version").value = "2.1.0-demo";
-    document.getElementById("declarant_role").value = "LEGALE_RAPPRESENTANTE";
-    document.getElementById("legal_name").value = "Ente Pubblico / Gestore Demo S.p.A.";
-    document.getElementById("vat_or_tax_code").value = "12345678901";
-    document.getElementById("pec").value = "protocollo.pad@pec.esempio.it";
+    applyDefaultPlatformForCurrentEnv(true);
     saveDraftToLocalStorage();
   });
 
-// Avvio
-  applyAgidAuthUI();
-  restoreDraftFromLocalStorage();
-  renderAll();
-  refreshAgidAuthState();
-  loadArchiveTable();
+  // Avvio
+  (async () => {
+    applyAgidAuthUI();
+    await refreshAgidAuthState();
+    restoreDraftFromLocalStorage();
+    renderAll();
+    loadArchiveTable();
+  })();
 </script>
 </body>
 </html>
