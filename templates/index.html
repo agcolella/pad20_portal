@@ -28,7 +28,7 @@
   <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
     <div>
       <h1 class="h4 mb-0">Portale Validazione Checklist PAD (RT 1.0 Cap. 3 / RT 2.0)</h1>
-      <small class="text-light opacity-75">Autenticazione Federata AgID Login &bull; Firma Unica Classi 1–3 ex art. 65 CAD</small>
+      <small class="text-light opacity-75">Autenticazione Federata AgID Login &bull; Firma Unica Classi 1–3 e Test PCP ANAC ex art. 65 CAD</small>
     </div>
     <div id="agidHeaderArea" class="d-flex align-items-center gap-2"></div>
   </div>
@@ -41,12 +41,12 @@
   <ul class="nav nav-tabs mb-4" id="portalTabs" role="tablist">
     <li class="nav-item" role="presentation">
       <button class="nav-link active" id="compile-tab" data-bs-toggle="tab" data-bs-target="#compilePane" type="button" role="tab">
-        1. Compilazione Classi 1–3 e Firma Unica
+        1. Compilazione Classi 1–3
       </button>
     </li>
     <li class="nav-item" role="presentation">
       <button class="nav-link" id="pcp-anac-tab" data-bs-toggle="tab" data-bs-target="#pcp-anac-pane" type="button" role="tab" aria-controls="pcp-anac-pane" aria-selected="false">
-        2. Test PCP ANAC (Classe 3)
+        2. Test PCP ANAC (Classe 3) e Firma Unica
         <span id="badge-pcp-count" class="badge bg-primary ms-1">0</span>
       </button>
     </li>
@@ -62,12 +62,13 @@
     </li>
   </ul>
 
-  <div class="tab-content" id="portalTabsContent">
-    <!-- =================================================================== -->
-    <!-- TAB 1: COMPILAZIONE MULTI-CLASSE E FIRMA UNICA                      -->
-    <!-- =================================================================== -->
-    <div class="tab-pane fade show active" id="compilePane" role="tabpanel" aria-labelledby="compile-tab">
-      <form id="checklistForm" novalidate>
+  <!-- FORM UNIFICATO CHE INCLUDE TAB 1 (CLASSI 1-3) E TAB 2 (TEST PCP ANAC + FIRMA UNICA) -->
+  <form id="checklistForm" novalidate>
+    <div class="tab-content" id="portalTabsContent">
+      <!-- =================================================================== -->
+      <!-- TAB 1: COMPILAZIONE MULTI-CLASSE (CLASSI 1, 2 E 3)                  -->
+      <!-- =================================================================== -->
+      <div class="tab-pane fade show active" id="compilePane" role="tabpanel" aria-labelledby="compile-tab">
         <!-- SEZIONE 0: SCELTA VERSIONE REGOLE TECNICHE -->
         <div class="card shadow-sm mb-4 border-primary">
           <div class="card-header bg-white d-flex justify-content-between align-items-center">
@@ -191,10 +192,94 @@
           </div>
         </div>
 
-        <!-- SEZIONE 3: UNICA SOTTOSCRIZIONE FINALE -->
+        <!-- PULSANTE PASSAGGIO AL TAB 2 -->
+        <div class="d-flex justify-content-between align-items-center bg-white p-3 rounded border shadow-sm">
+          <span class="small text-muted">
+            Completata la revisione delle Classi 1–3, prosegui al <strong>Tab 2</strong> per compilare le schede di Test PCP ANAC e apporre la <strong>Firma Unica</strong>.
+          </span>
+          <button type="button" class="btn btn-primary" id="goToPcpTabBtn">
+            Prosegui al Tab 2: Test PCP ANAC (Classe 3) &rarr;
+          </button>
+        </div>
+      </div> <!-- CHIUSURA TAB 1 (#compilePane) -->
+
+      <!-- =================================================================== -->
+      <!-- TAB 2: TEST PCP ANAC (CLASSE 3) E SOTTOSCRIZIONE TELEMATICA UNICA   -->
+      <!-- =================================================================== -->
+      <div class="tab-pane fade" id="pcp-anac-pane" role="tabpanel" aria-labelledby="pcp-anac-tab">
+        <div class="card shadow-sm mb-4">
+          <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <h2 class="h6 mb-0 fw-bold text-primary">Checklist Classe 3 — Test Interoperabilità PCP ANAC</h2>
+              <small class="text-muted">
+                Riferimento: Allegato 2 Schema Operativo PAD (par. 3.2) &bull; Catalogo schede orchestratore ANAC
+              </small>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <div class="input-group input-group-sm" style="width: auto;">
+                <select id="preset-area-select" class="form-select">
+                  <option value="A_1">Set minimo A_1 (Pianificazione)</option>
+                  <option value="A_2">Set minimo A_2 (Affidamento)</option>
+                  <option value="A_3">Set minimo A_3 (Pubblicazione)</option>
+                  <option value="A_4">Set minimo A_4 (Aggiudicazione)</option>
+                  <option value="A_5">Set completo A_5 (Esecuzione - 19 schede)</option>
+                </select>
+                <button type="button" class="btn btn-outline-secondary" onclick="generaSetMinimoArea()">
+                  + Inserisci set obbligatorio
+                </button>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" onclick="aggiungiRigaPCP()">
+                + Aggiungi sessione di test
+              </button>
+            </div>
+          </div>
+
+          <div class="card-body">
+            <!-- Cruscotto Criteri di Certificazione per Area Funzionale -->
+            <div class="row g-2 mb-4" id="pcp-criteria-cards"></div>
+
+            <!-- Tabella Sessioni di Test -->
+            <div class="table-responsive border rounded mb-3">
+              <table class="table table-sm table-hover align-middle mb-0" id="pcp-test-table">
+                <thead class="table-light">
+                  <tr>
+                    <th style="width: 22%;">Area - Famiglia (A - F)</th>
+                    <th style="width: 14%;">Scheda (S)</th>
+                    <th style="width: 19%;">ID Requisito generato</th>
+                    <th style="width: 9%;">Esito</th>
+                    <th style="width: 10%;">Versione</th>
+                    <th style="width: 13%;">Data-ora</th>
+                    <th style="width: 10%;">idAppalto</th>
+                    <th style="width: 3%;"></th>
+                  </tr>
+                </thead>
+                <tbody id="pcp-test-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-primary btn-sm" id="validatePcpServerBtn" onclick="validaPCPServerSide()">
+                  Verifica Criteri e Sintassi (Backend)
+                </button>
+                <button type="button" class="btn btn-success btn-sm" id="exportPcpExcelBtn" onclick="esportaPCPExcel()">
+                  Esporta Tracciato Excel (.xlsx)
+                </button>
+              </div>
+              <button type="button" class="btn btn-outline-danger btn-sm" onclick="svuotaTabellaPCP()">
+                Svuota righe test PCP
+              </button>
+            </div>
+
+            <div id="pcp-validation-alerts" class="mt-3"></div>
+          </div>
+        </div>
+
+        <!-- SEZIONE 3: UNICA SOTTOSCRIZIONE FINALE APPLICATA A TUTTE LE SCHEDE (CLASSI 1-3 + PCP ANAC) -->
         <div class="card shadow-sm border-primary mb-4">
-          <div class="card-header bg-primary text-white fw-bold">
-            3. Sottoscrizione Telematica Unica (Classi 1, 2 e 3) ex Art. 65, comma 1, lett. b) CAD
+          <div class="card-header bg-primary text-white fw-bold d-flex justify-content-between align-items-center">
+            <span>3. Sottoscrizione Telematica Unica (Classi 1–3 e Tutte le Schede Test PCP ANAC) ex Art. 65 CAD</span>
+            <button type="button" class="btn btn-outline-light btn-sm" id="backToCompileTabBtn">&larr; Torna al Tab 1</button>
           </div>
           <div class="card-body">
             <div class="alert alert-info py-2 small mb-3" id="globalSummaryBar"></div>
@@ -203,226 +288,153 @@
               <label class="form-check-label" for="declaration_accepted">
                 Consapevole delle sanzioni penali previste dall'art. 76 del D.P.R. 445/2000 in caso di dichiarazioni mendaci,
                 confermo con <strong>unica sottoscrizione telematica</strong> la veridicità di tutti i requisiti compilati
-                per le <strong>Classi 1, 2 e 3</strong> delle Regole Tecniche selezionate (inclusi gli eventuali Test PCP ANAC)
-                e richiedo la protocollazione, il consolidamento crittografico (RFC 8785 SHA-256) e la generazione del documento riepilogativo unico PDF/A-2b.
+                per le <strong>Classi 1, 2 e 3</strong> delle Regole Tecniche selezionate e di <strong>tutte le schede di test di interoperabilità PCP ANAC</strong>
+                sopra dichiarate, richiedendo la protocollazione, il consolidamento crittografico unificato (RFC 8785 SHA-256) e la generazione del documento riepilogativo unico PDF/A-2b.
               </label>
             </div>
             <div id="errorAlert" class="alert alert-danger d-none"></div>
             <button type="submit" class="btn btn-primary btn-lg" id="submitBtn">
-              Apponi Firma Unica (Art. 65 CAD), Protocolla e Genera PDF/A-2b
-            </button>
-          </div>
-        </div>
-      </form>
-
-      <!-- RISULTATO CONSOLIDAMENTO -->
-      <div id="resultPanel" class="card shadow border-success d-none">
-        <div class="card-header bg-success text-white fw-bold">
-          Istanza Unificata (Classi 1–3) Protocollata e Consolidata con Successo
-        </div>
-        <div class="card-body">
-          <div class="row g-3 mb-3">
-            <div class="col-md-3">
-              <div class="p-3 bg-light border rounded">
-                <div class="small text-muted">Numero Protocollo</div>
-                <div class="mono fw-bold text-success" id="resProtocol"></div>
-              </div>
-            </div>
-            <div class="col-md-3">
-              <div class="p-3 bg-light border rounded">
-                <div class="small text-muted">Regime Regole Tecniche</div>
-                <div class="mono fw-bold text-primary" id="resRulesVer"></div>
-              </div>
-            </div>
-            <div class="col-md-3">
-              <div class="p-3 bg-light border rounded">
-                <div class="small text-muted">ID Sottomissione</div>
-                <div class="mono fw-bold" id="resSubId"></div>
-              </div>
-            </div>
-            <div class="col-md-3">
-              <div class="p-3 bg-light border rounded">
-                <div class="small text-muted">Timestamp Sottoscrizione (UTC)</div>
-                <div class="mono fw-bold" id="resTimestamp"></div>
-              </div>
-            </div>
-            <div class="col-12">
-              <div class="p-3 bg-light border rounded">
-                <div class="small text-muted">Impronta SHA-256 Payload Unificato Classi 1–3 (Canonicalizzazione RFC 8785 - JCS)</div>
-                <div class="mono fw-bold text-primary text-break" id="resPayloadHash"></div>
-              </div>
-            </div>
-            <div class="col-12">
-              <div class="p-3 bg-light border rounded">
-                <div class="small text-muted">Impronta SHA-256 Documento Riepilogativo PDF/A-2b</div>
-                <div class="mono fw-bold text-dark text-break" id="resPdfHash"></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="d-flex flex-wrap gap-2 mb-3">
-            <button type="button" class="btn btn-danger" id="downloadPdfBtn">
-              Scarica Riepilogo Unico PDF/A-2b (.pdf)
-            </button>
-            <button type="button" class="btn btn-dark" id="downloadJsonBtn">
-              Scarica Record Unico Canonicalizzato + Audit (.json)
-            </button>
-          </div>
-
-          <label class="form-label fw-bold small text-muted">Anteprima Record JSON Consolidato (Classi 1, 2 e 3):</label>
-          <pre class="bg-dark text-light p-3 rounded mono" style="max-height: 360px; overflow: auto;" id="jsonPreview"></pre>
-        </div>
-      </div>
-    </div> <!-- CHIUSURA TAB 1 (#compilePane) -->
-
-    <!-- =================================================================== -->
-    <!-- TAB 2: TEST PCP ANAC (CLASSE 3)                                     -->
-    <!-- =================================================================== -->
-    <div class="tab-pane fade" id="pcp-anac-pane" role="tabpanel" aria-labelledby="pcp-anac-tab">
-      <div class="card shadow-sm mb-4">
-        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
-          <div>
-            <h2 class="h6 mb-0 fw-bold text-primary">Checklist Classe 3 — Test Interoperabilità PCP ANAC</h2>
-            <small class="text-muted">
-              Riferimento: Allegato 2 Schema Operativo PAD (par. 3.2) &bull; Catalogo schede orchestratore ANAC
-            </small>
-          </div>
-          <div class="d-flex flex-wrap gap-2">
-            <div class="input-group input-group-sm" style="width: auto;">
-              <select id="preset-area-select" class="form-select">
-                <option value="A_1">Set minimo A_1 (Pianificazione)</option>
-                <option value="A_2">Set minimo A_2 (Affidamento)</option>
-                <option value="A_3">Set minimo A_3 (Pubblicazione)</option>
-                <option value="A_4">Set minimo A_4 (Aggiudicazione)</option>
-                <option value="A_5">Set completo A_5 (Esecuzione - 19 schede)</option>
-              </select>
-              <button type="button" class="btn btn-outline-secondary" onclick="generaSetMinimoArea()">
-                + Inserisci set obbligatorio
-              </button>
-            </div>
-            <button type="button" class="btn btn-primary btn-sm" onclick="aggiungiRigaPCP()">
-              + Aggiungi sessione di test
+              Apponi Firma Unica (Art. 65 CAD) su Classi 1–3 e Schede PCP, Protocolla e Genera PDF/A-2b
             </button>
           </div>
         </div>
 
-        <div class="card-body">
-          <!-- Cruscotto Criteri di Certificazione per Area Funzionale -->
-          <div class="row g-2 mb-4" id="pcp-criteria-cards"></div>
-
-          <!-- Tabella Sessioni di Test -->
-          <div class="table-responsive border rounded mb-3">
-            <table class="table table-sm table-hover align-middle mb-0" id="pcp-test-table">
-              <thead class="table-light">
-                <tr>
-                  <th style="width: 22%;">Area - Famiglia (A - F)</th>
-                  <th style="width: 14%;">Scheda (S)</th>
-                  <th style="width: 19%;">ID Requisito generato</th>
-                  <th style="width: 9%;">Esito</th>
-                  <th style="width: 10%;">Versione</th>
-                  <th style="width: 13%;">Data-ora</th>
-                  <th style="width: 10%;">idAppalto</th>
-                  <th style="width: 3%;"></th>
-                </tr>
-              </thead>
-              <tbody id="pcp-test-tbody"></tbody>
-            </table>
+        <!-- RISULTATO CONSOLIDAMENTO -->
+        <div id="resultPanel" class="card shadow border-success d-none">
+          <div class="card-header bg-success text-white fw-bold">
+            Istanza Unificata (Classi 1–3 + Tutte le Schede PCP ANAC) Protocollata e Consolidata con Successo
           </div>
-
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <div class="d-flex flex-wrap gap-2">
-              <button type="button" class="btn btn-outline-primary btn-sm" id="validatePcpServerBtn" onclick="validaPCPServerSide()">
-                Verifica Criteri e Sintassi (Backend)
-              </button>
-              <button type="button" class="btn btn-success btn-sm" id="exportPcpExcelBtn" onclick="esportaPCPExcel()">
-                Esporta Tracciato Excel (.xlsx)
-              </button>
-            </div>
-            <button type="button" class="btn btn-outline-danger btn-sm" onclick="svuotaTabellaPCP()">
-              Svuota righe test PCP
-            </button>
-          </div>
-
-          <div id="pcp-validation-alerts" class="mt-3"></div>
-        </div>
-      </div>
-    </div> <!-- CHIUSURA TAB 2 (#pcp-anac-pane) -->
-
-    <!-- =================================================================== -->
-    <!-- TAB 3: VERIFICA INTEGRITÀ JSON E PDF/A                              -->
-    <!-- =================================================================== -->
-    <div class="tab-pane fade" id="verifyPane" role="tabpanel" aria-labelledby="verify-tab">
-      <div class="card shadow-sm mb-4">
-        <div class="card-header bg-white fw-bold text-primary">
-          Verifica Indipendente RFC 8785 (JCS), Registro Centrale e Conformità PDF/A-2b
-        </div>
-        <div class="card-body">
-          <p class="text-muted small">
-            Carica il file <code>.json</code> consolidato e (opzionalmente) il relativo documento riepilogativo <code>.pdf</code>
-            per ricalcolare l'impronta SHA-256 canonicalizzata, riscontrarla con il registro centrale e verificare l'integrità del PDF/A-2b.
-          </p>
-
-          <form id="verifyForm">
+          <div class="card-body">
             <div class="row g-3 mb-3">
-              <div class="col-md-6">
-                <label class="form-label fw-bold">1. Record JSON della Checklist (.json) *</label>
-                <input type="file" class="form-control" id="verifyJsonInput" accept=".json,application/json" required />
+              <div class="col-md-3">
+                <div class="p-3 bg-light border rounded">
+                  <div class="small text-muted">Numero Protocollo</div>
+                  <div class="mono fw-bold text-success" id="resProtocol"></div>
+                </div>
               </div>
-              <div class="col-md-6">
-                <label class="form-label fw-bold">2. Riepilogo PDF/A-2b (.pdf) — Opzionale</label>
-                <input type="file" class="form-control" id="verifyPdfInput" accept=".pdf,application/pdf" />
+              <div class="col-md-3">
+                <div class="p-3 bg-light border rounded">
+                  <div class="small text-muted">Regime Regole Tecniche</div>
+                  <div class="mono fw-bold text-primary" id="resRulesVer"></div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="p-3 bg-light border rounded">
+                  <div class="small text-muted">ID Sottomissione</div>
+                  <div class="mono fw-bold" id="resSubId"></div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="p-3 bg-light border rounded">
+                  <div class="small text-muted">Timestamp Sottoscrizione (UTC)</div>
+                  <div class="mono fw-bold" id="resTimestamp"></div>
+                </div>
+              </div>
+              <div class="col-12">
+                <div class="p-3 bg-light border rounded">
+                  <div class="small text-muted">Impronta SHA-256 Payload Unificato Classi 1–3 + Schede PCP (Canonicalizzazione RFC 8785 - JCS)</div>
+                  <div class="mono fw-bold text-primary text-break" id="resPayloadHash"></div>
+                </div>
+              </div>
+              <div class="col-12">
+                <div class="p-3 bg-light border rounded">
+                  <div class="small text-muted">Impronta SHA-256 Documento Riepilogativo PDF/A-2b</div>
+                  <div class="mono fw-bold text-dark text-break" id="resPdfHash"></div>
+                </div>
               </div>
             </div>
 
-            <div id="verifyErrorAlert" class="alert alert-danger d-none"></div>
-            <button type="submit" class="btn btn-primary" id="verifyBtn">
-              Esegui Verifica Crittografica
-            </button>
-          </form>
-        </div>
-      </div>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              <button type="button" class="btn btn-danger" id="downloadPdfBtn">
+                Scarica Riepilogo Unico PDF/A-2b (.pdf)
+              </button>
+              <button type="button" class="btn btn-dark" id="downloadJsonBtn">
+                Scarica Record Unico Canonicalizzato + Audit (.json)
+              </button>
+            </div>
 
-      <div id="verifyResultPanel" class="card shadow d-none">
-        <div class="card-header text-white fw-bold" id="verifyResultHeader"></div>
-        <div class="card-body" id="verifyResultBody"></div>
-      </div>
-    </div> <!-- CHIUSURA TAB 3 (#verifyPane) -->
-
-    <!-- =================================================================== -->
-    <!-- TAB 4: ARCHIVIO ISTANZE PROTOCOLLATE                                -->
-    <!-- =================================================================== -->
-    <div class="tab-pane fade" id="archivePane" role="tabpanel" aria-labelledby="archive-tab">
-      <div class="card shadow-sm">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center">
-          <span class="fw-bold text-primary">Registro Istanze PAD Consolidate</span>
-          <button type="button" class="btn btn-outline-primary btn-sm" id="refreshArchiveBtn">
-            Aggiorna Elenco
-          </button>
-        </div>
-        <div class="card-body">
-          <div class="table-responsive">
-            <table class="table table-hover table-sm align-middle">
-              <thead class="table-light">
-                <tr>
-                  <th>Protocollo</th>
-                  <th>Data UTC</th>
-                  <th>Regime</th>
-                  <th>Piattaforma</th>
-                  <th>Titolare / Gestore</th>
-                  <th>Dichiarante</th>
-                  <th>Identità</th>
-                  <th>Artefatti</th>
-                </tr>
-              </thead>
-              <tbody id="archiveTableBody">
-                <tr><td colspan="8" class="text-center text-muted py-3">Caricamento archivio...</td></tr>
-              </tbody>
-            </table>
+            <label class="form-label fw-bold small text-muted">Anteprima Record JSON Consolidato (Classi 1, 2, 3 e Schede PCP ANAC):</label>
+            <pre class="bg-dark text-light p-3 rounded mono" style="max-height: 360px; overflow: auto;" id="jsonPreview"></pre>
           </div>
         </div>
-      </div>
-    </div> <!-- CHIUSURA TAB 4 (#archivePane) -->
-  </div> <!-- CHIUSURA .tab-content -->
+      </div> <!-- CHIUSURA TAB 2 (#pcp-anac-pane) -->
+
+      <!-- =================================================================== -->
+      <!-- TAB 3: VERIFICA INTEGRITÀ JSON E PDF/A                              -->
+      <!-- =================================================================== -->
+      <div class="tab-pane fade" id="verifyPane" role="tabpanel" aria-labelledby="verify-tab">
+        <div class="card shadow-sm mb-4">
+          <div class="card-header bg-white fw-bold text-primary">
+            Verifica Indipendente RFC 8785 (JCS), Registro Centrale e Conformità PDF/A-2b
+          </div>
+          <div class="card-body">
+            <p class="text-muted small">
+              Carica il file <code>.json</code> consolidato e (opzionalmente) il relativo documento riepilogativo <code>.pdf</code>
+              per ricalcolare l'impronta SHA-256 canonicalizzata, riscontrarla con il registro centrale e verificare l'integrità del PDF/A-2b.
+            </p>
+
+            <div id="verifyFormSection">
+              <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                  <label class="form-label fw-bold">1. Record JSON della Checklist (.json) *</label>
+                  <input type="file" class="form-control" id="verifyJsonInput" accept=".json,application/json" />
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-bold">2. Riepilogo PDF/A-2b (.pdf) — Opzionale</label>
+                  <input type="file" class="form-control" id="verifyPdfInput" accept=".pdf,application/pdf" />
+                </div>
+              </div>
+
+              <div id="verifyErrorAlert" class="alert alert-danger d-none"></div>
+              <button type="button" class="btn btn-primary" id="verifyBtn">
+                Esegui Verifica Crittografica
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="verifyResultPanel" class="card shadow d-none">
+          <div class="card-header text-white fw-bold" id="verifyResultHeader"></div>
+          <div class="card-body" id="verifyResultBody"></div>
+        </div>
+      </div> <!-- CHIUSURA TAB 3 (#verifyPane) -->
+
+      <!-- =================================================================== -->
+      <!-- TAB 4: ARCHIVIO ISTANZE PROTOCOLLATE                                -->
+      <!-- =================================================================== -->
+      <div class="tab-pane fade" id="archivePane" role="tabpanel" aria-labelledby="archive-tab">
+        <div class="card shadow-sm">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold text-primary">Registro Istanze PAD Consolidate</span>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="refreshArchiveBtn">
+              Aggiorna Elenco
+            </button>
+          </div>
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-hover table-sm align-middle">
+                <thead class="table-light">
+                  <tr>
+                    <th>Protocollo</th>
+                    <th>Data UTC</th>
+                    <th>Regime</th>
+                    <th>Piattaforma</th>
+                    <th>Titolare / Gestore</th>
+                    <th>Dichiarante</th>
+                    <th>Identità</th>
+                    <th>Artefatti</th>
+                  </tr>
+                </thead>
+                <tbody id="archiveTableBody">
+                  <tr><td colspan="8" class="text-center text-muted py-3">Caricamento archivio...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div> <!-- CHIUSURA TAB 4 (#archivePane) -->
+    </div> <!-- CHIUSURA .tab-content -->
+  </form>
 </main>
 
 <!-- MODALE SIMULATORE AGID LOGIN (ATTIVA SOLO SE AGID_LOGIN_DEMO_MODE=true) -->
@@ -742,6 +754,19 @@
     });
   }
 
+  // Navigazione rapida tra Tab 1 e Tab 2
+  document.getElementById("goToPcpTabBtn").addEventListener("click", () => {
+    const tabTrigger = bootstrap.Tab.getOrCreateInstance(document.getElementById("pcp-anac-tab"));
+    tabTrigger.show();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  document.getElementById("backToCompileTabBtn").addEventListener("click", () => {
+    const tabTrigger = bootstrap.Tab.getOrCreateInstance(document.getElementById("compile-tab"));
+    tabTrigger.show();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
   // ============================================================================
   // GESTIONE SESSIONE AGID LOGIN (OIDC PRODUZIONE E COLLAUDO)
   // ============================================================================
@@ -1020,6 +1045,51 @@
     return rows;
   }
 
+  function evaluatePcpCompletenessClient() {
+    const rows = collectPcpRows();
+    if (rows.length === 0) {
+      return {
+        valid: false,
+        reason: "Nessuna scheda di test PCP ANAC compilata nel Tab 2. Inserire almeno il set minimo obbligatorio per le aree A_1–A_5."
+      };
+    }
+
+    const okMap = {};
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r.area_famiglia || !r.scheda) {
+        return { valid: false, reason: `Riga PCP #${i + 1}: selezionare sia Area-Famiglia che Scheda.` };
+      }
+      if (!r.id_appalto) {
+        return { valid: false, reason: `Riga PCP #${i + 1} (${r.scheda}): campo idAppalto obbligatorio.` };
+      }
+      if (!r.data_ora) {
+        return { valid: false, reason: `Riga PCP #${i + 1} (${r.scheda}): campo Data-ora obbligatorio.` };
+      }
+      if (r.esito === "OK") {
+        if (!okMap[r.area_famiglia]) okMap[r.area_famiglia] = new Set();
+        okMap[r.area_famiglia].add(r.scheda);
+      }
+    }
+
+    const failedAreas = [];
+    for (const [code, area] of Object.entries(PCP_DATA)) {
+      const res = area.check(okMap);
+      if (!res.pass) {
+        failedAreas.push(`${code} (${res.msg})`);
+      }
+    }
+
+    if (failedAreas.length > 0) {
+      return {
+        valid: false,
+        reason: `Criteri minimi Test PCP ANAC non ancora soddisfatti: ${failedAreas.join("; ")}.`
+      };
+    }
+
+    return { valid: true, count: rows.length, okMap };
+  }
+
   window.aggiungiRigaPCP = (preset = {}, skipSave = false) => {
     const tbody = document.getElementById("pcp-test-tbody");
     const tr = document.createElement("tr");
@@ -1071,7 +1141,6 @@
     const area = document.getElementById("preset-area-select").value;
     const rows = PCP_DATA[area]?.preset || [];
     const tbody = document.getElementById("pcp-test-tbody");
-    // Rimuove eventuale riga vuota iniziale prima di inserire il set
     if (tbody.children.length === 1) {
       const firstAf = tbody.children[0].querySelector(".pcp-af").value;
       if (!firstAf) tbody.innerHTML = "";
@@ -1138,6 +1207,8 @@
           </div>
         </div>`;
     }).join("");
+
+    renderClassSelectorAndSummary();
 
     if (!skipSave) {
       saveDraftToLocalStorage();
@@ -1430,15 +1501,19 @@
     document.getElementById("prevClassBtn").disabled = (idx === 0);
     document.getElementById("nextClassBtn").disabled = (idx === CLASS_ORDER.length - 1);
 
-    const pcpCount = collectPcpRows().filter(r => r.area_famiglia && r.scheda).length;
+    const pcpRows = collectPcpRows().filter(r => r.area_famiglia && r.scheda);
+    const pcpEval = evaluatePcpCompletenessClient();
+    const pcpBadge = pcpEval.valid
+      ? `<span class="badge bg-success ms-1">Aree A_1–A_5 complete</span>`
+      : `<span class="badge bg-warning text-dark ms-1">Aree A_1–A_5 incomplete</span>`;
 
     document.getElementById("globalSummaryBar").innerHTML = `
-      <strong>Riepilogo (${labels.summaryName}) pronto per firma unica:</strong>
-      Totale requisiti (Classi 1–3): <strong>${totalReqs}</strong>
+      <strong>Riepilogo unificato (${labels.summaryName}) pronto per firma unica:</strong>
+      Requisiti Classi 1–3: <strong>${totalReqs}</strong>
       (<span class="text-success fw-bold">${totalSi} SI</span>,
        <span class="text-danger fw-bold">${totalNo} NO</span>,
        <span class="text-warning-emphasis fw-bold">${totalNa} NON APPLICABILI</span>)
-      &bull; Sessioni Test PCP ANAC allegate: <strong>${pcpCount}</strong>.
+      &bull; Schede Test PCP ANAC incluse nella firma: <strong>${pcpRows.length}</strong> ${pcpBadge}.
     `;
   }
 
@@ -1588,7 +1663,7 @@
     renderAll();
   };
 
-  // --- SUBMIT UNIFICATO ---
+  // --- SUBMIT UNIFICATO (TAB 1 CLASSI 1-3 + TAB 2 TUTTE LE SCHEDE TEST PCP ANAC) ---
   document.getElementById("checklistForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const errorAlert = document.getElementById("errorAlert");
@@ -1601,16 +1676,37 @@
       return;
     }
 
+    const platformName = document.getElementById("platform_name").value.trim();
+    const platformVersion = document.getElementById("platform_version").value.trim();
+    const legalName = document.getElementById("legal_name").value.trim();
+    const vatOrTax = document.getElementById("vat_or_tax_code").value.trim().toUpperCase();
+    const pecVal = document.getElementById("pec").value.trim().toLowerCase();
+
+    if (!platformName || !platformVersion || !legalName || !vatOrTax || !pecVal) {
+      bootstrap.Tab.getOrCreateInstance(document.getElementById("compile-tab")).show();
+      errorAlert.textContent = "Compilare tutti i campi obbligatori della Sezione 1 (Dati Piattaforma e Titolare/Gestore) nel Tab 1.";
+      errorAlert.classList.remove("d-none");
+      return;
+    }
+
     const currentCatalog = catalogsByVersion[activeVersion];
 
     for (const cls of CLASS_ORDER) {
       const check = validateClassStatus(cls);
       if (!check.valid) {
+        bootstrap.Tab.getOrCreateInstance(document.getElementById("compile-tab")).show();
         switchClass(cls);
-        errorAlert.textContent = `Impossibile apporre la firma unica: verificare ${currentCatalog.labels[cls].short} — ${check.reason}`;
+        errorAlert.textContent = `Impossibile apporre la firma unica: verificare nel Tab 1 ${currentCatalog.labels[cls].short} — ${check.reason}`;
         errorAlert.classList.remove("d-none");
         return;
       }
+    }
+
+    const pcpEval = evaluatePcpCompletenessClient();
+    if (!pcpEval.valid) {
+      errorAlert.textContent = `Impossibile apporre la firma unica: ${pcpEval.reason}`;
+      errorAlert.classList.remove("d-none");
+      return;
     }
 
     if (!document.getElementById("declaration_accepted").checked) {
@@ -1619,7 +1715,12 @@
       return;
     }
 
-    logClientEvent("SUMMARY_PREVIEW_VIEWED", `Riepilogo unificato ${activeVersion} (Classi 1, 2 e 3) verificato prima della firma unica`);
+    const pcpTestsValid = collectPcpRows().filter(r => r.area_famiglia && r.scheda);
+
+    logClientEvent(
+      "SUMMARY_PREVIEW_VIEWED",
+      `Riepilogo unificato ${activeVersion} (Classi 1–3 + ${pcpTestsValid.length} schede PCP ANAC) verificato prima della firma unica`
+    );
 
     const unifiedItems = [
       ...currentCatalog.classes.CLASSE_1,
@@ -1627,16 +1728,14 @@
       ...currentCatalog.classes.CLASSE_3
     ];
 
-    const pcpTestsValid = collectPcpRows().filter(r => r.area_famiglia && r.scheda);
-
     const payload = {
       rules_version: activeVersion,
-      platform_name: document.getElementById("platform_name").value.trim(),
-      platform_version: document.getElementById("platform_version").value.trim(),
+      platform_name: platformName,
+      platform_version: platformVersion,
       included_classes: ["CLASSE_1", "CLASSE_2", "CLASSE_3"],
-      legal_name: document.getElementById("legal_name").value.trim(),
-      vat_or_tax_code: document.getElementById("vat_or_tax_code").value.trim().toUpperCase(),
-      pec: document.getElementById("pec").value.trim().toLowerCase(),
+      legal_name: legalName,
+      vat_or_tax_code: vatOrTax,
+      pec: pecVal,
       declarant_role: document.getElementById("declarant_role").value,
       declaration_statement_accepted: true,
       items: unifiedItems,
@@ -1678,7 +1777,7 @@
       errorAlert.classList.remove("d-none");
     } finally {
       btn.disabled = false;
-      btn.textContent = "Apponi Firma Unica (Art. 65 CAD), Protocolla e Genera PDF/A-2b";
+      btn.textContent = "Apponi Firma Unica (Art. 65 CAD) su Classi 1–3 e Schede PCP, Protocolla e Genera PDF/A-2b";
     }
   });
 
@@ -1707,9 +1806,8 @@
     URL.revokeObjectURL(url);
   });
 
-  // --- SUBMIT VERIFICA INTEGRITÀ ---
-  document.getElementById("verifyForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
+  // --- VERIFICA INTEGRITÀ (TAB 3) ---
+  document.getElementById("verifyBtn").addEventListener("click", async () => {
     const errBox = document.getElementById("verifyErrorAlert");
     const resPanel = document.getElementById("verifyResultPanel");
     errBox.classList.add("d-none");
@@ -1748,7 +1846,7 @@
       resPanel.className = `card shadow ${data.overall_valid ? "border-success" : "border-danger"}`;
       header.className = `card-header text-white fw-bold ${data.overall_valid ? "bg-success" : "bg-danger"}`;
       header.textContent = data.overall_valid
-        ? "ESITO POSITIVO — Integrità Crittografica Verificata (Classi 1–3 Intatte)"
+        ? "ESITO POSITIVO — Integrità Crittografica Verificata (Classi 1–3 e Schede PCP Intatte)"
         : "ESITO NEGATIVO — Rilevata Alterazione o Incoerenza nei File";
 
       const jv = data.json_verification;
@@ -1863,6 +1961,7 @@
   document.getElementById("refreshArchiveBtn").addEventListener("click", loadArchiveTable);
   document.getElementById("archive-tab").addEventListener("shown.bs.tab", loadArchiveTable);
   document.getElementById("compile-tab").addEventListener("shown.bs.tab", renderClassSelectorAndSummary);
+  document.getElementById("pcp-anac-tab").addEventListener("shown.bs.tab", renderClassSelectorAndSummary);
 
   window.fillDemoUser = (scheme, idp, name, surname, cf) => {
     document.getElementById("demo_eid_scheme").value = scheme;
@@ -1883,10 +1982,4 @@
   });
 
   // Avvio
-  restoreDraftFromLocalStorage();
-  renderAll();
-  refreshAgidAuthState();
-  loadArchiveTable();
-</script>
-</body>
-</html>
+  restore

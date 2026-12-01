@@ -367,8 +367,8 @@ class PcpTestRow(BaseModel):
     scheda: str = Field(min_length=1, max_length=30)
     esito: Literal["OK", "KO"]
     versione: str = Field(default="v. 1.0", max_length=20)
-    data_ora: str = Field(default="", max_length=30)
-    id_appalto: str = Field(default="", max_length=100)
+    data_ora: str = Field(min_length=10, max_length=30)
+    id_appalto: str = Field(min_length=1, max_length=100)
 
 
 class PcpValidationRequest(BaseModel):
@@ -386,7 +386,7 @@ class SubmissionRequest(BaseModel):
     declarant_role: Literal["LEGALE_RAPPRESENTANTE", "DELEGATO_AUTORIZZATO"]
     declaration_statement_accepted: Literal[True]
     items: List[ChecklistItem] = Field(min_length=1, max_length=200)
-    pcp_tests: List[PcpTestRow] = Field(default_factory=list)
+    pcp_tests: List[PcpTestRow] = Field(min_length=1, max_length=500)
     client_events: List[Dict[str, str]] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -408,12 +408,20 @@ class SubmissionRequest(BaseModel):
                 f"Classi mancanti: {', '.join(sorted(missing))}."
             )
 
-        if self.pcp_tests:
-            pcp_res = validate_pcp_tests([r.model_dump() for r in self.pcp_tests])
-            if not pcp_res["valid_syntax"]:
-                raise ValueError(
-                    "Errori sintattici nei Test PCP ANAC (Classe 3): " + " | ".join(pcp_res["row_errors"])
-                )
+        pcp_res = validate_pcp_tests([r.model_dump() for r in self.pcp_tests])
+        if not pcp_res["valid_syntax"]:
+            raise ValueError(
+                "Errori sintattici nei Test PCP ANAC (Classe 3): " + " | ".join(pcp_res["row_errors"])
+            )
+        if not pcp_res["all_areas_certifiable"]:
+            non_cert = [
+                f"{code} ({info['dettaglio']})"
+                for code, info in pcp_res["aree"].items()
+                if not info["certificabile"]
+            ]
+            raise ValueError(
+                "Criteri minimi PCP ANAC (Classe 3) non ancora soddisfatti per: " + "; ".join(non_cert)
+            )
         return self
 
 
