@@ -372,6 +372,7 @@ class PcpTestRow(BaseModel):
 
 
 class PcpValidationRequest(BaseModel):
+    rules_version: Literal["PAD_1.0_CAP_3", "PAD_2.0_ALLEGATO_2"] = "PAD_2.0_ALLEGATO_2"
     test_rows: List[PcpTestRow] = Field(default_factory=list)
 
 
@@ -408,10 +409,10 @@ class SubmissionRequest(BaseModel):
                 f"Classi mancanti: {', '.join(sorted(missing))}."
             )
 
-        pcp_res = validate_pcp_tests([r.model_dump() for r in self.pcp_tests])
+        pcp_res = validate_pcp_tests([r.model_dump() for r in self.pcp_tests], rules_version=self.rules_version)
         if not pcp_res["valid_syntax"]:
             raise ValueError(
-                "Errori sintattici nei Test PCP ANAC (Classe 3): " + " | ".join(pcp_res["row_errors"])
+                f"Errori sintattici nei Test PCP ANAC ({self.rules_version}): " + " | ".join(pcp_res["row_errors"])
             )
         if not pcp_res["all_areas_certifiable"]:
             non_cert = [
@@ -420,7 +421,7 @@ class SubmissionRequest(BaseModel):
                 if not info["certificabile"]
             ]
             raise ValueError(
-                "Criteri minimi PCP ANAC (Classe 3) non ancora soddisfatti per: " + "; ".join(non_cert)
+                f"Criteri minimi PCP ANAC ({self.rules_version}) non ancora soddisfatti per: " + "; ".join(non_cert)
             )
         return self
 
@@ -600,7 +601,12 @@ def build_pdfa(
     pcp_tests = payload.get("pcp_tests") or []
     next_sec_num = 3
     if pcp_tests:
-        story.append(Paragraph(f"{next_sec_num}. Tutte le Schede di Test Interoperabilità PCP ANAC (Classe 3)", s_sec))
+        pcp_section_title = (
+            "3. Schede di Test Interoperabilità PCP ANAC (RT v. 1.0 — Schema Operativo All. 2 par. 3.2)"
+            if meta["rules_version"] == "PAD_1.0_CAP_3"
+            else "3. Tutte le Schede di Test Interoperabilità PCP ANAC (RT v. 2.0 — Classe 3 All. 2 par. 2.3)"
+        )
+        story.append(Paragraph(pcp_section_title, s_sec))
         next_sec_num += 1
         pcp_rows = [[
             Paragraph("<b>Area - Famiglia</b>", s_bold),
@@ -681,7 +687,7 @@ def build_pdfa(
 
 app = FastAPI(
     title="Portale Validazione Checklist PAD 1.0 / 2.0 (SPID / CIE AgID Login & Art. 65 CAD)",
-    version="2.5.0",
+    version="2.6.0",
 )
 
 app.add_middleware(
@@ -717,7 +723,7 @@ async def index():
 @app.post("/api/pcp/validate")
 async def api_validate_pcp(body: PcpValidationRequest):
     rows_dict = [r.model_dump() for r in body.test_rows]
-    return validate_pcp_tests(rows_dict)
+    return validate_pcp_tests(rows_dict, rules_version=body.rules_version)
 
 
 @app.post("/api/pcp/export-excel")
@@ -728,14 +734,15 @@ async def api_export_pcp_excel(body: PcpValidationRequest, background_tasks: Bac
     tmp.close()
 
     try:
-        export_pcp_to_excel(PCP_TEMPLATE_PATH, tmp_path, rows_dict)
+        export_pcp_to_excel(PCP_TEMPLATE_PATH, tmp_path, rows_dict, rules_version=body.rules_version)
     except Exception as exc:
         if os.path.exists(tmp_path):
             os.unlink(tmp_path)
         raise HTTPException(status_code=500, detail=f"Errore generazione file Excel PCP ANAC: {exc}")
 
     background_tasks.add_task(lambda p: os.unlink(p) if os.path.exists(p) else None, tmp_path)
-    filename = f"Checklist_Classe3_Test_PCP_ANAC_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M')}.xlsx"
+    short_ver = "RT10" if body.rules_version == "PAD_1.0_CAP_3" else "RT20"
+    filename = f"Checklist_Classe3_Test_PCP_ANAC_{short_ver}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M')}.xlsx"
     return FileResponse(
         tmp_path,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1043,7 +1050,7 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
             "included_classes": ["CLASSE_1", "CLASSE_2", "CLASSE_3"],
             "items": [item.model_dump() for item in data.items],
             "pcp_tests": pcp_dump,
-            "pcp_validation_summary": validate_pcp_tests(pcp_dump),
+            "pcp_validation_summary": validate_pcp_tests(pcp_dump, rules_version=data.rules_version),
         }
 
         canonical_bytes = canonicalize_jcs(checklist_payload)

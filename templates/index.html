@@ -99,7 +99,7 @@
                     <span class="badge bg-secondary">72 requisiti</span>
                   </div>
                   <div class="small text-muted mt-1">
-                    Classe 1 (par. 3.2 Requisiti CAD/generali), Classe 2 (par. 3.3.1 Classe 2-a + par. 3.3.2 Classe 2-b), Classe 3 (par. 3.4 Interoperabilità).
+                    Classe 1 (par. 3.2 Requisiti CAD/generali), Classe 2 (par. 3.3.1 Classe 2-a + par. 3.3.2 Classe 2-b), Classe 3 (par. 3.4 Interoperabilità per area dichiarata).
                   </div>
                 </div>
               </div>
@@ -110,7 +110,7 @@
                     <span class="badge bg-primary">71 requisiti</span>
                   </div>
                   <div class="small text-muted mt-1">
-                    Classe 1 (par. 2.1 Funzionali generali), Classe 2 (par. 2.2 Funzionali specifici), Classe 3 (par. 2.3 Interoperabilità PCP).
+                    Classe 1 (par. 2.1 Funzionali generali), Classe 2 (par. 2.2 Funzionali specifici), Classe 3 (par. 2.3 Interoperabilità PCP integrale A_1–A_5).
                   </div>
                 </div>
               </div>
@@ -225,9 +225,12 @@
         <div class="card shadow-sm mb-4">
           <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
-              <h2 class="h6 mb-0 fw-bold text-primary">Checklist Classe 3 — Test Interoperabilità PCP ANAC</h2>
-              <small class="text-muted">
-                Riferimento: Allegato 2 Schema Operativo PAD (par. 3.2) &bull; Catalogo schede orchestratore ANAC
+              <div class="d-flex align-items-center gap-2">
+                <h2 class="h6 mb-0 fw-bold text-primary" id="pcpHeaderTitle">Checklist Classe 3 — Test Interoperabilità PCP ANAC</h2>
+                <span class="badge bg-primary" id="pcpRegimeBadge">RT v. 2.0</span>
+              </div>
+              <small class="text-muted" id="pcpHeaderSubtitle">
+                Riferimento: Allegato 2 Regole Tecniche v. 2.0 (par. 2.3) &bull; Obbligo integrale aree A_1–A_5
               </small>
             </div>
             <div class="d-flex flex-wrap gap-2">
@@ -237,7 +240,7 @@
                   <option value="A_2">Set minimo A_2 (Affidamento)</option>
                   <option value="A_3">Set minimo A_3 (Pubblicazione)</option>
                   <option value="A_4">Set minimo A_4 (Aggiudicazione)</option>
-                  <option value="A_5">Set completo A_5 (Esecuzione - 19 schede)</option>
+                  <option value="A_5" id="presetA5Option">Set completo A_5 (Esecuzione - 19 schede)</option>
                 </select>
                 <button type="button" class="btn btn-outline-secondary" onclick="generaSetMinimoArea()">
                   + Inserisci set obbligatorio
@@ -250,6 +253,9 @@
           </div>
 
           <div class="card-body">
+            <!-- Nota metodologica dinamica per versione RT -->
+            <div class="alert alert-light border small py-2 mb-3" id="pcpRegimeNotice"></div>
+
             <!-- Cruscotto Criteri di Certificazione per Area Funzionale -->
             <div class="row g-2 mb-4" id="pcp-criteria-cards"></div>
 
@@ -624,7 +630,7 @@
           makeReq("CLASSE_2", "[3.3.2.5-2]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "Predisporre i metadati obbligatori per la documentazione di gara in conformità con l'allegato 5 Metadati delle citate Linee Guida, con l'esclusione dei metadati che dipendono dal piano di classificazione adottato dalla SA ai sensi dell'art. 64 del D.P.R. 445/2000."),
           makeReq("CLASSE_2", "[3.3.2.5-3.1]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "Acquisire l'identificativo persistente idAppalto relativo al fascicolo di gara tramite l'interazione coi servizi infrastrutturali di cui al requisito [3.4-5.1]."),
           makeReq("CLASSE_2", "[3.3.2.5-3.2]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "Acquisire l'identificativo persistente CIG relativo al fascicolo di gara tramite l'interazione coi servizi infrastrutturali di cui al requisito [3.4-5.1]."),
-          makeReq("CLASSE_2", "[3.3.2.5-4]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "La piattaforma deve consentire la generazione, la visualizzazione e l'esportazione del Fascicolo in qualunque momento del ciclo di vita del contratto, con le limitazioni indicate in riferimento al paragrafo 3.3.2.2."),
+          makeReq("CLASSE_2", "[3.3.2.5-4]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "La piattaforma deve consentire la generazione, la visualizzazione e l'esportazione del Fascicolo e dei relativi metadati in qualunque momento del ciclo di vita del contratto, con le limitazioni indicate in riferimento al paragrafo 3.3.2.2."),
           makeReq("CLASSE_2", "[3.3.2.5-5]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "La piattaforma deve consentire l'inserimento e l'estrazione nel fascicolo di documenti o insiemi di documenti che sono stati formati esternamente alla piattaforma."),
           makeReq("CLASSE_2", "[3.3.2.5-6]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "La piattaforma può rendere disponibili interfacce API per le funzioni previste ai requisiti [3.3.2.5-4], ferme restando le limitazioni ivi indicate e il rispetto dei requisiti di accesso (par 3.3.1.1) e profilazione (par. 3.3.1.2)."),
           makeReq("CLASSE_2", "[3.3.2.5-7]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "La piattaforma deve consentire la cancellazione del fascicolo di gara a seguito di richiesta del RUP con un meccanismo di controllo forte (esempio: conferma sia da parte del RUP che dell'ADS o ruolo del Gestore espressamente delegato)."),
@@ -718,7 +724,7 @@
           makeReq("CLASSE_2", "[3.3.2.5-4]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma deve consentire la generazione, la visualizzazione e l'esportazione del Fascicolo e dei relativi metadati in qualunque momento del ciclo di vita del contratto, con le limitazioni indicate in riferimento al requisito [3.3.2.2]."),
           makeReq("CLASSE_2", "[3.3.2.5-5]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma deve consentire l'inserimento e l'estrazione nel fascicolo di documenti o insiemi di documenti che sono stati formati esternamente alla piattaforma (vedere anche [3.3.2.1-1.1] e [3.3.2.1-1.2])."),
           makeReq("CLASSE_2", "[3.3.2.5-6]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma può rendere disponibili interfacce API per le funzioni previste ai requisiti [3.3.2.5-4], ferme restando le limitazioni ivi indicate e il rispetto dei requisiti di accesso [3.3.1.1] e profilazione [3.3.1.2]."),
-          makeReq("CLASSE_2", "[3.3.2.5-7]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma deve consentire la cancellazione del fascicolo di gara a seguito di richiesta del RUP. Tale funzione deve prevedere un meccanismo di controllo forte (esempio: la conferma sia da parte del RUP che dell'ADS)."),
+          makeReq("CLASSE_2", "[3.3.2.5-7]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma deve consentire la cancellazione del fascicolo di gara a seguito di richiesta del RUP. Tale funzione deve prevedere un meccanismo di controllo forte (esempio: conferma sia da parte del RUP che dell'ADS)."),
           makeReq("CLASSE_2", "[3.3.2.5-8]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "Gli eventi di cui ai punti [3.3.2.5-3], [3.3.2.5-4], [3.3.2.5-5], [3.3.2.5-6] e [3.3.2.5-7] devono essere tracciati nel Registro di sistema includendo l'impronta del documento (come presente nell'elemento IdDoc) e il CIG."),
           makeReq("CLASSE_2", "[3.3.2.5-9]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "Il Registro di sistema deve essere conservato a norma almeno ogni 24 ore anche al fine di garantire l'opponibilità verso terzi."),
           makeReq("CLASSE_2", "[3.3.2.6-1]", "[3.3.2.6] Rispetto del principio del once only", "La piattaforma non può chiedere all'utente l'inserimento manuale di dati e informazioni ricavabili in modalità automatica da atti acquisiti in formato nativo digitale."),
@@ -987,8 +993,8 @@
         banner.className = "alert alert-warning d-flex flex-wrap justify-content-between align-items-center mb-4";
         banner.innerHTML = `
           <div>
-            <strong>Sessione SPID / CIE non attiva:</strong> accedi con <strong>SPID</strong> (Mario Rossi — Piattaforma Acquisti Digitali PA)
-            oppure con <strong>CIE</strong> (Giulia Bianchi — Portale Gare Telematiche Regionale). I due ambienti sono completamente separati.
+            <strong>Sessione SPID / CIE non attiva:</strong> accedi con <strong>SPID</strong> (Mario Rossi — Piattaforma Acquisti Digitali PA, RT v. 2.0)
+            oppure con <strong>CIE</strong> (Giulia Bianchi — Portale Gare Telematiche Regionale, RT v. 1.0). I due ambienti sono completamente separati.
           </div>
           <div class="d-flex gap-2 mt-2 mt-md-0">
             <button type="button" class="btn agid-btn btn-sm" id="spidBannerLoginBtn">Entra con SPID</button>
@@ -1051,12 +1057,13 @@
   });
 
   // ============================================================================
-  // DATI & LOGICA TAB 2: TEST PCP ANAC (CLASSE 3)
+  // DATI & LOGICA TAB 2: TEST PCP ANAC ADATTATA A RT v. 1.0 E RT v. 2.0
   // ============================================================================
   const PCP_DATA = {
     "A_1": {
       nome: "A_1 - Pianificazione",
-      criterio: "Almeno 1 scheda OK in PL1 o PL2",
+      criterioV2: "Almeno 1 scheda OK in PL1 o PL2",
+      criterioV1: "Almeno 1 scheda OK in PL1 o PL2 (se area dichiarata)",
       famiglie: {
         "A_1 - PL1": ["PL1_1","PL1_2","PL1_3","PL1_4","PL1_5","PL1_6","PL1_7","PL1_8","PL1_9"],
         "A_1 - PL2": ["PL2_1","PL2_2","PL2_3","PL2_7","PL2_8","PL2_9"],
@@ -1067,11 +1074,13 @@
         pass: (okMap["A_1 - PL1"]?.size > 0) || (okMap["A_1 - PL2"]?.size > 0),
         msg: "Richiesta almeno 1 scheda OK in PL1 o PL2"
       }),
-      preset: [["A_1 - PL1", "PL1_1"]]
+      presetV2: [["A_1 - PL1", "PL1_1"]],
+      presetV1: [["A_1 - PL1", "PL1_1"]]
     },
     "A_2": {
       nome: "A_2 - Affidamento",
-      criterio: "Almeno 1 scheda OK in AD1, AD2, AD3 o AD4",
+      criterioV2: "Almeno 1 scheda OK in AD1, AD2, AD3 o AD4",
+      criterioV1: "Almeno 1 scheda OK in AD1, AD2, AD3 o AD4 (se area dichiarata)",
       famiglie: {
         "A_2 - A3":  ["A3_6"],
         "A_2 - AD1": ["AD1_25","AD1_26","AD1_27","AD1_28"],
@@ -1084,11 +1093,13 @@
         pass: ["A_2 - AD1","A_2 - AD2","A_2 - AD3","A_2 - AD4"].some(f => okMap[f]?.size > 0),
         msg: "Richiesta almeno 1 scheda OK tra AD1, AD2, AD3 o AD4"
       }),
-      preset: [["A_2 - AD3", "AD3"]]
+      presetV2: [["A_2 - AD3", "AD3"]],
+      presetV1: [["A_2 - AD3", "AD3"]]
     },
     "A_3": {
       nome: "A_3 - Pubblicazione",
-      criterio: "Almeno 1 scheda OK in P1, P2, P3 o P4",
+      criterioV2: "Almeno 1 scheda OK in P1, P2, P3 o P4",
+      criterioV1: "Almeno 1 scheda OK in P1, P2, P3 o P4 (se area dichiarata)",
       famiglie: {
         "A_3 - P1": ["P1_10","P1_11","P1_12","P1_13","P1_14","P1_15_2","P1_16","P1_17","P1_18","P1_19","P1_20","P1_21","P1_23","P1_24"],
         "A_3 - P2": ["P2_10","P2_11","P2_12","P2_13","P2_14","P2_16","P2_17","P2_18","P2_19","P2_20","P2_21","P2_23","P2_24"],
@@ -1102,11 +1113,13 @@
         pass: ["A_3 - P1","A_3 - P2","A_3 - P3","A_3 - P4"].some(f => okMap[f]?.size > 0),
         msg: "Richiesta almeno 1 scheda OK tra P1, P2, P3 o P4"
       }),
-      preset: [["A_3 - P2", "P2_10"]]
+      presetV2: [["A_3 - P2", "P2_10"]],
+      presetV1: [["A_3 - P2", "P2_10"]]
     },
     "A_4": {
       nome: "A_4 - Aggiudicazione",
-      criterio: "Tutte S1, S2, S3 + almeno 1 tra A1, A2, A3",
+      criterioV2: "Tutte S1, S2, S3 + almeno 1 tra A1, A2, A3",
+      criterioV1: "Tutte S1, S2, S3 + almeno 1 tra A1, A2, A3 (se area dichiarata)",
       famiglie: {
         "A_4 - S3":  ["S3"],
         "A_4 - A1":  ["A1_29","A1_30","A1_31","A1_32","A1_33","A1_34","A1_35","A1_36","A1_37"],
@@ -1127,11 +1140,13 @@
           msg: !hasS ? "Mancano schede OK in S1, S2 o S3" : "Manca almeno 1 scheda OK in A1, A2 o A3"
         };
       },
-      preset: [["A_4 - S1","S1"], ["A_4 - S2","S2"], ["A_4 - S3","S3"], ["A_4 - A2","A2_29"]]
+      presetV2: [["A_4 - S1","S1"], ["A_4 - S2","S2"], ["A_4 - S3","S3"], ["A_4 - A2","A2_29"]],
+      presetV1: [["A_4 - S1","S1"], ["A_4 - S2","S2"], ["A_4 - S3","S3"], ["A_4 - A2","A2_29"]]
     },
     "A_5": {
       nome: "A_5 - Esecuzione",
-      criterio: "Tutte le 8 famiglie con tutte le 19 schede OK",
+      criterioV2: "Tutte le 8 famiglie con tutte le 19 schede OK",
+      criterioV1: "Almeno 1 scheda OK nelle famiglie di esecuzione dichiarate",
       famiglie: {
         "A_5 - SC": ["SC1"],
         "A_5 - I":  ["I1"],
@@ -1142,7 +1157,17 @@
         "A_5 - AC": ["AC1","IR1"],
         "A_5 - CO": ["CO1","CO2","CL1"]
       },
-      check: (okMap) => {
+      check: (okMap, isV1 = false) => {
+        if (isV1) {
+          let countOk = 0;
+          for (const fam of Object.keys(PCP_DATA["A_5"].famiglie)) {
+            countOk += (okMap[fam]?.size || 0);
+          }
+          return {
+            pass: countOk > 0,
+            msg: countOk > 0 ? `Criterio RT v. 1.0 rispettato (${countOk} schede OK)` : "Richiesta almeno 1 scheda OK in A_5"
+          };
+        }
         let mancanti = [];
         for (const [fam, list] of Object.entries(PCP_DATA["A_5"].famiglie)) {
           const tested = okMap[fam] || new Set();
@@ -1153,14 +1178,50 @@
           msg: mancanti.length ? `Mancanti (${mancanti.length}/19): ${mancanti.slice(0,5).join(", ")}${mancanti.length>5?"...":""}` : "Completo (19/19)"
         };
       },
-      preset: [
+      presetV2: [
         ["A_5 - SC","SC1"],["A_5 - I","I1"],["A_5 - M","M1"],["A_5 - M","M1_40"],["A_5 - M","M2"],
         ["A_5 - M","M2_40"],["A_5 - M","S4"],["A_5 - SA","SA1"],["A_5 - RS","RSU1"],["A_5 - RS","ES1"],
         ["A_5 - RS","CS1"],["A_5 - SO","SO1"],["A_5 - SO","RI1"],["A_5 - SO","SQ1"],["A_5 - AC","AC1"],
         ["A_5 - AC","IR1"],["A_5 - CO","CO1"],["A_5 - CO","CO2"],["A_5 - CO","CL1"]
-      ]
+      ],
+      presetV1: [["A_5 - SC","SC1"], ["A_5 - I","I1"], ["A_5 - M","M1"]]
     }
   };
+
+  function isRT10Active() {
+    return activeVersion === "PAD_1.0_CAP_3";
+  }
+
+  function updatePcpHeaderForVersion() {
+    const isV1 = isRT10Active();
+    const titleEl = document.getElementById("pcpHeaderTitle");
+    const badgeEl = document.getElementById("pcpRegimeBadge");
+    const subEl = document.getElementById("pcpHeaderSubtitle");
+    const noticeEl = document.getElementById("pcpRegimeNotice");
+    const optA5 = document.getElementById("presetA5Option");
+
+    if (isV1) {
+      titleEl.textContent = "Checklist Classe 3 — Test Interoperabilità PCP ANAC (RT v. 1.0)";
+      badgeEl.className = "badge bg-secondary";
+      badgeEl.textContent = "RT v. 1.0 (par. 3.4 / All. 2 par. 3.2)";
+      subEl.innerHTML = "Riferimento: <strong>Regole Tecniche v. 1.0 (01/06/2023)</strong> &mdash; Schema Operativo Allegato 2, par. 3.2 (Test interoperabilità per componente)";
+      noticeEl.innerHTML = `
+        <strong>Regime attivo: Regole Tecniche v. 1.0 (01/06/2023).</strong>
+        La verifica si applica in modalità <strong>modulare per componente</strong>: è obbligatoria almeno 1 Area Funzionale certificabile tra quelle dichiarate, mentre le aree non dichiarate dal componente risultano <em>N/A</em> e per <code>A_5</code> (Esecuzione) non sono richieste tutte e 19 le schede.
+      `;
+      if (optA5) optA5.textContent = "Set minimo A_5 (Esecuzione RT 1.0 - 3 schede)";
+    } else {
+      titleEl.textContent = "Checklist Classe 3 — Test Interoperabilità PCP ANAC (RT v. 2.0)";
+      badgeEl.className = "badge bg-primary";
+      badgeEl.textContent = "RT v. 2.0 (All. 2 par. 2.3)";
+      subEl.innerHTML = "Riferimento: <strong>Regole Tecniche v. 2.0 (DT AgID n. 267/2025)</strong> &mdash; Allegato 2, par. 2.3 (Checklist Classe 3)";
+      noticeEl.innerHTML = `
+        <strong>Regime attivo: Regole Tecniche v. 2.0 (Allegato 2).</strong>
+        È richiesta la copertura completa di <strong>tutte e 5 le Aree Funzionali (A_1–A_5)</strong>, inclusa la copertura integrale delle <strong>19 schede</strong> dell'Area <code>A_5</code> (Esecuzione).
+      `;
+      if (optA5) optA5.textContent = "Set completo A_5 (Esecuzione RT 2.0 - 19 schede)";
+    }
+  }
 
   function buildAreaFamigliaOptions(selected = "") {
     let html = `<option value="">-- Seleziona Area - Famiglia --</option>`;
@@ -1197,15 +1258,20 @@
   }
 
   function evaluatePcpCompletenessClient() {
+    const isV1 = isRT10Active();
     const rows = collectPcpRows();
     if (rows.length === 0) {
       return {
         valid: false,
-        reason: "Nessuna scheda di test PCP ANAC compilata nel Tab 2. Inserire almeno il set minimo obbligatorio per le aree A_1–A_5."
+        reason: isV1
+          ? "Nessuna scheda di test PCP ANAC compilata nel Tab 2. Inserire almeno 1 area funzionale dichiarata per il componente (RT v. 1.0)."
+          : "Nessuna scheda di test PCP ANAC compilata nel Tab 2. Inserire il set minimo obbligatorio per tutte le aree A_1–A_5 (RT v. 2.0)."
       };
     }
 
     const okMap = {};
+    const declaredAreas = new Set();
+
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
       if (!r.area_famiglia || !r.scheda) {
@@ -1217,6 +1283,9 @@
       if (!r.data_ora) {
         return { valid: false, reason: `Riga PCP #${i + 1} (${r.scheda}): campo Data-ora obbligatorio.` };
       }
+      const areaCode = r.area_famiglia.split(" - ")[0];
+      declaredAreas.add(areaCode);
+
       if (r.esito === "OK") {
         if (!okMap[r.area_famiglia]) okMap[r.area_famiglia] = new Set();
         okMap[r.area_famiglia].add(r.scheda);
@@ -1225,7 +1294,10 @@
 
     const failedAreas = [];
     for (const [code, area] of Object.entries(PCP_DATA)) {
-      const res = area.check(okMap);
+      if (isV1 && !declaredAreas.has(code)) {
+        continue;
+      }
+      const res = area.check(okMap, isV1);
       if (!res.pass) {
         failedAreas.push(`${code} (${res.msg})`);
       }
@@ -1234,11 +1306,13 @@
     if (failedAreas.length > 0) {
       return {
         valid: false,
-        reason: `Criteri minimi Test PCP ANAC non ancora soddisfatti: ${failedAreas.join("; ")}.`
+        reason: `Criteri minimi Test PCP ANAC (${isV1 ? "RT v. 1.0" : "RT v. 2.0"}) non ancora soddisfatti: ${failedAreas.join("; ")}.`,
+        okMap,
+        declaredAreas
       };
     }
 
-    return { valid: true, count: rows.length, okMap };
+    return { valid: true, count: rows.length, okMap, declaredAreas };
   }
 
   window.aggiungiRigaPCP = (preset = {}, skipSave = false) => {
@@ -1289,19 +1363,21 @@
   };
 
   window.generaSetMinimoArea = () => {
+    const isV1 = isRT10Active();
     const area = document.getElementById("preset-area-select").value;
-    const rows = PCP_DATA[area]?.preset || [];
+    const rows = (isV1 ? PCP_DATA[area]?.presetV1 : PCP_DATA[area]?.presetV2) || [];
     const tbody = document.getElementById("pcp-test-tbody");
     if (tbody.children.length === 1) {
       const firstAf = tbody.children[0].querySelector(".pcp-af").value;
       if (!firstAf) tbody.innerHTML = "";
     }
+    const batchAppaltoId = crypto.randomUUID ? crypto.randomUUID() : `pcp-${Date.now()}`;
     rows.forEach(([af, scheda]) => {
       aggiungiRigaPCP({
         area_famiglia: af,
         scheda,
         esito: "OK",
-        id_appalto: crypto.randomUUID ? crypto.randomUUID() : `pcp-${Date.now()}`
+        id_appalto: batchAppaltoId
       }, true);
     });
     aggiornaStatoPCP();
@@ -1314,8 +1390,11 @@
   };
 
   window.aggiornaStatoPCP = (skipSave = false) => {
+    updatePcpHeaderForVersion();
+    const isV1 = isRT10Active();
     const rows = document.querySelectorAll("#pcp-test-tbody tr");
     const okMap = {};
+    const declaredAreas = new Set();
     let validCount = 0;
 
     rows.forEach(tr => {
@@ -1324,6 +1403,9 @@
       const esito = tr.querySelector(".pcp-esito").value;
       tr.querySelector(".pcp-req-id").textContent = `[PCP- ${af || "A - F"} - ${sc || "S"} ]`;
 
+      if (af) {
+        declaredAreas.add(af.split(" - ")[0]);
+      }
       if (af && sc) {
         validCount++;
         if (esito === "OK") {
@@ -1336,8 +1418,27 @@
     document.getElementById("badge-pcp-count").textContent = validCount;
 
     const cardsContainer = document.getElementById("pcp-criteria-cards");
-    cardsContainer.innerHTML = Object.entries(PCP_DATA).map(([, area]) => {
-      const res = area.check(okMap);
+    cardsContainer.innerHTML = Object.entries(PCP_DATA).map(([code, area]) => {
+      const criterioText = isV1 ? area.criterioV1 : area.criterioV2;
+      if (isV1 && !declaredAreas.has(code)) {
+        return `
+          <div class="col-md">
+            <div class="card h-100 border-secondary bg-light">
+              <div class="card-body p-2">
+                <div class="d-flex justify-content-between align-items-start mb-1">
+                  <strong class="small text-secondary">${escapeHtml(area.nome)}</strong>
+                  <span class="badge bg-secondary">N/A (RT 1.0)</span>
+                </div>
+                <div class="text-muted" style="font-size: 0.75rem;">${escapeHtml(criterioText)}</div>
+                <div class="mt-1 fw-semibold text-secondary" style="font-size: 0.75rem;">
+                  Area non dichiarata dal componente
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      const res = area.check(okMap, isV1);
       const borderClass = res.pass ? "border-success" : "border-warning";
       const badgeHtml = res.pass
         ? `<span class="badge bg-success">CERTIFICABILE</span>`
@@ -1350,7 +1451,7 @@
                 <strong class="small">${escapeHtml(area.nome)}</strong>
                 ${badgeHtml}
               </div>
-              <div class="text-muted" style="font-size: 0.75rem;">${escapeHtml(area.criterio)}</div>
+              <div class="text-muted" style="font-size: 0.75rem;">${escapeHtml(criterioText)}</div>
               <div class="mt-1 fw-semibold ${res.pass ? "text-success" : "text-danger"}" style="font-size: 0.75rem;">
                 ${res.pass ? "Criterio minimo rispettato" : escapeHtml(res.msg)}
               </div>
@@ -1377,7 +1478,7 @@
       const resp = await fetch("/api/pcp/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ test_rows: rows })
+        body: JSON.stringify({ rules_version: activeVersion, test_rows: rows })
       });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.detail || "Errore durante la validazione PCP.");
@@ -1398,7 +1499,7 @@
 
       alertBox.innerHTML = `
         <div class="alert ${boxClass} small mb-0">
-          <strong>Esito validazione server-side PCP ANAC:</strong>
+          <strong>Esito validazione server-side PCP ANAC (${escapeHtml(activeVersion)}):</strong>
           ${data.totale_righe} righe analizzate (${data.totale_test_ok} test con esito OK).
           ${errorsHtml}
           <ul class="mb-0 mt-2">${areasSummary}</ul>
@@ -1423,7 +1524,7 @@
       const resp = await fetch("/api/pcp/export-excel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ test_rows: rows })
+        body: JSON.stringify({ rules_version: activeVersion, test_rows: rows })
       });
       if (!resp.ok) {
         const errData = await resp.json().catch(() => ({}));
@@ -1433,7 +1534,8 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `Checklist_Classe3_Test_PCP_ANAC_${getCurrentEnvKey()}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      const shortVer = isRT10Active() ? "RT10" : "RT20";
+      a.download = `Checklist_Classe3_Test_PCP_ANAC_${shortVer}_${getCurrentEnvKey()}_${new Date().toISOString().slice(0, 10)}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -1447,6 +1549,7 @@
   window.esportaPCPJson = () => {
     const alertBox = document.getElementById("pcp-validation-alerts");
     const rows = collectPcpRows();
+    const isV1 = isRT10Active();
 
     if (rows.length === 0) {
       alertBox.innerHTML = `<div class="alert alert-warning small mb-0">Nessuna sessione di test PCP ANAC compilata da esportare in JSON.</div>`;
@@ -1456,13 +1559,25 @@
     const pcpEval = evaluatePcpCompletenessClient();
     const areaSummary = {};
     for (const [code, area] of Object.entries(PCP_DATA)) {
-      const res = area.check(pcpEval.okMap || {});
-      areaSummary[code] = {
-        nome: area.nome,
-        criterio: area.criterio,
-        certificabile: res.pass,
-        dettaglio: res.pass ? "Criterio minimo rispettato" : res.msg
-      };
+      const isDecl = pcpEval.declaredAreas?.has(code) || false;
+      if (isV1 && !isDecl) {
+        areaSummary[code] = {
+          nome: area.nome,
+          criterio: area.criterioV1,
+          dichiarata: false,
+          certificabile: true,
+          dettaglio: "Non dichiarata per questo componente (N/A RT v. 1.0)"
+        };
+      } else {
+        const res = area.check(pcpEval.okMap || {}, isV1);
+        areaSummary[code] = {
+          nome: area.nome,
+          criterio: isV1 ? area.criterioV1 : area.criterioV2,
+          dichiarata: isDecl,
+          certificabile: res.pass,
+          dettaglio: res.pass ? "Criterio minimo rispettato" : res.msg
+        };
+      }
     }
 
     const exportPayload = {
@@ -1498,7 +1613,8 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `Checklist_Classe3_Test_PCP_ANAC_${getCurrentEnvKey()}_${new Date().toISOString().slice(0, 10)}.json`;
+    const shortVer = isV1 ? "RT10" : "RT20";
+    a.download = `Checklist_Classe3_Test_PCP_ANAC_${shortVer}_${getCurrentEnvKey()}_${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -1646,7 +1762,9 @@
     document.querySelectorAll(".version-pill").forEach(el => {
       el.classList.toggle("active", el.getAttribute("data-version") === ver);
     });
+    document.getElementById("pcp-validation-alerts").innerHTML = "";
     logClientEvent("CHECKLIST_SAVED_DRAFT", `Selezionata versione Regole Tecniche: ${ver}`);
+    aggiornaStatoPCP(true);
     saveDraftToLocalStorage();
     renderAll();
   }
@@ -1708,11 +1826,12 @@
     document.getElementById("prevClassBtn").disabled = (idx === 0);
     document.getElementById("nextClassBtn").disabled = (idx === CLASS_ORDER.length - 1);
 
+    const isV1 = isRT10Active();
     const pcpRows = collectPcpRows().filter(r => r.area_famiglia && r.scheda);
     const pcpEval = evaluatePcpCompletenessClient();
     const pcpBadge = pcpEval.valid
-      ? `<span class="badge bg-success ms-1">Aree A_1–A_5 complete</span>`
-      : `<span class="badge bg-warning text-dark ms-1">Aree A_1–A_5 incomplete</span>`;
+      ? `<span class="badge bg-success ms-1">${isV1 ? "Aree dichiarate RT 1.0 conformi" : "Aree A_1–A_5 RT 2.0 complete"}</span>`
+      : `<span class="badge bg-warning text-dark ms-1">${isV1 ? "Aree dichiarate RT 1.0 incomplete" : "Aree A_1–A_5 RT 2.0 incomplete"}</span>`;
 
     document.getElementById("globalSummaryBar").innerHTML = `
       <strong>Riepilogo unificato (${labels.summaryName} — Ambiente ${escapeHtml(getCurrentEnvKey())}) pronto per firma unica:</strong>
@@ -1822,6 +1941,7 @@
     document.querySelectorAll(".version-pill").forEach(el => {
       el.classList.toggle("active", el.getAttribute("data-version") === activeVersion);
     });
+    updatePcpHeaderForVersion();
     renderClassSelectorAndSummary();
     renderRequirements();
   }
@@ -2176,7 +2296,9 @@
   document.getElementById("refreshArchiveBtn").addEventListener("click", loadArchiveTable);
   document.getElementById("archive-tab").addEventListener("shown.bs.tab", loadArchiveTable);
   document.getElementById("compile-tab").addEventListener("shown.bs.tab", renderClassSelectorAndSummary);
-  document.getElementById("pcp-anac-tab").addEventListener("shown.bs.tab", renderClassSelectorAndSummary);
+  document.getElementById("pcp-anac-tab").addEventListener("shown.bs.tab", () => {
+    aggiornaStatoPCP(true);
+  });
 
   window.fillDemoUser = (scheme, idp, name, surname, cf) => {
     document.getElementById("demo_eid_scheme").value = scheme;

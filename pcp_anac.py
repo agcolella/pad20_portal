@@ -1,340 +1,255 @@
-import re
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
-import openpyxl
-from openpyxl.styles import Font, PatternFill, Alignment
+from typing import Any, Dict, List, Literal, Set
 
-# Catalogo completo estratto da "Req. di Classe 3 test PCP ANAC" e "Famiglie di funzionalità"
+import openpyxl
+
 PCP_CATALOG: Dict[str, Dict[str, Any]] = {
     "A_1": {
-        "descrizione": "Funzioni di pianificazione della procedura",
-        "criterio_testo": "Almeno una scheda con esito OK di almeno una famiglia tra PL1 o PL2.",
+        "nome": "A_1 - Pianificazione",
+        "criterio_v2": "Almeno 1 scheda OK in PL1 o PL2",
+        "criterio_v1": "Almeno 1 scheda OK in PL1 o PL2 (se area dichiarata)",
         "famiglie": {
-            "A_1 - PL1": {
-                "descrizione": "Pubblicazione avviso di pre-informazione per procedure pari o sopra soglia in tutti i settori, con invio al TED o sotto soglia con invio al TED",
-                "schede": ["PL1_1", "PL1_2", "PL1_3", "PL1_4", "PL1_5", "PL1_6", "PL1_7", "PL1_8", "PL1_9"],
-            },
-            "A_1 - PL2": {
-                "descrizione": "Pubblicazione avviso di pre-informazione per procedure sotto soglia in tutti i settori, senza invio al TED",
-                "schede": ["PL2_1", "PL2_2", "PL2_3", "PL2_7", "PL2_8", "PL2_9"],
-            },
-            "A_1 - P7": {
-                "descrizione": "Avviso per la costituzione elenco fornitori",
-                "schede": ["P7_3"],
-            },
-            "A_1 - P1": {
-                "descrizione": "Pubblicazione avviso sull’esistenza di un sistema di qualificazione",
-                "schede": ["P1_15_1"],
-            },
+            "A_1 - PL1": ["PL1_1", "PL1_2", "PL1_3", "PL1_4", "PL1_5", "PL1_6", "PL1_7", "PL1_8", "PL1_9"],
+            "A_1 - PL2": ["PL2_1", "PL2_2", "PL2_3", "PL2_7", "PL2_8", "PL2_9"],
+            "A_1 - P7": ["P7_3"],
+            "A_1 - P1": ["P1_15_1"],
         },
     },
     "A_2": {
-        "descrizione": "Funzioni di affidamento",
-        "criterio_testo": "Almeno una scheda con esito OK di almeno una famiglia tra AD1, AD2, AD3 o AD4.",
+        "nome": "A_2 - Affidamento",
+        "criterio_v2": "Almeno 1 scheda OK in AD1, AD2, AD3 o AD4",
+        "criterio_v1": "Almeno 1 scheda OK in AD1, AD2, AD3 o AD4 (se area dichiarata)",
         "famiglie": {
-            "A_2 - A3": {
-                "descrizione": "Pubblicazione avviso di aggiudicazione relativa ai contratti di affidamento a società in house",
-                "schede": ["A3_6"],
-            },
-            "A_2 - AD1": {
-                "descrizione": "Affidamento diretto, valida per i sopra (o sotto soglia) con invio al TED",
-                "schede": ["AD1_25", "AD1_26", "AD1_27", "AD1_28"],
-            },
-            "A_2 - AD2": {
-                "descrizione": "Affidamento diretto, valida per i sotto soglia e superiori a 5.000 Euro, senza invio al TED",
-                "schede": ["AD2_25", "AD2_26", "AD2_27", "AD2_28"],
-            },
-            "A_2 - AD3": {
-                "descrizione": "Affidamento diretto inferiore al limite massimo dell'affidamento diretto, senza invio al TED",
-                "schede": ["AD3"],
-            },
-            "A_2 - AD4": {
-                "descrizione": "Adesione ad accordo quadro o convenzione senza successivo confronto competitivo, senza invio al TED",
-                "schede": ["AD4"],
-            },
-            "A_2 - AD5": {
-                "descrizione": "Appalti di importo inferiore a 5.000 Euro, senza invio al TED",
-                "schede": ["AD5"],
-            },
+            "A_2 - A3": ["A3_6"],
+            "A_2 - AD1": ["AD1_25", "AD1_26", "AD1_27", "AD1_28"],
+            "A_2 - AD2": ["AD2_25", "AD2_26", "AD2_27", "AD2_28"],
+            "A_2 - AD3": ["AD3"],
+            "A_2 - AD4": ["AD4"],
+            "A_2 - AD5": ["AD5"],
         },
     },
     "A_3": {
-        "descrizione": "Funzioni di pubblicazione",
-        "criterio_testo": "Almeno una scheda con esito OK di almeno una famiglia tra P1, P2, P3 o P4.",
+        "nome": "A_3 - Pubblicazione",
+        "criterio_v2": "Almeno 1 scheda OK in P1, P2, P3 o P4",
+        "criterio_v1": "Almeno 1 scheda OK in P1, P2, P3 o P4 (se area dichiarata)",
         "famiglie": {
-            "A_3 - P1": {
-                "descrizione": "Pubblicazione bando/avviso per appalti pari o sopra soglia, con invio al TED o sotto soglia con invio al TED",
-                "schede": ["P1_10", "P1_11", "P1_12", "P1_13", "P1_14", "P1_15_2", "P1_16", "P1_17", "P1_18", "P1_19", "P1_20", "P1_21", "P1_23", "P1_24"],
-            },
-            "A_3 - P2": {
-                "descrizione": "Pubblicazione bando/avviso per appalti sotto soglia senza invio al TED",
-                "schede": ["P2_10", "P2_11", "P2_12", "P2_13", "P2_14", "P2_16", "P2_17", "P2_18", "P2_19", "P2_20", "P2_21", "P2_23", "P2_24"],
-            },
-            "A_3 - P3": {
-                "descrizione": "Pubblicazione avviso di gara relativo ai contratti esclusi, al contraente generale, alla scelta del socio privato nella società mista",
-                "schede": ["P3_1", "P3_2", "P3_3", "P3_4", "P3_5"],
-            },
-            "A_3 - P4": {
-                "descrizione": "Procedure di Partenariato Pubblico Privato",
-                "schede": ["P4_1", "P4_2", "P4_3", "P4_4", "P4_5", "P4_6"],
-            },
-            "A_3 - P5": {
-                "descrizione": "Appalti soggetti a sola tracciabilità",
-                "schede": ["P5"],
-            },
-            "A_3 - P6": {
-                "descrizione": "Adesioni ad accordo quadro o convenzione con successivo confronto competitivo",
-                "schede": ["P6_1", "P6_2"],
-            },
-            "A_3 - P7": {
-                "descrizione": "Procedure di avvio di indagine di mercato e RDO da elenco fornitori",
-                "schede": ["P7_1_1", "P7_1_2", "P7_1_3", "P7_2"],
-            },
+            "A_3 - P1": [
+                "P1_10", "P1_11", "P1_12", "P1_13", "P1_14", "P1_15_2", "P1_16",
+                "P1_17", "P1_18", "P1_19", "P1_20", "P1_21", "P1_23", "P1_24",
+            ],
+            "A_3 - P2": [
+                "P2_10", "P2_11", "P2_12", "P2_13", "P2_14", "P2_16", "P2_17",
+                "P2_18", "P2_19", "P2_20", "P2_21", "P2_23", "P2_24",
+            ],
+            "A_3 - P3": ["P3_1", "P3_2", "P3_3", "P3_4", "P3_5"],
+            "A_3 - P4": ["P4_1", "P4_2", "P4_3", "P4_4", "P4_5", "P4_6"],
+            "A_3 - P5": ["P5"],
+            "A_3 - P6": ["P6_1", "P6_2"],
+            "A_3 - P7": ["P7_1_1", "P7_1_2", "P7_1_3", "P7_2"],
         },
     },
     "A_4": {
-        "descrizione": "Funzioni di aggiudicazione/affidamento",
-        "criterio_testo": "Tutte le famiglie S1, S2 e S3 + almeno una famiglia tra A1, A2 o A3.",
+        "nome": "A_4 - Aggiudicazione",
+        "criterio_v2": "Tutte S1, S2, S3 + almeno 1 tra A1, A2, A3",
+        "criterio_v1": "Tutte S1, S2, S3 + almeno 1 tra A1, A2, A3 (se area dichiarata)",
         "famiglie": {
-            "A_4 - S3": {
-                "descrizione": "Elenco dei soggetti incaricati della progettazione o con incarichi tecnici",
-                "schede": ["S3"],
-            },
-            "A_4 - A1": {
-                "descrizione": "Pubblicazione avviso di aggiudicazione sopra soglia, con invio al TED o sotto soglia con invio al TED",
-                "schede": ["A1_29", "A1_30", "A1_31", "A1_32", "A1_33", "A1_34", "A1_35", "A1_36", "A1_37"],
-            },
-            "A_4 - A2": {
-                "descrizione": "Pubblicazione avviso di aggiudicazione sotto soglia senza invio al TED",
-                "schede": ["A2_29", "A2_30", "A2_31", "A2_32", "A2_33", "A2_34", "A2_35", "A2_36", "A2_37"],
-            },
-            "A_4 - A3": {
-                "descrizione": "Pubblicazione avviso di aggiudicazione relativa ai contratti esclusi, al contraente generale, alla scelta del socio privato nella società mista",
-                "schede": ["A3_1", "A3_2", "A3_3", "A3_4", "A3_5"],
-            },
-            "A_4 - A4": {
-                "descrizione": "Pubblicazione avviso di aggiudicazione relativa ai contratti di Partenariato Pubblico Privato",
-                "schede": ["A4_1", "A4_2", "A4_3", "A4_4", "A4_5", "A4_6"],
-            },
-            "A_4 - A7": {
-                "descrizione": "Pubblicazione avviso di aggiudicazione procedura negoziata senza bando pari o sopra soglia",
-                "schede": ["A7.1.1", "A7.1.2"],
-            },
-            "A_4 - NAG": {
-                "descrizione": "Scheda di avviso di mancata aggiudicazione procedura sottosoglia",
-                "schede": ["NAG"],
-            },
-            "A_4 - S1": {
-                "descrizione": "Soggetti che hanno manifestato interesse nelle procedure a due fasi",
-                "schede": ["S1"],
-            },
-            "A_4 - S2": {
-                "descrizione": "Offerte ricevute/Invio elenco invitati",
-                "schede": ["S2"],
-            },
-            "A_4 - SC": {
-                "descrizione": "Sottoscrizione contratto",
-                "schede": ["SC1"],
-            },
+            "A_4 - S3": ["S3"],
+            "A_4 - A1": ["A1_29", "A1_30", "A1_31", "A1_32", "A1_33", "A1_34", "A1_35", "A1_36", "A1_37"],
+            "A_4 - A2": ["A2_29", "A2_30", "A2_31", "A2_32", "A2_33", "A2_34", "A2_35", "A2_36", "A2_37"],
+            "A_4 - A3": ["A3_1", "A3_2", "A3_3", "A3_4", "A3_5"],
+            "A_4 - A4": ["A4_1", "A4_2", "A4_3", "A4_4", "A4_5", "A4_6"],
+            "A_4 - A7": ["A7.1.1", "A7.1.2"],
+            "A_4 - NAG": ["NAG"],
+            "A_4 - S1": ["S1"],
+            "A_4 - S2": ["S2"],
+            "A_4 - SC": ["SC1"],
         },
     },
     "A_5": {
-        "descrizione": "Funzioni di esecuzione contratto",
-        "criterio_testo": "Tutte le 8 Famiglie di funzionalità con tutte le relative 19 schede testate con esito OK.",
+        "nome": "A_5 - Esecuzione",
+        "criterio_v2": "Tutte le 8 famiglie con tutte le 19 schede OK",
+        "criterio_v1": "Almeno 1 scheda OK nelle famiglie di esecuzione dichiarate",
         "famiglie": {
-            "A_5 - SC": {"descrizione": "Sottoscrizione contratto", "schede": ["SC1"]},
-            "A_5 - I": {"descrizione": "Inizio esecuzione", "schede": ["I1"]},
-            "A_5 - M": {"descrizione": "Modifiche contrattuali", "schede": ["M1", "M1_40", "M2", "M2_40", "S4"]},
-            "A_5 - SA": {"descrizione": "Stato di Avanzamento", "schede": ["SA1"]},
-            "A_5 - RS": {"descrizione": "Subappalto", "schede": ["RSU1", "ES1", "CS1"]},
-            "A_5 - SO": {"descrizione": "Sospensione", "schede": ["SO1", "RI1", "SQ1"]},
-            "A_5 - AC": {"descrizione": "Contenzioso", "schede": ["AC1", "IR1"]},
-            "A_5 - CO": {"descrizione": "Conclusione", "schede": ["CO1", "CO2", "CL1"]},
+            "A_5 - SC": ["SC1"],
+            "A_5 - I": ["I1"],
+            "A_5 - M": ["M1", "M1_40", "M2", "M2_40", "S4"],
+            "A_5 - SA": ["SA1"],
+            "A_5 - RS": ["RSU1", "ES1", "CS1"],
+            "A_5 - SO": ["SO1", "RI1", "SQ1"],
+            "A_5 - AC": ["AC1", "IR1"],
+            "A_5 - CO": ["CO1", "CO2", "CL1"],
         },
     },
 }
 
 
-def validate_pcp_tests(test_rows: List[Dict[str, str]]) -> Dict[str, Any]:
+def validate_pcp_tests(
+    test_rows: List[Dict[str, Any]],
+    rules_version: Literal["PAD_1.0_CAP_3", "PAD_2.0_ALLEGATO_2"] = "PAD_2.0_ALLEGATO_2",
+) -> Dict[str, Any]:
     """
-    Valuta i test inseriti rispetto ai criteri di certificazione Classe 3 PCP ANAC.
+    Valida sintassi e criteri minimi di certificazione PCP ANAC in funzione della versione
+    delle Regole Tecniche selezionata:
+      - PAD_2.0_ALLEGATO_2 (RT v. 2.0): tutte le aree A_1..A_5 obbligatorie + 19/19 schede in A_5.
+      - PAD_1.0_CAP_3 (RT v. 1.0): certificazione modulare per area funzionale dichiarata
+        (almeno 1 area certificabile; in A_5 basta almeno 1 scheda OK nelle famiglie dichiarate).
     """
+    is_v1 = rules_version == "PAD_1.0_CAP_3"
     row_errors: List[str] = []
-    ok_by_family: Dict[str, set] = {}
+    ok_map: Dict[str, Set[str]] = {}
+    declared_areas: Set[str] = set()
+    total_ok = 0
 
     for idx, row in enumerate(test_rows, start=1):
-        af = (row.get("area_famiglia") or "").strip()
-        scheda = (row.get("scheda") or "").strip()
-        esito = (row.get("esito") or "").strip().upper()
-        versione = (row.get("versione") or "").strip()
-        data_ora = (row.get("data_ora") or "").strip()
-        id_appalto = (row.get("id_appalto") or "").strip()
+        af = str(row.get("area_famiglia") or "").strip()
+        scheda = str(row.get("scheda") or "").strip()
+        esito = str(row.get("esito") or "").strip().upper()
+        data_ora = str(row.get("data_ora") or "").strip()
+        id_appalto = str(row.get("id_appalto") or "").strip()
 
-        if not af or not scheda:
-            row_errors.append(f"Riga {idx}: Area-Famiglia e Scheda sono obbligatorie.")
+        if not af or " - " not in af:
+            row_errors.append(f"Riga #{idx}: Area-Famiglia '{af}' non valida.")
             continue
 
-        area_code = af.split(" - ")[0].strip()
+        area_code = af.split(" - ", 1)[0]
         if area_code not in PCP_CATALOG or af not in PCP_CATALOG[area_code]["famiglie"]:
-            row_errors.append(f"Riga {idx}: combinazione '{af}' non prevista dal tracciato ANAC.")
+            row_errors.append(f"Riga #{idx}: Area-Famiglia '{af}' non presente nel catalogo ANAC.")
             continue
 
-        valid_schede = PCP_CATALOG[area_code]["famiglie"][af]["schede"]
-        if scheda not in valid_schede:
-            row_errors.append(f"Riga {idx}: scheda '{scheda}' non valida per '{af}'.")
+        declared_areas.add(area_code)
 
-        if esito not in ("OK", "KO"):
-            row_errors.append(f"Riga {idx}: esito '{esito}' non valido (ammessi: OK, KO).")
+        allowed_schede = PCP_CATALOG[area_code]["famiglie"][af]
+        if scheda not in allowed_schede:
+            row_errors.append(f"Riga #{idx}: Scheda '{scheda}' non ammessa per '{af}'.")
+            continue
 
-        if versione and not re.match(r"^v\.\s*\d+\.\d+$", versione, re.IGNORECASE):
-            row_errors.append(f"Riga {idx}: versione '{versione}' non conforme al formato 'v. X.Y'.")
-
-        if data_ora:
-            try:
-                datetime.strptime(data_ora, "%Y-%m-%d %H:%M")
-            except ValueError:
-                row_errors.append(f"Riga {idx}: data-ora '{data_ora}' non conforme al formato 'AAAA-MM-GG hh:mm'.")
+        if esito not in {"OK", "KO"}:
+            row_errors.append(f"Riga #{idx} ({scheda}): Esito '{esito}' non valido (ammessi: OK, KO).")
 
         if not id_appalto:
-            row_errors.append(f"Riga {idx}: idAppalto mancante.")
+            row_errors.append(f"Riga #{idx} ({scheda}): idAppalto mancante.")
+
+        if not data_ora:
+            row_errors.append(f"Riga #{idx} ({scheda}): Data-ora mancante.")
 
         if esito == "OK":
-            ok_by_family.setdefault(af, set()).add(scheda)
+            ok_map.setdefault(af, set()).add(scheda)
+            total_ok += 1
 
-    aree_status: Dict[str, Dict[str, Any]] = {}
+    aree_result: Dict[str, Dict[str, Any]] = {}
 
-    a1_ok = bool(ok_by_family.get("A_1 - PL1") or ok_by_family.get("A_1 - PL2"))
-    aree_status["A_1"] = {
-        "certificabile": a1_ok,
-        "dettaglio": "Requisito minimo soddisfatto." if a1_ok else "Manca almeno 1 scheda con esito OK in A_1 - PL1 oppure A_1 - PL2.",
-    }
+    def _eval_area(code: str) -> tuple[bool, str, bool]:
+        """Restituisce (certificabile, dettaglio, dichiarata)."""
+        is_declared = code in declared_areas
+        if is_v1 and not is_declared:
+            return True, "Non dichiarata per questo componente (N/A RT v. 1.0)", False
 
-    a2_ok = any(bool(ok_by_family.get(f)) for f in ["A_2 - AD1", "A_2 - AD2", "A_2 - AD3", "A_2 - AD4"])
-    aree_status["A_2"] = {
-        "certificabile": a2_ok,
-        "dettaglio": "Requisito minimo soddisfatto." if a2_ok else "Manca almeno 1 scheda con esito OK tra AD1, AD2, AD3 o AD4.",
-    }
+        if code == "A_1":
+            passed = bool(ok_map.get("A_1 - PL1") or ok_map.get("A_1 - PL2"))
+            return passed, "Criterio minimo rispettato" if passed else "Richiesta almeno 1 scheda OK in PL1 o PL2", is_declared
+        if code == "A_2":
+            passed = any(bool(ok_map.get(f)) for f in ("A_2 - AD1", "A_2 - AD2", "A_2 - AD3", "A_2 - AD4"))
+            return passed, "Criterio minimo rispettato" if passed else "Richiesta almeno 1 scheda OK tra AD1, AD2, AD3 o AD4", is_declared
+        if code == "A_3":
+            passed = any(bool(ok_map.get(f)) for f in ("A_3 - P1", "A_3 - P2", "A_3 - P3", "A_3 - P4"))
+            return passed, "Criterio minimo rispettato" if passed else "Richiesta almeno 1 scheda OK tra P1, P2, P3 o P4", is_declared
+        if code == "A_4":
+            has_s = all(bool(ok_map.get(f)) for f in ("A_4 - S1", "A_4 - S2", "A_4 - S3"))
+            has_a = any(bool(ok_map.get(f)) for f in ("A_4 - A1", "A_4 - A2", "A_4 - A3"))
+            passed = has_s and has_a
+            if passed:
+                msg = "Criterio minimo rispettato"
+            elif not has_s:
+                msg = "Mancano schede OK in S1, S2 o S3"
+            else:
+                msg = "Manca almeno 1 scheda OK in A1, A2 o A3"
+            return passed, msg, is_declared
+        if code == "A_5":
+            if is_v1:
+                a5_ok_count = sum(len(ok_map.get(fam, set())) for fam in PCP_CATALOG["A_5"]["famiglie"])
+                passed = a5_ok_count > 0
+                return (
+                    passed,
+                    f"Criterio RT v. 1.0 rispettato ({a5_ok_count} schede OK)" if passed else "Richiesta almeno 1 scheda OK in A_5",
+                    is_declared,
+                )
+            mancanti: List[str] = []
+            for fam, schede_list in PCP_CATALOG["A_5"]["famiglie"].items():
+                tested = ok_map.get(fam, set())
+                for s in schede_list:
+                    if s not in tested:
+                        mancanti.append(s)
+            passed = len(mancanti) == 0
+            msg = "Completo (19/19 schede OK)" if passed else f"Mancanti ({len(mancanti)}/19): {', '.join(mancanti[:6])}"
+            return passed, msg, is_declared
+        return False, "Area sconosciuta", False
 
-    a3_ok = any(bool(ok_by_family.get(f)) for f in ["A_3 - P1", "A_3 - P2", "A_3 - P3", "A_3 - P4"])
-    aree_status["A_3"] = {
-        "certificabile": a3_ok,
-        "dettaglio": "Requisito minimo soddisfatto." if a3_ok else "Manca almeno 1 scheda con esito OK tra P1, P2, P3 o P4.",
-    }
+    for code, info in PCP_CATALOG.items():
+        cert, detail, decl = _eval_area(code)
+        aree_result[code] = {
+            "nome": info["nome"],
+            "criterio": info["criterio_v1"] if is_v1 else info["criterio_v2"],
+            "dichiarata": decl,
+            "certificabile": cert,
+            "dettaglio": detail,
+        }
 
-    missing_s = [f for f in ["A_4 - S1", "A_4 - S2", "A_4 - S3"] if not ok_by_family.get(f)]
-    has_a = any(bool(ok_by_family.get(f)) for f in ["A_4 - A1", "A_4 - A2", "A_4 - A3"])
-    a4_ok = (len(missing_s) == 0) and has_a
-    msg_a4 = []
-    if missing_s:
-        msg_a4.append(f"Famiglie obbligatorie mancanti: {', '.join(missing_s)}")
-    if not has_a:
-        msg_a4.append("Manca almeno 1 scheda OK tra A_4 - A1, A_4 - A2 o A_4 - A3")
-    aree_status["A_4"] = {
-        "certificabile": a4_ok,
-        "dettaglio": "Requisito minimo soddisfatto." if a4_ok else "; ".join(msg_a4) + ".",
-    }
-
-    missing_a5 = []
-    for fam_key, fam_data in PCP_CATALOG["A_5"]["famiglie"].items():
-        tested_ok = ok_by_family.get(fam_key, set())
-        diff = [s for s in fam_data["schede"] if s not in tested_ok]
-        if diff:
-            missing_a5.append(f"{fam_key} ({', '.join(diff)})")
-    a5_ok = len(missing_a5) == 0
-    aree_status["A_5"] = {
-        "certificabile": a5_ok,
-        "dettaglio": "Tutte le 19 schede di esecuzione testate con OK." if a5_ok else f"Schede mancanti/non OK: {'; '.join(missing_a5)}.",
-    }
-
-    all_areas_ok = all(a["certificabile"] for a in aree_status.values())
+    if is_v1:
+        all_certifiable = (len(declared_areas) > 0) and all(v["certificabile"] for v in aree_result.values())
+    else:
+        all_certifiable = all(v["certificabile"] for v in aree_result.values())
 
     return {
-        "valid_syntax": len(row_errors) == 0,
-        "all_areas_certifiable": all_areas_ok,
-        "row_errors": row_errors,
-        "aree": aree_status,
+        "rules_version": rules_version,
+        "valid_syntax": len(row_errors) == 0 and len(test_rows) > 0,
+        "all_areas_certifiable": all_certifiable,
         "totale_righe": len(test_rows),
-        "totale_test_ok": sum(len(v) for v in ok_by_family.values()),
+        "totale_test_ok": total_ok,
+        "row_errors": row_errors,
+        "aree": aree_result,
     }
 
 
 def export_pcp_to_excel(
-    template_path: Optional[str],
+    template_path: str,
     output_path: str,
-    test_rows: List[Dict[str, str]],
-) -> str:
-    """
-    Compila il foglio 'Req. di Classe 3 test PCP ANAC' del template ufficiale AGID se presente;
-    in assenza del file template, crea un workbook strutturato conforme al tracciato.
-    """
-    tpl = Path(template_path) if template_path else None
-
-    if tpl and tpl.exists():
-        wb = openpyxl.load_workbook(str(tpl))
-        ws = wb["Req. di Classe 3 test PCP ANAC"] if "Req. di Classe 3 test PCP ANAC" in wb.sheetnames else wb.active
-
-        for r in range(3, 503):
-            ws.cell(r, 2).value = None
-            ws.cell(r, 4).value = None
-            ws.cell(r, 6).value = None
-            ws.cell(r, 7).value = None
-            ws.cell(r, 8).value = None
-            ws.cell(r, 9).value = None
-
-        for idx, row in enumerate(test_rows[:500], start=3):
-            ws.cell(idx, 2).value = row.get("area_famiglia")
-            ws.cell(idx, 4).value = row.get("scheda")
-            ws.cell(idx, 6).value = (row.get("esito") or "").upper()
-            ws.cell(idx, 7).value = row.get("versione")
-            ws.cell(idx, 8).value = row.get("data_ora")
-            ws.cell(idx, 9).value = row.get("id_appalto")
+    test_rows: List[Dict[str, Any]],
+    rules_version: Literal["PAD_1.0_CAP_3", "PAD_2.0_ALLEGATO_2"] = "PAD_2.0_ALLEGATO_2",
+) -> None:
+    """Esporta le sessioni di test PCP ANAC nel template Excel (o genera un workbook formattato)."""
+    tpl = Path(template_path)
+    if tpl.exists():
+        wb = openpyxl.load_workbook(tpl)
+        ws = wb.active
+        start_row = ws.max_row + 1
     else:
         wb = openpyxl.Workbook()
         ws = wb.active
-        ws.title = "Req. di Classe 3 test PCP ANAC"
-
-        headers = [
-            "N.",
+        ws.title = "Test_PCP_ANAC"
+        ws.append([
+            "Regime Regole Tecniche",
             "Area - Famiglia (A - F)",
-            "Descrizione Famiglia",
             "Scheda (S)",
-            "ID Requisito generato",
+            "ID Requisito",
             "Esito",
             "Versione",
             "Data-ora",
             "idAppalto",
-        ]
-        ws.append(headers)
-        header_fill = PatternFill(start_color="003366", end_color="003366", fill_type="solid")
-        header_font = Font(color="FFFFFF", bold=True)
-        for col_idx in range(1, len(headers) + 1):
-            cell = ws.cell(1, col_idx)
-            cell.fill = header_fill
-            cell.font = header_font
-            cell.alignment = Alignment(horizontal="center", vertical="center")
+        ])
+        start_row = 2
 
-        for idx, row in enumerate(test_rows[:500], start=1):
-            af = (row.get("area_famiglia") or "").strip()
-            sc = (row.get("scheda") or "").strip()
-            area_code = af.split(" - ")[0].strip() if " - " in af else ""
-            fam_desc = PCP_CATALOG.get(area_code, {}).get("famiglie", {}).get(af, {}).get("descrizione", "")
-            req_id = f"[PCP- {af} - {sc} ]"
-            ws.append([
-                idx,
-                af,
-                fam_desc,
-                sc,
-                req_id,
-                (row.get("esito") or "").upper(),
-                row.get("versione"),
-                row.get("data_ora"),
-                row.get("id_appalto"),
-            ])
-
-        col_widths = [6, 22, 48, 14, 28, 10, 12, 18, 38]
-        for i, w in enumerate(col_widths, start=1):
-            ws.column_dimensions[openpyxl.utils.get_column_letter(i)].width = w
+    for idx, r in enumerate(test_rows, start=start_row):
+        af = r.get("area_famiglia", "")
+        sc = r.get("scheda", "")
+        req_id = f"[PCP- {af} - {sc} ]"
+        ws.cell(row=idx, column=1, value=rules_version)
+        ws.cell(row=idx, column=2, value=af)
+        ws.cell(row=idx, column=3, value=sc)
+        ws.cell(row=idx, column=4, value=req_id)
+        ws.cell(row=idx, column=5, value=r.get("esito", ""))
+        ws.cell(row=idx, column=6, value=r.get("versione", "v. 1.0"))
+        ws.cell(row=idx, column=7, value=r.get("data_ora", ""))
+        ws.cell(row=idx, column=8, value=r.get("id_appalto", ""))
 
     wb.save(output_path)
-    return output_path
