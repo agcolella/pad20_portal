@@ -79,7 +79,7 @@ AGID_LOGIN_REDIRECT_URI = os.getenv("AGID_LOGIN_REDIRECT_URI", "").strip()
 AGID_LOGIN_SCOPES = os.getenv("AGID_LOGIN_SCOPES", "openid profile fiscal_number").strip()
 AGID_LOGIN_ACR_VALUES = os.getenv(
     "AGID_LOGIN_ACR_VALUES",
-    "https://www.spid.gov.it/SpidL2 https://www.spid.gov.it/SpidL3",
+    "https://www.spid.gov.it/SpidL2 https://www.spid.gov.it/SpidL3 https://www.eid.gov.it/CieL2 https://www.eid.gov.it/CieL3",
 ).strip()
 
 _demo_env = os.getenv("AGID_LOGIN_DEMO_MODE", "true").lower() == "true"
@@ -228,13 +228,13 @@ def require_agid_session(request: Request) -> Dict[str, Any]:
     if not session:
         raise HTTPException(
             status_code=401,
-            detail="Sessione AgID Login assente o scaduta. Effettuare l'accesso tramite AgID Login (SPID / CIE / eIDAS).",
+            detail="Sessione SPID / CIE (AgID Login) assente o scaduta. Effettuare l'accesso tramite SPID o CIE.",
         )
     return session
 
 
 # ==============================================================================
-# INTEGRAZIONE OPENID CONNECT — AGID LOGIN
+# INTEGRAZIONE OPENID CONNECT — AGID LOGIN (SPID / CIE / eIDAS)
 # ==============================================================================
 
 async def get_agid_oidc_discovery() -> Dict[str, Any]:
@@ -538,10 +538,10 @@ def build_pdfa(
     story = [
         Paragraph(f"{demo_prefix}CHECKLIST UNIFICATA DI CONFORMITÀ PAD — {_escape_xml(rules_label.upper())}", s_title),
         Paragraph(
-            f"Protocollo: <b>{_escape_xml(meta['protocol_number'])}</b> | Istanza unica ex art. 65, c. 1, lett. b) CAD | ID: {meta['submission_id']}",
+            f"Protocollo: <b>{_escape_xml(meta['protocol_number'])}</b> | Firma unica su Classi 1–3 e Test PCP ANAC ex art. 65, c. 1, lett. b) CAD | ID: {meta['submission_id']}",
             s_sub,
         ),
-        Paragraph("1. Identificazione Piattaforma, Titolare e Sessione AgID Login", s_sec),
+        Paragraph("1. Identificazione Piattaforma, Titolare e Sessione AgID Login (SPID / CIE)", s_sec),
     ]
 
     subj = declarant["subject"]
@@ -551,7 +551,7 @@ def build_pdfa(
     info_rows = [
         [Paragraph("<b>Protocollo / Stato:</b>", s_cell), Paragraph(f"<b>{_escape_xml(meta['protocol_number'])}</b> — {meta['status']}", s_cell)],
         [Paragraph("<b>Regime Tecnico:</b>", s_cell), Paragraph(f"<b>{_escape_xml(rules_label)}</b>", s_cell)],
-        [Paragraph("<b>Piattaforma:</b>", s_cell), Paragraph(f"{_escape_xml(meta['platform_name'])} v.{_escape_xml(meta['platform_version'])} — Ambito: <b>{classes_label}</b>", s_cell)],
+        [Paragraph("<b>Piattaforma:</b>", s_cell), Paragraph(f"{_escape_xml(meta['platform_name'])} v.{_escape_xml(meta['platform_version'])} — Ambito: <b>{classes_label} + Schede PCP ANAC</b>", s_cell)],
         [Paragraph("<b>Titolare / Gestore:</b>", s_cell), Paragraph(f"{_escape_xml(org['legal_name'])} — P.IVA/CF: {_escape_xml(org['vat_or_tax_code'])} — PEC: {_escape_xml(org['pec'])}", s_cell)],
         [Paragraph("<b>Dichiarante:</b>", s_cell), Paragraph(f"{_escape_xml(subj['given_name'])} {_escape_xml(subj['family_name'])} (CF: {subj['fiscal_code']}) — {subj['role']}", s_cell)],
         [Paragraph("<b>Identity Provider:</b>", s_cell), Paragraph(f"AgID Login ({_escape_xml(auth['issuer'])}) — Schema: {_escape_xml(auth['eid_scheme'])} | IdP: {_escape_xml(auth['origin_idp'])}", s_mono)],
@@ -600,7 +600,7 @@ def build_pdfa(
     pcp_tests = payload.get("pcp_tests") or []
     next_sec_num = 3
     if pcp_tests:
-        story.append(Paragraph(f"{next_sec_num}. Sessioni di Test Interoperabilità PCP ANAC (Classe 3)", s_sec))
+        story.append(Paragraph(f"{next_sec_num}. Tutte le Schede di Test Interoperabilità PCP ANAC (Classe 3)", s_sec))
         next_sec_num += 1
         pcp_rows = [[
             Paragraph("<b>Area - Famiglia</b>", s_bold),
@@ -631,8 +631,9 @@ def build_pdfa(
     seal_rows = [[
         Paragraph(
             f"{demo_prefix}Documento riepilogativo unico comprensivo dei {len(payload['items'])} requisiti delle Classi 1, 2 e 3 "
-            f"({_escape_xml(rules_label)}), protocollato con n. <b>{_escape_xml(meta['protocol_number'])}</b> "
-            f"a seguito di autenticazione federata AgID Login e conferma esplicita unica ex art. 65, comma 1, lett. b) D.Lgs. 82/2005.<br/>"
+            f"({_escape_xml(rules_label)}) e di tutte le {len(pcp_tests)} schede di test PCP ANAC, protocollato con n. "
+            f"<b>{_escape_xml(meta['protocol_number'])}</b> a seguito di autenticazione federata AgID Login ({_escape_xml(auth['eid_scheme'])}) "
+            f"e conferma esplicita unica ex art. 65, comma 1, lett. b) D.Lgs. 82/2005.<br/>"
             f"<b>SHA-256 Payload Unificato (RFC 8785):</b> <font name='{font_mono}'>{payload_sha256}</font>",
             s_cell,
         )
@@ -679,8 +680,8 @@ def build_pdfa(
 # ==============================================================================
 
 app = FastAPI(
-    title="Portale Validazione Checklist PAD 1.0 / 2.0 (AgID Login & Art. 65 CAD)",
-    version="2.3.0-demo",
+    title="Portale Validazione Checklist PAD 1.0 / 2.0 (SPID / CIE AgID Login & Art. 65 CAD)",
+    version="2.4.0",
 )
 
 app.add_middleware(
@@ -696,7 +697,7 @@ app.add_middleware(
 async def health():
     return {
         "status": "ok",
-        "identity_provider": "AgID Login (OIDC)",
+        "identity_provider": "AgID Login (SPID / CIE / eIDAS OIDC)",
         "issuer": AGID_LOGIN_ISSUER,
         "demo_mode": AGID_LOGIN_DEMO_MODE,
         "rfc8785_native": HAS_RFC8785,
@@ -743,7 +744,7 @@ async def api_export_pcp_excel(body: PcpValidationRequest, background_tasks: Bac
 
 
 # ------------------------------------------------------------------------------
-# ENDPOINT AUTENTICAZIONE AGID LOGIN (OIDC + PKCE + SESSIONE DEMO)
+# ENDPOINT AUTENTICAZIONE AGID LOGIN (SPID / CIE / eIDAS OIDC + PKCE + DEMO)
 # ------------------------------------------------------------------------------
 
 @app.get("/api/auth/me")
@@ -758,11 +759,14 @@ async def auth_me(request: Request):
 
 
 @app.get("/api/auth/login")
-async def agid_auth_login(request: Request):
+async def agid_auth_login(
+    request: Request,
+    scheme: Optional[Literal["SPID", "CIE", "eIDAS"]] = None,
+):
     if AGID_LOGIN_DEMO_MODE:
         raise HTTPException(
             status_code=400,
-            detail="Modalità demo attiva (AGID_LOGIN_DEMO_MODE=true): utilizzare la finestra di accesso demo AgID Login.",
+            detail="Modalità demo attiva (AGID_LOGIN_DEMO_MODE=true): utilizzare la finestra di accesso SPID / CIE.",
         )
 
     discovery = await get_agid_oidc_discovery()
@@ -774,6 +778,13 @@ async def agid_auth_login(request: Request):
     code_verifier = secrets.token_urlsafe(64)
     code_challenge = _b64url_encode(hashlib.sha256(code_verifier.encode("ascii")).digest())
 
+    acr_by_scheme = {
+        "SPID": "https://www.spid.gov.it/SpidL2 https://www.spid.gov.it/SpidL3",
+        "CIE": "https://www.eid.gov.it/CieL2 https://www.eid.gov.it/CieL3",
+        "eIDAS": "http://eidas.europa.eu/LoA/substantial http://eidas.europa.eu/LoA/high",
+    }
+    acr_values = acr_by_scheme.get(scheme or "", AGID_LOGIN_ACR_VALUES)
+
     params = {
         "response_type": "code",
         "client_id": AGID_LOGIN_CLIENT_ID,
@@ -783,7 +794,7 @@ async def agid_auth_login(request: Request):
         "nonce": nonce,
         "code_challenge": code_challenge,
         "code_challenge_method": "S256",
-        "acr_values": AGID_LOGIN_ACR_VALUES,
+        "acr_values": acr_values,
         "prompt": "login",
     }
 
@@ -964,7 +975,7 @@ async def agid_logout():
 
 
 # ------------------------------------------------------------------------------
-# SOTTOMISSIONE UNICA (CLASSI 1-3) CON PROTOCOLLAZIONE E PERSISTENZA
+# SOTTOMISSIONE UNICA (CLASSI 1-3 + TUTTE LE SCHEDE PCP ANAC) CON PROTOCOLLAZIONE
 # ------------------------------------------------------------------------------
 
 @app.post("/api/submit")
@@ -993,6 +1004,7 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
             "platform_name": data.platform_name,
             "platform_version": data.platform_version,
             "included_classes": ["CLASSE_1", "CLASSE_2", "CLASSE_3"],
+            "pcp_sheets_count": len(data.pcp_tests),
             "status": "DEMO_SUBMITTED_ART65_CAD" if AGID_LOGIN_DEMO_MODE else "SUBMITTED_ART65_CAD",
             "demo_mode": AGID_LOGIN_DEMO_MODE,
         }
@@ -1027,10 +1039,9 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
             "declaration_statement_accepted": True,
             "included_classes": ["CLASSE_1", "CLASSE_2", "CLASSE_3"],
             "items": [item.model_dump() for item in data.items],
+            "pcp_tests": pcp_dump,
+            "pcp_validation_summary": validate_pcp_tests(pcp_dump),
         }
-        if pcp_dump:
-            checklist_payload["pcp_tests"] = pcp_dump
-            checklist_payload["pcp_validation_summary"] = validate_pcp_tests(pcp_dump)
 
         canonical_bytes = canonicalize_jcs(checklist_payload)
         payload_sha256 = compute_sha256(canonical_bytes)
@@ -1060,7 +1071,7 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
                 "user_agent_hash": ua_hash,
                 "details": (
                     f"Protocollazione {protocol_number} e conferma esplicita unica per "
-                    f"{data.rules_version} (Classi 1, 2 e 3) ex art. 65 c. 1 lett. b) CAD"
+                    f"{data.rules_version} (Classi 1, 2, 3 e {len(pcp_dump)} schede PCP ANAC) ex art. 65 c. 1 lett. b) CAD"
                 ),
             },
         ]
@@ -1079,7 +1090,7 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
         }
 
         short_ver = "RT10" if data.rules_version == "PAD_1.0_CAP_3" else "RT20"
-        filename_prefix = f"{protocol_number}_{short_ver}_C1_C3"
+        filename_prefix = f"{protocol_number}_{short_ver}_C1_C3_PCP"
         json_file_path = ARTIFACTS_DIR / f"{submission_id}.json"
         pdf_file_path = ARTIFACTS_DIR / f"{submission_id}.pdf"
 
