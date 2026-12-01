@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import sqlite3
+import tempfile
 import time
 import urllib.parse
 import uuid
@@ -18,7 +19,7 @@ from typing import Any, Dict, List, Literal, Optional
 import httpx
 import jwt
 import pikepdf
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field, model_validator
@@ -29,6 +30,8 @@ from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+from pcp_anac import export_pcp_to_excel, validate_pcp_tests
 
 try:
     import rfc8785
@@ -57,6 +60,7 @@ if _env_file.exists():
 STORAGE_DIR = Path(os.getenv("PAD_STORAGE_DIR", "./storage")).resolve()
 ARTIFACTS_DIR = STORAGE_DIR / "artifacts"
 DB_PATH = STORAGE_DIR / "pad_registry.db"
+PCP_TEMPLATE_PATH = os.getenv("PCP_TEMPLATE_PATH", "templates/Checklist_PAD_Allegato2_PCP.xlsx")
 
 SESSION_SECRET = os.getenv("PAD_SESSION_SECRET", "").encode("utf-8")
 if not SESSION_SECRET:
@@ -358,6 +362,19 @@ class ChecklistItem(BaseModel):
         return self
 
 
+class PcpTestRow(BaseModel):
+    area_famiglia: str = Field(min_length=1, max_length=40)
+    scheda: str = Field(min_length=1, max_length=30)
+    esito: Literal["OK", "KO"]
+    versione: str = Field(default="v. 1.0", max_length=20)
+    data_ora: str = Field(default="", max_length=30)
+    id_appalto: str = Field(default="", max_length=100)
+
+
+class PcpValidationRequest(BaseModel):
+    test_rows: List[PcpTestRow] = Field(default_factory=list)
+
+
 class SubmissionRequest(BaseModel):
     rules_version: Literal["PAD_1.0_CAP_3", "PAD_2.0_ALLEGATO_2"]
     platform_name: str = Field(min_length=2, max_length=150)
@@ -369,6 +386,7 @@ class SubmissionRequest(BaseModel):
     declarant_role: Literal["LEGALE_RAPPRESENTANTE", "DELEGATO_AUTORIZZATO"]
     declaration_statement_accepted: Literal[True]
     items: List[ChecklistItem] = Field(min_length=1, max_length=200)
+    pcp_tests: List[PcpTestRow] = Field(default_factory=list)
     client_events: List[Dict[str, str]] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -389,6 +407,13 @@ class SubmissionRequest(BaseModel):
                 f"Prima della firma unica è necessario compilare tutte le classi da 1 a 3. "
                 f"Classi mancanti: {', '.join(sorted(missing))}."
             )
+
+        if self.pcp_tests:
+            pcp_res = validate_pcp_tests([r.model_dump() for r in self.pcp_tests])
+            if not pcp_res["valid_syntax"]:
+                raise ValueError(
+                    "Errori sintattici nei Test PCP ANAC (Classe 3): " + " | ".join(pcp_res["row_errors"])
+                )
         return self
 
 
@@ -562,7 +587,38 @@ def build_pdfa(
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("PADDING", (0, 0), (-1, -1), 3.5),
     ]))
-    story.extend([t_req, Spacer(1, 5 * mm), Paragraph("3. Sottoscrizione Unica e Impronta Crittografica RFC 8785 (JCS)", s_sec)])
+    story.extend([t_req, Spacer(1, 5 * mm)])
+
+    pcp_tests = payload.get("pcp_tests") or []
+    next_sec_num = 3
+    if pcp_tests:
+        story.append(Paragraph(f"{next_sec_num}. Sessioni di Test Interoperabilità PCP ANAC (Classe 3)", s_sec))
+        next_sec_num += 1
+        pcp_rows = [[
+            Paragraph("<b>Area - Famiglia</b>", s_bold),
+            Paragraph("<b>Scheda</b>", s_bold),
+            Paragraph("<b>Esito</b>", s_bold),
+            Paragraph("<b>Ver. / Data-ora</b>", s_bold),
+            Paragraph("<b>idAppalto</b>", s_bold),
+        ]]
+        for t in pcp_tests:
+            pcp_rows.append([
+                Paragraph(_escape_xml(t.get("area_famiglia", "")), s_mono),
+                Paragraph(_escape_xml(t.get("scheda", "")), s_mono),
+                Paragraph(f"<b>{_escape_xml(t.get('esito', ''))}</b>", s_cell),
+                Paragraph(f"{_escape_xml(t.get('versione', ''))}<br/>{_escape_xml(t.get('data_ora', ''))}", s_mono),
+                Paragraph(_escape_xml(t.get("id_appalto", "")), s_mono),
+            ])
+        t_pcp = Table(pcp_rows, colWidths=[34 * mm, 24 * mm, 16 * mm, 38 * mm, 74 * mm], repeatRows=1)
+        t_pcp.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E2E8F0")),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("PADDING", (0, 0), (-1, -1), 3.5),
+        ]))
+        story.extend([t_pcp, Spacer(1, 5 * mm)])
+
+    story.append(Paragraph(f"{next_sec_num}. Sottoscrizione Unica e Impronta Crittografica RFC 8785 (JCS)", s_sec))
 
     seal_rows = [[
         Paragraph(
@@ -616,7 +672,7 @@ def build_pdfa(
 
 app = FastAPI(
     title="Portale Validazione Checklist PAD 1.0 / 2.0 (AgID Login & Art. 65 CAD)",
-    version="2.2.0-demo",
+    version="2.3.0-demo",
 )
 
 app.add_middleware(
@@ -643,6 +699,39 @@ async def health():
 @app.get("/", response_class=HTMLResponse)
 async def index():
     return FileResponse("templates/index.html")
+
+
+# ------------------------------------------------------------------------------
+# ENDPOINT TEST PCP ANAC (CLASSE 3) — VALIDAZIONE ED EXPORT EXCEL
+# ------------------------------------------------------------------------------
+
+@app.post("/api/pcp/validate")
+async def api_validate_pcp(body: PcpValidationRequest):
+    rows_dict = [r.model_dump() for r in body.test_rows]
+    return validate_pcp_tests(rows_dict)
+
+
+@app.post("/api/pcp/export-excel")
+async def api_export_pcp_excel(body: PcpValidationRequest, background_tasks: BackgroundTasks):
+    rows_dict = [r.model_dump() for r in body.test_rows]
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx")
+    tmp_path = tmp.name
+    tmp.close()
+
+    try:
+        export_pcp_to_excel(PCP_TEMPLATE_PATH, tmp_path, rows_dict)
+    except Exception as exc:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+        raise HTTPException(status_code=500, detail=f"Errore generazione file Excel PCP ANAC: {exc}")
+
+    background_tasks.add_task(lambda p: os.unlink(p) if os.path.exists(p) else None, tmp_path)
+    filename = f"Checklist_Classe3_Test_PCP_ANAC_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M')}.xlsx"
+    return FileResponse(
+        tmp_path,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        filename=filename,
+    )
 
 
 # ------------------------------------------------------------------------------
@@ -924,12 +1013,16 @@ async def submit_checklist(data: SubmissionRequest, request: Request):
             },
         }
 
-        checklist_payload = {
+        pcp_dump = [r.model_dump() for r in data.pcp_tests]
+        checklist_payload: Dict[str, Any] = {
             "rules_version": data.rules_version,
             "declaration_statement_accepted": True,
             "included_classes": ["CLASSE_1", "CLASSE_2", "CLASSE_3"],
             "items": [item.model_dump() for item in data.items],
         }
+        if pcp_dump:
+            checklist_payload["pcp_tests"] = pcp_dump
+            checklist_payload["pcp_validation_summary"] = validate_pcp_tests(pcp_dump)
 
         canonical_bytes = canonicalize_jcs(checklist_payload)
         payload_sha256 = compute_sha256(canonical_bytes)

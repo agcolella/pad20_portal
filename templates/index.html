@@ -45,18 +45,24 @@
       </button>
     </li>
     <li class="nav-item" role="presentation">
+      <button class="nav-link" id="pcp-anac-tab" data-bs-toggle="tab" data-bs-target="#pcp-anac-pane" type="button" role="tab" aria-controls="pcp-anac-pane" aria-selected="false">
+        2. Test PCP ANAC (Classe 3)
+        <span id="badge-pcp-count" class="badge bg-primary ms-1">0</span>
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
       <button class="nav-link" id="verify-tab" data-bs-toggle="tab" data-bs-target="#verifyPane" type="button" role="tab">
-        2. Verifica Integrità (JSON &amp; PDF/A-2b)
+        3. Verifica Integrità (JSON &amp; PDF/A-2b)
       </button>
     </li>
     <li class="nav-item" role="presentation">
       <button class="nav-link" id="archive-tab" data-bs-toggle="tab" data-bs-target="#archivePane" type="button" role="tab">
-        3. Registro Istanze Protocollate
+        4. Registro Istanze Protocollate
       </button>
     </li>
   </ul>
 
-<div class="tab-content" id="portalTabsContent">
+  <div class="tab-content" id="portalTabsContent">
     <!-- =================================================================== -->
     <!-- TAB 1: COMPILAZIONE MULTI-CLASSE E FIRMA UNICA                      -->
     <!-- =================================================================== -->
@@ -197,8 +203,8 @@
               <label class="form-check-label" for="declaration_accepted">
                 Consapevole delle sanzioni penali previste dall'art. 76 del D.P.R. 445/2000 in caso di dichiarazioni mendaci,
                 confermo con <strong>unica sottoscrizione telematica</strong> la veridicità di tutti i requisiti compilati
-                per le <strong>Classi 1, 2 e 3</strong> delle Regole Tecniche selezionate e richiedo la protocollazione,
-                il consolidamento crittografico (RFC 8785 SHA-256) e la generazione del documento riepilogativo unico PDF/A-2b.
+                per le <strong>Classi 1, 2 e 3</strong> delle Regole Tecniche selezionate (inclusi gli eventuali Test PCP ANAC)
+                e richiedo la protocollazione, il consolidamento crittografico (RFC 8785 SHA-256) e la generazione del documento riepilogativo unico PDF/A-2b.
               </label>
             </div>
             <div id="errorAlert" class="alert alert-danger d-none"></div>
@@ -267,10 +273,83 @@
           <pre class="bg-dark text-light p-3 rounded mono" style="max-height: 360px; overflow: auto;" id="jsonPreview"></pre>
         </div>
       </div>
-    </div> <!-- CHIUSURA ESATTA TAB 1 (#compilePane) -->
+    </div> <!-- CHIUSURA TAB 1 (#compilePane) -->
 
     <!-- =================================================================== -->
-    <!-- TAB 2: VERIFICA INTEGRITÀ JSON E PDF/A                              -->
+    <!-- TAB 2: TEST PCP ANAC (CLASSE 3)                                     -->
+    <!-- =================================================================== -->
+    <div class="tab-pane fade" id="pcp-anac-pane" role="tabpanel" aria-labelledby="pcp-anac-tab">
+      <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <h2 class="h6 mb-0 fw-bold text-primary">Checklist Classe 3 — Test Interoperabilità PCP ANAC</h2>
+            <small class="text-muted">
+              Riferimento: Allegato 2 Schema Operativo PAD (par. 3.2) &bull; Catalogo schede orchestratore ANAC
+            </small>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <div class="input-group input-group-sm" style="width: auto;">
+              <select id="preset-area-select" class="form-select">
+                <option value="A_1">Set minimo A_1 (Pianificazione)</option>
+                <option value="A_2">Set minimo A_2 (Affidamento)</option>
+                <option value="A_3">Set minimo A_3 (Pubblicazione)</option>
+                <option value="A_4">Set minimo A_4 (Aggiudicazione)</option>
+                <option value="A_5">Set completo A_5 (Esecuzione - 19 schede)</option>
+              </select>
+              <button type="button" class="btn btn-outline-secondary" onclick="generaSetMinimoArea()">
+                + Inserisci set obbligatorio
+              </button>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="aggiungiRigaPCP()">
+              + Aggiungi sessione di test
+            </button>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <!-- Cruscotto Criteri di Certificazione per Area Funzionale -->
+          <div class="row g-2 mb-4" id="pcp-criteria-cards"></div>
+
+          <!-- Tabella Sessioni di Test -->
+          <div class="table-responsive border rounded mb-3">
+            <table class="table table-sm table-hover align-middle mb-0" id="pcp-test-table">
+              <thead class="table-light">
+                <tr>
+                  <th style="width: 22%;">Area - Famiglia (A - F)</th>
+                  <th style="width: 14%;">Scheda (S)</th>
+                  <th style="width: 19%;">ID Requisito generato</th>
+                  <th style="width: 9%;">Esito</th>
+                  <th style="width: 10%;">Versione</th>
+                  <th style="width: 13%;">Data-ora</th>
+                  <th style="width: 10%;">idAppalto</th>
+                  <th style="width: 3%;"></th>
+                </tr>
+              </thead>
+              <tbody id="pcp-test-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-outline-primary btn-sm" id="validatePcpServerBtn" onclick="validaPCPServerSide()">
+                Verifica Criteri e Sintassi (Backend)
+              </button>
+              <button type="button" class="btn btn-success btn-sm" id="exportPcpExcelBtn" onclick="esportaPCPExcel()">
+                Esporta Tracciato Excel (.xlsx)
+              </button>
+            </div>
+            <button type="button" class="btn btn-outline-danger btn-sm" onclick="svuotaTabellaPCP()">
+              Svuota righe test PCP
+            </button>
+          </div>
+
+          <div id="pcp-validation-alerts" class="mt-3"></div>
+        </div>
+      </div>
+    </div> <!-- CHIUSURA TAB 2 (#pcp-anac-pane) -->
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: VERIFICA INTEGRITÀ JSON E PDF/A                              -->
     <!-- =================================================================== -->
     <div class="tab-pane fade" id="verifyPane" role="tabpanel" aria-labelledby="verify-tab">
       <div class="card shadow-sm mb-4">
@@ -307,10 +386,10 @@
         <div class="card-header text-white fw-bold" id="verifyResultHeader"></div>
         <div class="card-body" id="verifyResultBody"></div>
       </div>
-    </div> <!-- CHIUSURA ESATTA TAB 2 (#verifyPane) -->
+    </div> <!-- CHIUSURA TAB 3 (#verifyPane) -->
 
     <!-- =================================================================== -->
-    <!-- TAB 3: ARCHIVIO ISTANZE PROTOCOLLATE                                -->
+    <!-- TAB 4: ARCHIVIO ISTANZE PROTOCOLLATE                                -->
     <!-- =================================================================== -->
     <div class="tab-pane fade" id="archivePane" role="tabpanel" aria-labelledby="archive-tab">
       <div class="card shadow-sm">
@@ -342,7 +421,7 @@
           </div>
         </div>
       </div>
-    </div> <!-- CHIUSURA ESATTA TAB 3 (#archivePane) -->
+    </div> <!-- CHIUSURA TAB 4 (#archivePane) -->
   </div> <!-- CHIUSURA .tab-content -->
 </main>
 
@@ -356,18 +435,17 @@
       </div>
       <form id="agidDemoForm">
         <div class="modal-body">
-        <div class="alert alert-info small py-2">
+          <div class="alert alert-info small py-2">
             <div class="d-flex flex-wrap gap-2 mb-3">
               <button type="button" class="btn btn-sm btn-outline-primary" onclick="fillDemoUser('SPID', 'https://identity.infocert.it', 'Mario', 'Rossi', 'RSSMRA80A01H501U')">
-                  Profilo Demo 1 (SPID - Mario Rossi)
+                Profilo Demo 1 (SPID - Mario Rossi)
               </button>
               <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillDemoUser('CIE', 'https://idserver.servizicie.interno.gov.it', 'Giulia', 'Bianchi', 'BNCGLI85M41F205X')">
-                  Profilo Demo 2 (CIE - Giulia Bianchi)
+                Profilo Demo 2 (CIE - Giulia Bianchi)
               </button>
-            </div>  
+            </div>
             In produzione (<code>AGID_LOGIN_DEMO_MODE=false</code>), il pulsante <strong>Entra con AgID Login</strong>
             reindirizza direttamente al provider federato <code>https://login.agid.gov.it</code>.
-          
           </div>
           <div class="mb-3">
             <label class="form-label fw-bold">Schema eID Federato dietro AgID Login *</label>
@@ -797,6 +875,354 @@
   });
 
   // ============================================================================
+  // DATI & LOGICA TAB 2: TEST PCP ANAC (CLASSE 3)
+  // ============================================================================
+  const PCP_DATA = {
+    "A_1": {
+      nome: "A_1 - Pianificazione",
+      criterio: "Almeno 1 scheda OK in PL1 o PL2",
+      famiglie: {
+        "A_1 - PL1": ["PL1_1","PL1_2","PL1_3","PL1_4","PL1_5","PL1_6","PL1_7","PL1_8","PL1_9"],
+        "A_1 - PL2": ["PL2_1","PL2_2","PL2_3","PL2_7","PL2_8","PL2_9"],
+        "A_1 - P7":  ["P7_3"],
+        "A_1 - P1":  ["P1_15_1"]
+      },
+      check: (okMap) => ({
+        pass: (okMap["A_1 - PL1"]?.size > 0) || (okMap["A_1 - PL2"]?.size > 0),
+        msg: "Richiesta almeno 1 scheda OK in PL1 o PL2"
+      }),
+      preset: [["A_1 - PL1", "PL1_1"]]
+    },
+    "A_2": {
+      nome: "A_2 - Affidamento",
+      criterio: "Almeno 1 scheda OK in AD1, AD2, AD3 o AD4",
+      famiglie: {
+        "A_2 - A3":  ["A3_6"],
+        "A_2 - AD1": ["AD1_25","AD1_26","AD1_27","AD1_28"],
+        "A_2 - AD2": ["AD2_25","AD2_26","AD2_27","AD2_28"],
+        "A_2 - AD3": ["AD3"],
+        "A_2 - AD4": ["AD4"],
+        "A_2 - AD5": ["AD5"]
+      },
+      check: (okMap) => ({
+        pass: ["A_2 - AD1","A_2 - AD2","A_2 - AD3","A_2 - AD4"].some(f => okMap[f]?.size > 0),
+        msg: "Richiesta almeno 1 scheda OK tra AD1, AD2, AD3 o AD4"
+      }),
+      preset: [["A_2 - AD3", "AD3"]]
+    },
+    "A_3": {
+      nome: "A_3 - Pubblicazione",
+      criterio: "Almeno 1 scheda OK in P1, P2, P3 o P4",
+      famiglie: {
+        "A_3 - P1": ["P1_10","P1_11","P1_12","P1_13","P1_14","P1_15_2","P1_16","P1_17","P1_18","P1_19","P1_20","P1_21","P1_23","P1_24"],
+        "A_3 - P2": ["P2_10","P2_11","P2_12","P2_13","P2_14","P2_16","P2_17","P2_18","P2_19","P2_20","P2_21","P2_23","P2_24"],
+        "A_3 - P3": ["P3_1","P3_2","P3_3","P3_4","P3_5"],
+        "A_3 - P4": ["P4_1","P4_2","P4_3","P4_4","P4_5","P4_6"],
+        "A_3 - P5": ["P5"],
+        "A_3 - P6": ["P6_1","P6_2"],
+        "A_3 - P7": ["P7_1_1","P7_1_2","P7_1_3","P7_2"]
+      },
+      check: (okMap) => ({
+        pass: ["A_3 - P1","A_3 - P2","A_3 - P3","A_3 - P4"].some(f => okMap[f]?.size > 0),
+        msg: "Richiesta almeno 1 scheda OK tra P1, P2, P3 o P4"
+      }),
+      preset: [["A_3 - P2", "P2_10"]]
+    },
+    "A_4": {
+      nome: "A_4 - Aggiudicazione",
+      criterio: "Tutte S1, S2, S3 + almeno 1 tra A1, A2, A3",
+      famiglie: {
+        "A_4 - S3":  ["S3"],
+        "A_4 - A1":  ["A1_29","A1_30","A1_31","A1_32","A1_33","A1_34","A1_35","A1_36","A1_37"],
+        "A_4 - A2":  ["A2_29","A2_30","A2_31","A2_32","A2_33","A2_34","A2_35","A2_36","A2_37"],
+        "A_4 - A3":  ["A3_1","A3_2","A3_3","A3_4","A3_5"],
+        "A_4 - A4":  ["A4_1","A4_2","A4_3","A4_4","A4_5","A4_6"],
+        "A_4 - A7":  ["A7.1.1","A7.1.2"],
+        "A_4 - NAG": ["NAG"],
+        "A_4 - S1":  ["S1"],
+        "A_4 - S2":  ["S2"],
+        "A_4 - SC":  ["SC1"]
+      },
+      check: (okMap) => {
+        const hasS = ["A_4 - S1","A_4 - S2","A_4 - S3"].every(f => okMap[f]?.size > 0);
+        const hasA = ["A_4 - A1","A_4 - A2","A_4 - A3"].some(f => okMap[f]?.size > 0);
+        return {
+          pass: hasS && hasA,
+          msg: !hasS ? "Mancano schede OK in S1, S2 o S3" : "Manca almeno 1 scheda OK in A1, A2 o A3"
+        };
+      },
+      preset: [["A_4 - S1","S1"], ["A_4 - S2","S2"], ["A_4 - S3","S3"], ["A_4 - A2","A2_29"]]
+    },
+    "A_5": {
+      nome: "A_5 - Esecuzione",
+      criterio: "Tutte le 8 famiglie con tutte le 19 schede OK",
+      famiglie: {
+        "A_5 - SC": ["SC1"],
+        "A_5 - I":  ["I1"],
+        "A_5 - M":  ["M1","M1_40","M2","M2_40","S4"],
+        "A_5 - SA": ["SA1"],
+        "A_5 - RS": ["RSU1","ES1","CS1"],
+        "A_5 - SO": ["SO1","RI1","SQ1"],
+        "A_5 - AC": ["AC1","IR1"],
+        "A_5 - CO": ["CO1","CO2","CL1"]
+      },
+      check: (okMap) => {
+        let mancanti = [];
+        for (const [fam, list] of Object.entries(PCP_DATA["A_5"].famiglie)) {
+          const tested = okMap[fam] || new Set();
+          list.forEach(s => { if (!tested.has(s)) mancanti.push(s); });
+        }
+        return {
+          pass: mancanti.length === 0,
+          msg: mancanti.length ? `Mancanti (${mancanti.length}/19): ${mancanti.slice(0,5).join(", ")}${mancanti.length>5?"...":""}` : "Completo (19/19)"
+        };
+      },
+      preset: [
+        ["A_5 - SC","SC1"],["A_5 - I","I1"],["A_5 - M","M1"],["A_5 - M","M1_40"],["A_5 - M","M2"],
+        ["A_5 - M","M2_40"],["A_5 - M","S4"],["A_5 - SA","SA1"],["A_5 - RS","RSU1"],["A_5 - RS","ES1"],
+        ["A_5 - RS","CS1"],["A_5 - SO","SO1"],["A_5 - SO","RI1"],["A_5 - SO","SQ1"],["A_5 - AC","AC1"],
+        ["A_5 - AC","IR1"],["A_5 - CO","CO1"],["A_5 - CO","CO2"],["A_5 - CO","CL1"]
+      ]
+    }
+  };
+
+  function buildAreaFamigliaOptions(selected = "") {
+    let html = `<option value="">-- Seleziona Area - Famiglia --</option>`;
+    for (const [, areaObj] of Object.entries(PCP_DATA)) {
+      html += `<optgroup label="${escapeHtml(areaObj.nome)}">`;
+      for (const famKey of Object.keys(areaObj.famiglie)) {
+        html += `<option value="${escapeHtml(famKey)}" ${famKey === selected ? "selected" : ""}>${escapeHtml(famKey)}</option>`;
+      }
+      html += `</optgroup>`;
+    }
+    return html;
+  }
+
+  function getSchedeForFamiglia(af) {
+    if (!af) return [];
+    const area = af.split(" - ")[0];
+    return PCP_DATA[area]?.famiglie[af] || [];
+  }
+
+  function collectPcpRows() {
+    const rows = [];
+    document.querySelectorAll("#pcp-test-tbody tr").forEach(tr => {
+      const af = tr.querySelector(".pcp-af").value.trim();
+      const scheda = tr.querySelector(".pcp-scheda").value.trim();
+      const esito = tr.querySelector(".pcp-esito").value.trim();
+      const versione = tr.querySelector(".pcp-ver").value.trim();
+      const data_ora = tr.querySelector(".pcp-dt").value.trim();
+      const id_appalto = tr.querySelector(".pcp-appalto").value.trim();
+      if (af || scheda || id_appalto) {
+        rows.push({ area_famiglia: af, scheda, esito, versione, data_ora, id_appalto });
+      }
+    });
+    return rows;
+  }
+
+  window.aggiungiRigaPCP = (preset = {}, skipSave = false) => {
+    const tbody = document.getElementById("pcp-test-tbody");
+    const tr = document.createElement("tr");
+    const afVal = preset.area_famiglia || "";
+    const schede = getSchedeForFamiglia(afVal);
+    const schedaOptions = schede.map(s => `<option value="${escapeHtml(s)}" ${s === preset.scheda ? "selected" : ""}>${escapeHtml(s)}</option>`).join("");
+    const defaultDt = new Date().toISOString().slice(0, 16).replace("T", " ");
+
+    tr.innerHTML = `
+      <td>
+        <select class="form-select form-select-sm pcp-af" onchange="onChangeAF(this)">
+          ${buildAreaFamigliaOptions(afVal)}
+        </select>
+      </td>
+      <td>
+        <select class="form-select form-select-sm pcp-scheda" onchange="aggiornaStatoPCP()">
+          <option value="">-- Scheda --</option>
+          ${schedaOptions}
+        </select>
+      </td>
+      <td><code class="pcp-req-id text-primary small">[PCP - - ]</code></td>
+      <td>
+        <select class="form-select form-select-sm pcp-esito" onchange="aggiornaStatoPCP()">
+          <option value="OK" ${(preset.esito || "OK") === "OK" ? "selected" : ""}>OK</option>
+          <option value="KO" ${preset.esito === "KO" ? "selected" : ""}>KO</option>
+        </select>
+      </td>
+      <td><input type="text" class="form-control form-control-sm pcp-ver" placeholder="v. 1.0" value="${escapeHtml(preset.versione || "v. 1.0")}" oninput="aggiornaStatoPCP()"></td>
+      <td><input type="text" class="form-control form-control-sm pcp-dt" placeholder="AAAA-MM-GG hh:mm" value="${escapeHtml(preset.data_ora || defaultDt)}" oninput="aggiornaStatoPCP()"></td>
+      <td><input type="text" class="form-control form-control-sm pcp-appalto" placeholder="UUID idAppalto" value="${escapeHtml(preset.id_appalto || "")}" oninput="aggiornaStatoPCP()"></td>
+      <td class="text-end">
+        <button type="button" class="btn btn-link text-danger p-0" title="Elimina riga" onclick="this.closest('tr').remove(); aggiornaStatoPCP();">&times;</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+    aggiornaStatoPCP(skipSave);
+  };
+
+  window.onChangeAF = (selectEl) => {
+    const tr = selectEl.closest("tr");
+    const schedaSel = tr.querySelector(".pcp-scheda");
+    const schede = getSchedeForFamiglia(selectEl.value);
+    schedaSel.innerHTML = `<option value="">-- Scheda --</option>` + schede.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+    if (schede.length === 1) schedaSel.value = schede[0];
+    aggiornaStatoPCP();
+  };
+
+  window.generaSetMinimoArea = () => {
+    const area = document.getElementById("preset-area-select").value;
+    const rows = PCP_DATA[area]?.preset || [];
+    const tbody = document.getElementById("pcp-test-tbody");
+    // Rimuove eventuale riga vuota iniziale prima di inserire il set
+    if (tbody.children.length === 1) {
+      const firstAf = tbody.children[0].querySelector(".pcp-af").value;
+      if (!firstAf) tbody.innerHTML = "";
+    }
+    rows.forEach(([af, scheda]) => {
+      aggiungiRigaPCP({
+        area_famiglia: af,
+        scheda,
+        esito: "OK",
+        id_appalto: crypto.randomUUID ? crypto.randomUUID() : `pcp-${Date.now()}`
+      }, true);
+    });
+    aggiornaStatoPCP();
+  };
+
+  window.svuotaTabellaPCP = () => {
+    document.getElementById("pcp-test-tbody").innerHTML = "";
+    document.getElementById("pcp-validation-alerts").innerHTML = "";
+    aggiungiRigaPCP();
+  };
+
+  window.aggiornaStatoPCP = (skipSave = false) => {
+    const rows = document.querySelectorAll("#pcp-test-tbody tr");
+    const okMap = {};
+    let validCount = 0;
+
+    rows.forEach(tr => {
+      const af = tr.querySelector(".pcp-af").value;
+      const sc = tr.querySelector(".pcp-scheda").value;
+      const esito = tr.querySelector(".pcp-esito").value;
+      tr.querySelector(".pcp-req-id").textContent = `[PCP- ${af || "A - F"} - ${sc || "S"} ]`;
+
+      if (af && sc) {
+        validCount++;
+        if (esito === "OK") {
+          if (!okMap[af]) okMap[af] = new Set();
+          okMap[af].add(sc);
+        }
+      }
+    });
+
+    document.getElementById("badge-pcp-count").textContent = validCount;
+
+    const cardsContainer = document.getElementById("pcp-criteria-cards");
+    cardsContainer.innerHTML = Object.entries(PCP_DATA).map(([, area]) => {
+      const res = area.check(okMap);
+      const borderClass = res.pass ? "border-success" : "border-warning";
+      const badgeHtml = res.pass
+        ? `<span class="badge bg-success">CERTIFICABILE</span>`
+        : `<span class="badge bg-warning text-dark">NON COMPLETA</span>`;
+      return `
+        <div class="col-md">
+          <div class="card h-100 ${borderClass}">
+            <div class="card-body p-2">
+              <div class="d-flex justify-content-between align-items-start mb-1">
+                <strong class="small">${escapeHtml(area.nome)}</strong>
+                ${badgeHtml}
+              </div>
+              <div class="text-muted" style="font-size: 0.75rem;">${escapeHtml(area.criterio)}</div>
+              <div class="mt-1 fw-semibold ${res.pass ? "text-success" : "text-danger"}" style="font-size: 0.75rem;">
+                ${res.pass ? "Criterio minimo rispettato" : escapeHtml(res.msg)}
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }).join("");
+
+    if (!skipSave) {
+      saveDraftToLocalStorage();
+    }
+  };
+
+  window.validaPCPServerSide = async () => {
+    const alertBox = document.getElementById("pcp-validation-alerts");
+    const btn = document.getElementById("validatePcpServerBtn");
+    const rows = collectPcpRows();
+
+    btn.disabled = true;
+    btn.textContent = "Verifica in corso...";
+    try {
+      const resp = await fetch("/api/pcp/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ test_rows: rows })
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || "Errore durante la validazione PCP.");
+
+      const errorsHtml = data.row_errors.length
+        ? `<ul class="mb-0 mt-1">${data.row_errors.map(e => `<li>${escapeHtml(e)}</li>`).join("")}</ul>`
+        : "";
+
+      const areasSummary = Object.entries(data.aree).map(([code, st]) => `
+        <li><strong>${escapeHtml(code)}</strong>: ${st.certificabile ? "✅" : "⚠️"} ${escapeHtml(st.dettaglio)}</li>
+      `).join("");
+
+      const boxClass = (data.valid_syntax && data.all_areas_certifiable)
+        ? "alert-success"
+        : data.valid_syntax
+          ? "alert-warning"
+          : "alert-danger";
+
+      alertBox.innerHTML = `
+        <div class="alert ${boxClass} small mb-0">
+          <strong>Esito validazione server-side PCP ANAC:</strong>
+          ${data.totale_righe} righe analizzate (${data.totale_test_ok} test con esito OK).
+          ${errorsHtml}
+          <ul class="mb-0 mt-2">${areasSummary}</ul>
+        </div>
+      `;
+    } catch (err) {
+      alertBox.innerHTML = `<div class="alert alert-danger small mb-0">${escapeHtml(err.message)}</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Verifica Criteri e Sintassi (Backend)";
+    }
+  };
+
+  window.esportaPCPExcel = async () => {
+    const alertBox = document.getElementById("pcp-validation-alerts");
+    const btn = document.getElementById("exportPcpExcelBtn");
+    const rows = collectPcpRows();
+
+    btn.disabled = true;
+    btn.textContent = "Generazione Excel...";
+    try {
+      const resp = await fetch("/api/pcp/export-excel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ test_rows: rows })
+      });
+      if (!resp.ok) {
+        const errData = await resp.json().catch(() => ({}));
+        throw new Error(errData.detail || "Errore durante l'esportazione Excel.");
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Checklist_Classe3_Test_PCP_ANAC_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      alertBox.innerHTML = `<div class="alert alert-danger small mb-0">${escapeHtml(err.message)}</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Esporta Tracciato Excel (.xlsx)";
+    }
+  };
+
+  // ============================================================================
   // PERSISTENZA BOZZA LOCALE (LOCALSTORAGE)
   // ============================================================================
   function saveDraftToLocalStorage() {
@@ -810,6 +1236,7 @@
         legal_name: document.getElementById("legal_name").value,
         vat_or_tax_code: document.getElementById("vat_or_tax_code").value,
         pec: document.getElementById("pec").value,
+        pcp_tests: collectPcpRows(),
         states: {}
       };
       for (const ver of Object.keys(catalogsByVersion)) {
@@ -830,7 +1257,10 @@
   function restoreDraftFromLocalStorage() {
     try {
       const rawDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
-      if (!rawDraft) return;
+      if (!rawDraft) {
+        aggiungiRigaPCP({}, true);
+        return;
+      }
       const draft = JSON.parse(rawDraft);
       if (draft.platform_name) document.getElementById("platform_name").value = draft.platform_name;
       if (draft.platform_version) document.getElementById("platform_version").value = draft.platform_version;
@@ -857,13 +1287,21 @@
           }
         }
       }
+      if (Array.isArray(draft.pcp_tests) && draft.pcp_tests.length > 0) {
+        draft.pcp_tests.forEach(row => aggiungiRigaPCP(row, true));
+      } else {
+        aggiungiRigaPCP({}, true);
+      }
+
       if (draft.activeVersion && catalogsByVersion[draft.activeVersion]) {
         activeVersion = draft.activeVersion;
       }
       if (draft.activeClass && CLASS_ORDER.includes(draft.activeClass)) {
         activeClass = draft.activeClass;
       }
-    } catch (_) {}
+    } catch (_) {
+      aggiungiRigaPCP({}, true);
+    }
   }
 
   ["platform_name", "platform_version", "declarant_role", "legal_name", "vat_or_tax_code", "pec"].forEach(id => {
@@ -881,6 +1319,9 @@
       document.getElementById(id).value = "";
     });
     document.getElementById("declaration_accepted").checked = false;
+    document.getElementById("pcp-test-tbody").innerHTML = "";
+    document.getElementById("pcp-validation-alerts").innerHTML = "";
+    aggiungiRigaPCP({}, true);
     selectRulesVersion("PAD_2.0_ALLEGATO_2");
   });
 
@@ -989,12 +1430,15 @@
     document.getElementById("prevClassBtn").disabled = (idx === 0);
     document.getElementById("nextClassBtn").disabled = (idx === CLASS_ORDER.length - 1);
 
+    const pcpCount = collectPcpRows().filter(r => r.area_famiglia && r.scheda).length;
+
     document.getElementById("globalSummaryBar").innerHTML = `
       <strong>Riepilogo (${labels.summaryName}) pronto per firma unica:</strong>
       Totale requisiti (Classi 1–3): <strong>${totalReqs}</strong>
       (<span class="text-success fw-bold">${totalSi} SI</span>,
        <span class="text-danger fw-bold">${totalNo} NO</span>,
-       <span class="text-warning-emphasis fw-bold">${totalNa} NON APPLICABILI</span>).
+       <span class="text-warning-emphasis fw-bold">${totalNa} NON APPLICABILI</span>)
+      &bull; Sessioni Test PCP ANAC allegate: <strong>${pcpCount}</strong>.
     `;
   }
 
@@ -1183,6 +1627,8 @@
       ...currentCatalog.classes.CLASSE_3
     ];
 
+    const pcpTestsValid = collectPcpRows().filter(r => r.area_famiglia && r.scheda);
+
     const payload = {
       rules_version: activeVersion,
       platform_name: document.getElementById("platform_name").value.trim(),
@@ -1194,6 +1640,7 @@
       declarant_role: document.getElementById("declarant_role").value,
       declaration_statement_accepted: true,
       items: unifiedItems,
+      pcp_tests: pcpTestsValid,
       client_events: clientEvents
     };
 
@@ -1415,24 +1862,25 @@
 
   document.getElementById("refreshArchiveBtn").addEventListener("click", loadArchiveTable);
   document.getElementById("archive-tab").addEventListener("shown.bs.tab", loadArchiveTable);
+  document.getElementById("compile-tab").addEventListener("shown.bs.tab", renderClassSelectorAndSummary);
 
-window.fillDemoUser = (scheme, idp, name, surname, cf) => {
-  document.getElementById("demo_eid_scheme").value = scheme;
-  document.getElementById("demo_origin_idp").value = idp;
-  document.getElementById("demo_given_name").value = name;
-  document.getElementById("demo_family_name").value = surname;
-  document.getElementById("demo_fiscal_code").value = cf;
-};
+  window.fillDemoUser = (scheme, idp, name, surname, cf) => {
+    document.getElementById("demo_eid_scheme").value = scheme;
+    document.getElementById("demo_origin_idp").value = idp;
+    document.getElementById("demo_given_name").value = name;
+    document.getElementById("demo_family_name").value = surname;
+    document.getElementById("demo_fiscal_code").value = cf;
+  };
 
-document.getElementById("fillDemoPlatformBtn").addEventListener("click", () => {
-  document.getElementById("platform_name").value = "Piattaforma Acquisti Digitali PA";
-  document.getElementById("platform_version").value = "2.1.0-demo";
-  document.getElementById("declarant_role").value = "LEGALE_RAPPRESENTANTE";
-  document.getElementById("legal_name").value = "Ente Pubblico / Gestore Demo S.p.A.";
-  document.getElementById("vat_or_tax_code").value = "12345678901";
-  document.getElementById("pec").value = "protocollo.pad@pec.esempio.it";
-  saveDraftToLocalStorage();
-});
+  document.getElementById("fillDemoPlatformBtn").addEventListener("click", () => {
+    document.getElementById("platform_name").value = "Piattaforma Acquisti Digitali PA";
+    document.getElementById("platform_version").value = "2.1.0-demo";
+    document.getElementById("declarant_role").value = "LEGALE_RAPPRESENTANTE";
+    document.getElementById("legal_name").value = "Ente Pubblico / Gestore Demo S.p.A.";
+    document.getElementById("vat_or_tax_code").value = "12345678901";
+    document.getElementById("pec").value = "protocollo.pad@pec.esempio.it";
+    saveDraftToLocalStorage();
+  });
 
   // Avvio
   restoreDraftFromLocalStorage();
