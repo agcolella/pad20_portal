@@ -2011,5 +2011,12 @@ function applyAgidAuthUI() {
     saveDraftToLocalStorage();
   });
 
-  // Avvio
-  restore
+// Avvio
+  applyAgidAuthUI();
+  restoreDraftFromLocalStorage();
+  renderAll();
+  refreshAgidAuthState();
+  loadArchiveTable();
+</script>
+</body>
+</html>
