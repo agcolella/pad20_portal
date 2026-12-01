@@ -437,65 +437,68 @@
   </form>
 </main>
 
-<!-- MODALE SIMULATORE AGID LOGIN (ATTIVA SOLO SE AGID_LOGIN_DEMO_MODE=true) -->
+<!-- MODALE SIMULATORE AGID LOGIN (SPID / CIE / eIDAS) -->
 <div class="modal fade" id="agidDemoModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog">
     <div class="modal-content">
       <div class="modal-header bg-primary text-white">
-        <h5 class="modal-title">AgID Login — Ambiente di Collaudo OIDC</h5>
+        <h5 class="modal-title">Autenticazione Federata AgID Login — SPID / CIE</h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
       <form id="agidDemoForm">
         <div class="modal-body">
           <div class="alert alert-info small py-2">
-            <div class="d-flex flex-wrap gap-2 mb-3">
-              <button type="button" class="btn btn-sm btn-outline-primary" onclick="fillDemoUser('SPID', 'https://identity.infocert.it', 'Mario', 'Rossi', 'RSSMRA80A01H501U')">
-                Profilo Demo 1 (SPID - Mario Rossi)
+            <div class="fw-bold mb-2">Accesso rapido collaudo (1 clic):</div>
+            <div class="d-flex flex-wrap gap-2 mb-2">
+              <button type="button" class="btn btn-sm btn-primary" onclick="fillDemoUser('SPID', 'https://identity.infocert.it', 'Mario', 'Rossi', 'RSSMRA80A01H501U')">
+                SPID — Mario Rossi
               </button>
-              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillDemoUser('CIE', 'https://idserver.servizicie.interno.gov.it', 'Giulia', 'Bianchi', 'BNCGLI85M41F205X')">
-                Profilo Demo 2 (CIE - Giulia Bianchi)
+              <button type="button" class="btn btn-sm btn-outline-primary" onclick="fillDemoUser('CIE', 'https://idserver.servizicie.interno.gov.it', 'Giulia', 'Bianchi', 'BNCGLI85M41F205X')">
+                CIE — Giulia Bianchi
               </button>
             </div>
-            In produzione (<code>AGID_LOGIN_DEMO_MODE=false</code>), il pulsante <strong>Entra con AgID Login</strong>
-            reindirizza direttamente al provider federato <code>https://login.agid.gov.it</code>.
+            <div class="text-muted">
+              In produzione (<code>AGID_LOGIN_DEMO_MODE=false</code>), il pulsante reindirizza al gateway federato <code>https://login.agid.gov.it</code> (SPID / CIE / eIDAS).
+            </div>
           </div>
+
           <div class="mb-3">
-            <label class="form-label fw-bold">Schema eID Federato dietro AgID Login *</label>
-            <select class="form-select" id="demo_eid_scheme">
+            <label class="form-label fw-bold">Schema eID Federato *</label>
+            <select class="form-select" id="demo_eid_scheme" onchange="onDemoSchemeChange(this.value)">
               <option value="SPID" selected>SPID (Livello 2 / Livello 3)</option>
-              <option value="CIE">CIE (Carta d'Identità Elettronica — Livello 2 / 3)</option>
+              <option value="CIE">CIE — Carta d'Identità Elettronica (Livello 2 / 3)</option>
               <option value="eIDAS">eIDAS / Nodo Italiano FICEP</option>
             </select>
           </div>
           <div class="mb-3">
             <label class="form-label fw-bold">Identity Provider Originario *</label>
             <select class="form-select" id="demo_origin_idp">
-              <option value="https://identity.infocert.it">InfoCert ID</option>
-              <option value="https://posteid.poste.it">PosteID (Poste Italiane)</option>
-              <option value="https://loginspid.aruba.it">Aruba ID</option>
-              <option value="https://idserver.servizicie.interno.gov.it">Ministero dell'Interno (Entra con CIE)</option>
+              <option value="https://identity.infocert.it">InfoCert ID (SPID)</option>
+              <option value="https://posteid.poste.it">PosteID — Poste Italiane (SPID)</option>
+              <option value="https://loginspid.aruba.it">Aruba ID (SPID)</option>
+              <option value="https://idserver.servizicie.interno.gov.it">Ministero dell'Interno — Entra con CIE</option>
               <option value="https://ficep.eid.gov.it">Nodo eIDAS Italiano (FICEP)</option>
             </select>
           </div>
           <div class="row g-2 mb-3">
             <div class="col-6">
               <label class="form-label fw-bold">Nome *</label>
-              <input type="text" class="form-control" id="demo_given_name" required />
+              <input type="text" class="form-control" id="demo_given_name" value="Mario" required />
             </div>
             <div class="col-6">
               <label class="form-label fw-bold">Cognome *</label>
-              <input type="text" class="form-control" id="demo_family_name" required />
+              <input type="text" class="form-control" id="demo_family_name" value="Rossi" required />
             </div>
           </div>
           <div class="mb-2">
             <label class="form-label fw-bold">Codice Fiscale *</label>
-            <input type="text" class="form-control mono text-uppercase" id="demo_fiscal_code" maxlength="16" placeholder="16 caratteri alfanumerici" required />
+            <input type="text" class="form-control mono text-uppercase" id="demo_fiscal_code" maxlength="16" value="RSSMRA80A01H501U" required />
           </div>
           <div id="agidDemoError" class="alert alert-danger d-none mt-3 mb-0 small"></div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
-          <button type="submit" class="btn agid-btn" id="agidDemoSubmitBtn">Completa Autenticazione AgID Login</button>
+          <button type="submit" class="btn agid-btn" id="agidDemoSubmitBtn">Completa Autenticazione SPID / CIE</button>
         </div>
       </form>
     </div>
@@ -770,13 +773,29 @@
   // ============================================================================
   // GESTIONE SESSIONE AGID LOGIN (OIDC PRODUZIONE E COLLAUDO)
   // ============================================================================
-  function triggerAgidLogin() {
-    if (authState.demo_mode) {
+function triggerAgidLogin(preferredScheme = "SPID") {
+    if (authState.demo_mode !== false) {
+      if (preferredScheme === "CIE") {
+        fillDemoUser("CIE", "https://idserver.servizicie.interno.gov.it", "Giulia", "Bianchi", "BNCGLI85M41F205X");
+      } else {
+        fillDemoUser("SPID", "https://identity.infocert.it", "Mario", "Rossi", "RSSMRA80A01H501U");
+      }
       new bootstrap.Modal(document.getElementById("agidDemoModal")).show();
     } else {
-      window.location.href = "/api/auth/login";
+      window.location.href = `/api/auth/login?scheme=${encodeURIComponent(preferredScheme)}`;
     }
   }
+
+  window.onDemoSchemeChange = (scheme) => {
+    const idpSel = document.getElementById("demo_origin_idp");
+    if (scheme === "CIE") {
+      idpSel.value = "https://idserver.servizicie.interno.gov.it";
+    } else if (scheme === "eIDAS") {
+      idpSel.value = "https://ficep.eid.gov.it";
+    } else {
+      idpSel.value = "https://identity.infocert.it";
+    }
+  };
 
   async function logoutAgidLogin() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -795,7 +814,7 @@
     applyAgidAuthUI();
   }
 
-  function applyAgidAuthUI() {
+function applyAgidAuthUI() {
     const headerArea = document.getElementById("agidHeaderArea");
     const banner = document.getElementById("authNoticeBanner");
     const urlParams = new URLSearchParams(window.location.search);
@@ -805,7 +824,7 @@
       const s = authState.session;
       headerArea.innerHTML = `
         <span class="agid-badge">
-          AgID Login (${escapeHtml(s.eid_scheme)}): <strong>${escapeHtml(s.given_name)} ${escapeHtml(s.family_name)}</strong> (${escapeHtml(s.fiscal_code)})
+          ${escapeHtml(s.eid_scheme)}: <strong>${escapeHtml(s.given_name)} ${escapeHtml(s.family_name)}</strong> (${escapeHtml(s.fiscal_code)})
         </span>
         <button type="button" class="btn btn-outline-light btn-sm" id="agidLogoutBtn">Esci</button>
       `;
@@ -816,7 +835,7 @@
         <div>
           <strong>Autenticato tramite AgID Login</strong> — Schema: <b>${escapeHtml(s.eid_scheme)}</b>
           | IdP: <span class="mono">${escapeHtml(s.origin_idp)}</span>
-          | Assertion: <span class="mono">${escapeHtml(s.assertion_id)}</span>
+          | Assertion: <span class="mono">${escapeHtml(s.assertion_id || "OIDC-SESSION")}</span>
         </div>
         <span class="badge bg-success">Abilitato alla Firma Unica Art. 65 CAD</span>
       `;
@@ -827,31 +846,42 @@
       document.getElementById("agid_scheme_info").value = `${s.eid_scheme} (${s.origin_idp})`;
     } else {
       headerArea.innerHTML = `
-        <button type="button" class="btn agid-btn btn-sm px-3 py-2" id="agidHeaderLoginBtn">
-          Entra con AgID Login
-        </button>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn agid-btn btn-sm px-3 py-2" id="spidHeaderLoginBtn">
+            Entra con SPID
+          </button>
+          <button type="button" class="btn btn-light btn-sm px-3 py-2 fw-semibold text-primary" id="cieHeaderLoginBtn">
+            Entra con CIE
+          </button>
+        </div>
       `;
-      document.getElementById("agidHeaderLoginBtn").addEventListener("click", triggerAgidLogin);
+      document.getElementById("spidHeaderLoginBtn").addEventListener("click", () => triggerAgidLogin("SPID"));
+      document.getElementById("cieHeaderLoginBtn").addEventListener("click", () => triggerAgidLogin("CIE"));
 
       if (authError) {
         banner.className = "alert alert-danger d-flex flex-wrap justify-content-between align-items-center mb-4";
         banner.innerHTML = `
-          <div><strong>Errore AgID Login:</strong> ${escapeHtml(authError)}</div>
-          <button type="button" class="btn agid-btn btn-sm mt-2 mt-md-0" id="agidBannerLoginBtn">Riprova con AgID Login</button>
+          <div><strong>Errore Autenticazione SPID / CIE:</strong> ${escapeHtml(authError)}</div>
+          <div class="d-flex gap-2 mt-2 mt-md-0">
+            <button type="button" class="btn agid-btn btn-sm" id="spidBannerLoginBtn">Riprova con SPID</button>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="cieBannerLoginBtn">Riprova con CIE</button>
+          </div>
         `;
       } else {
         banner.className = "alert alert-warning d-flex flex-wrap justify-content-between align-items-center mb-4";
         banner.innerHTML = `
           <div>
-            <strong>Sessione AgID Login non attiva:</strong> puoi compilare la checklist e consultare l'archivio o verificare i file,
-            ma per protocollare l'istanza con <strong>Firma Unica ex art. 65 CAD</strong> è richiesta l'identificazione tramite <strong>AgID Login (SPID / CIE / eIDAS)</strong>.
+            <strong>Sessione SPID / CIE non attiva:</strong> puoi compilare la checklist (Tab 1 e Tab 2),
+            ma per apporre la <strong>Firma Unica ex art. 65 CAD</strong> è richiesta l'identificazione tramite <strong>SPID o CIE (AgID Login)</strong>.
           </div>
-          <button type="button" class="btn agid-btn btn-sm mt-2 mt-md-0" id="agidBannerLoginBtn">
-            Entra con AgID Login
-          </button>
+          <div class="d-flex gap-2 mt-2 mt-md-0">
+            <button type="button" class="btn agid-btn btn-sm" id="spidBannerLoginBtn">Entra con SPID</button>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="cieBannerLoginBtn">Entra con CIE</button>
+          </div>
         `;
       }
-      document.getElementById("agidBannerLoginBtn").addEventListener("click", triggerAgidLogin);
+      document.getElementById("spidBannerLoginBtn").addEventListener("click", () => triggerAgidLogin("SPID"));
+      document.getElementById("cieBannerLoginBtn").addEventListener("click", () => triggerAgidLogin("CIE"));
 
       document.getElementById("declarant_name").value = "";
       document.getElementById("declarant_surname").value = "";
