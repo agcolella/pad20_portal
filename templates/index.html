@@ -265,6 +265,9 @@
                 <button type="button" class="btn btn-success btn-sm" id="exportPcpExcelBtn" onclick="esportaPCPExcel()">
                   Esporta Tracciato Excel (.xlsx)
                 </button>
+                <button type="button" class="btn btn-dark btn-sm" id="exportPcpJsonBtn" onclick="esportaPCPJson()">
+                  Esporta JSON (.json)
+                </button>
               </div>
               <button type="button" class="btn btn-outline-danger btn-sm" onclick="svuotaTabellaPCP()">
                 Svuota righe test PCP
@@ -1322,6 +1325,64 @@ function applyAgidAuthUI() {
       btn.textContent = "Esporta Tracciato Excel (.xlsx)";
     }
   };
+
+window.esportaPCPJson = () => {
+    const alertBox = document.getElementById("pcp-validation-alerts");
+    const rows = collectPcpRows();
+
+    if (rows.length === 0) {
+      alertBox.innerHTML = `<div class="alert alert-warning small mb-0">Nessuna sessione di test PCP ANAC compilata da esportare in JSON.</div>`;
+      return;
+    }
+
+    const pcpEval = evaluatePcpCompletenessClient();
+    const areaSummary = {};
+    for (const [code, area] of Object.entries(PCP_DATA)) {
+      const res = area.check(pcpEval.okMap || {});
+      areaSummary[code] = {
+        nome: area.nome,
+        criterio: area.criterio,
+        certificabile: res.pass,
+        dettaglio: res.pass ? "Criterio minimo rispettato" : res.msg
+      };
+    }
+
+    const exportPayload = {
+      schema: "PAD_CLASSE_3_TEST_PCP_ANAC",
+      rules_version: activeVersion,
+      exported_at_utc: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+      platform: {
+        platform_name: document.getElementById("platform_name").value.trim() || null,
+        platform_version: document.getElementById("platform_version").value.trim() || null,
+        legal_name: document.getElementById("legal_name").value.trim() || null,
+        vat_or_tax_code: document.getElementById("vat_or_tax_code").value.trim().toUpperCase() || null
+      },
+      summary: {
+        total_rows: rows.length,
+        total_ok: rows.filter(r => r.esito === "OK").length,
+        total_ko: rows.filter(r => r.esito === "KO").length,
+        all_areas_certifiable: pcpEval.valid,
+        areas: areaSummary
+      },
+      test_rows: rows.map(r => ({
+        requirement_id: `[PCP- ${r.area_famiglia || "A - F"} - ${r.scheda || "S"} ]`,
+        area_famiglia: r.area_famiglia,
+        scheda: r.scheda,
+        esito: r.esito,
+        versione: r.versione,
+        data_ora: r.data_ora,
+        id_appalto: r.id_appalto
+      }))
+    };
+
+    const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Checklist_Classe3_Test_PCP_ANAC_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };  
 
   // ============================================================================
   // PERSISTENZA BOZZA LOCALE (LOCALSTORAGE)
