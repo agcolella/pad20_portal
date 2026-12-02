@@ -13,9 +13,8 @@ from typing import Any, Dict, List, Optional, Tuple
 import openpyxl
 from openpyxl.styles import Alignment, Font, PatternFill
 import pikepdf
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
-from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -408,8 +407,8 @@ def build_pdfa_report(payload: ChecklistPayload, canonical_hash: str) -> bytes:
 # Endpoints API e Pagine Web
 # ---------------------------------------------------------------------------
 @app.get("/", response_class=HTMLResponse)
-async def index(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request})
+async def index():
+    return FileResponse(os.path.join(BASE_DIR, "templates", "index.html"))
 
 
 @app.post("/api/import-pcp")
