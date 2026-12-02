@@ -1,656 +1,2473 @@
-<!-- Versione: 2.1.0 | Data: 2026-12-02 | File: templates/index.html -->
-<!-- Descrizione: Interfaccia web completa per verifica checklist PAD ANAC/AgID con importazione Excel/CSV/JSON PCP, validazione live UUID v4 idAppalto e consolidamento PDF/A-2b -->
+<!-- Version: 2.7.0 | Date: 2026-12-02 | File: templates/index.html -->
+<!-- Description: Interfaccia web Portale Checklist PAD 1.0/2.0 con importazione diretta Excel ANAC (.xlsx), -->
+<!--              log PDND-PCP (.csv/.json) e validazione real-time UUID v4 e Data-ora ISO-8601. -->
 <!DOCTYPE html>
 <html lang="it">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Validatore Checklist Certificazione PAD — ANAC / AgID</title>
+  <title>Portale Checklist PAD 1.0 / 2.0 — AgID Login &amp; Firma Unica</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <style>
-    :root {
-      --primary: #003366;
-      --accent: #0066cc;
-      --bg: #f4f6f9;
-      --card: #ffffff;
-      --border: #d0d7de;
-      --text: #1f2937;
-      --muted: #57606a;
-      --ok: #1b7f3b;
-      --ko: #cf222e;
-      --warn: #9a6700;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-    header {
-      background: var(--primary);
-      color: #fff;
-      padding: 18px 28px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-    header h1 { margin: 0; font-size: 1.25rem; }
-    header span { font-size: 0.85rem; opacity: 0.85; }
-    .container { max-width: 1240px; margin: 24px auto; padding: 0 20px; }
-
-    /* Tabs */
-    .tabs {
-      display: flex;
-      gap: 6px;
-      border-bottom: 2px solid var(--border);
-      margin-bottom: 20px;
-      flex-wrap: wrap;
-    }
-    .tab-btn {
-      padding: 10px 18px;
-      border: 1px solid transparent;
-      border-bottom: none;
-      background: #e9eef5;
-      color: var(--primary);
-      font-weight: 600;
-      border-radius: 6px 6px 0 0;
-      cursor: pointer;
-    }
-    .tab-btn.active {
-      background: var(--card);
-      border-color: var(--border);
-      color: var(--accent);
-      margin-bottom: -2px;
-      border-bottom: 2px solid var(--card);
-    }
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
-
-    /* Cards & Forms */
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 20px;
-      margin-bottom: 18px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-    }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
-    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: var(--primary); }
-    input[type="text"], select, textarea {
-      width: 100%;
-      padding: 8px 10px;
-      border: 1px solid var(--border);
-      border-radius: 5px;
-      font-size: 0.9rem;
-    }
-    input[type="text"]:focus, select:focus, textarea:focus {
-      outline: none;
-      border-color: var(--accent);
-      box-shadow: 0 0 0 2px rgba(0,102,204,0.15);
-    }
-
-    /* Buttons */
-    .btn {
-      padding: 8px 14px;
-      border-radius: 5px;
-      border: none;
-      font-weight: 600;
-      font-size: 0.9rem;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .btn-primary { background: var(--accent); color: #fff; }
-    .btn-primary:hover { background: #0052a3; }
-    .btn-success { background: var(--ok); color: #fff; }
-    .btn-outline { background: #fff; color: var(--primary); border: 1px solid var(--border); }
-    .btn-danger { background: #ffebe9; color: var(--ko); border: 1px solid #ffcecb; padding: 5px 9px; }
-
-    /* Tables */
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: middle; }
-    th { background: #f0f4f8; color: var(--primary); font-weight: 600; }
-
-    /* Import Bar & Diagnostic */
-    .pcp-import-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-      padding: 14px 16px;
-      background: #f0f6fc;
-      border: 1px solid #bcd4ec;
-      border-radius: 6px;
-      margin-bottom: 16px;
-    }
-    .diagnostic-box {
+    body { background-color: #f4f6f9; color: #1e293b; }
+    .pa-header { background: #003366; color: #fff; border-bottom: 4px solid #0066cc; }
+    .agid-btn { background-color: #0066cc; border-color: #0059b3; color: #fff; font-weight: 600; }
+    .agid-btn:hover { background-color: #0052a3; border-color: #00478f; color: #fff; }
+    .agid-badge { background: #0059b3; color: #fff; font-size: 0.85rem; padding: 0.4rem 0.75rem; border-radius: 4px; border: 1px solid rgba(255,255,255,0.25); }
+    .req-card { border-left: 4px solid #0066cc; transition: border-color 0.2s; }
+    .req-card.status-NO { border-left-color: #dc3545; }
+    .req-card.status-NON_APPLICABILE { border-left-color: #f59e0b; }
+    .req-card.status-SI { border-left-color: #198754; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.85rem; }
+    .nav-tabs .nav-link { font-weight: 600; color: #334155; }
+    .nav-tabs .nav-link.active { color: #003366; border-bottom: 3px solid #003366; }
+    .class-pill, .version-pill { cursor: pointer; border: 2px solid #cbd5e1; background: #fff; transition: all 0.15s; user-select: none; }
+    .class-pill.active, .version-pill.active { border-color: #003366; background: #eff6ff; box-shadow: 0 2px 6px rgba(0,51,102,0.12); }
+    #scrollTopBtn {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 1050;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
       display: none;
-      padding: 12px 16px;
-      border-radius: 6px;
-      margin-bottom: 16px;
-      font-size: 0.9rem;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 51, 102, 0.28);
+      font-size: 1.25rem;
+      line-height: 1;
     }
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 12px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      background: #e1ecf4;
-      color: var(--primary);
-    }
-    .uuid-valid { border-color: #2e7d32 !important; background-color: #f1f8e9 !important; }
-    .uuid-invalid { border-color: #d32f2f !important; background-color: #ffebee !important; }
   </style>
 </head>
 <body>
 
-<header>
-  <div>
-    <h1>Validatore Checklist Certificazione PAD (ANAC / AgID)</h1>
-    <span>Conformità Regole Tecniche PAD Classi 1, 2, 3 — Importazione Tracciati PCP &amp; Sigillo RFC 8785</span>
+<header class="pa-header py-3 mb-4 shadow-sm">
+  <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <h1 class="h4 mb-0">Portale Validazione Checklist PAD (RT 1.0 Cap. 3 / RT 2.0)</h1>
+      <small class="text-light opacity-75">Autenticazione Federata AgID Login (SPID / CIE) &bull; Firma Unica Classi 1–3 e Test PCP ANAC ex art. 65 CAD</small>
+    </div>
+    <div id="agidHeaderArea" class="d-flex align-items-center gap-2"></div>
   </div>
-  <span class="badge" style="background:#fff; color:#003366;">v2.1.0</span>
 </header>
 
-<div class="container">
-  <!-- Barra Dati Generali -->
-  <div class="card">
-    <div class="grid-2">
-      <div>
-        <label for="rules_version">Versione Regole Tecniche</label>
-        <select id="rules_version" onchange="onRulesVersionChange()">
-          <option value="PAD_2.0_ALLEGATO_2" selected>Regole Tecniche v. 2.0 (DT AgID n. 267/2025 - Allegato 2)</option>
-          <option value="PAD_1.0_ALLEGATO_1">Regole Tecniche v. 1.0 (DT AgID n. 137/2023 - Allegato 1)</option>
-        </select>
-      </div>
-      <div>
-        <label for="denominazione_pad">Denominazione Piattaforma (PAD)</label>
-        <input type="text" id="denominazione_pad" placeholder="Es. Portale Appalti Ente / Suite e-Procurement" />
-      </div>
-      <div>
-        <label for="versione_pad">Versione Software PAD</label>
-        <input type="text" id="versione_pad" placeholder="Es. 4.12.0" />
-      </div>
-      <div>
-        <label for="gestore_ragione_sociale">Gestore / Titolare Piattaforma</label>
-        <input type="text" id="gestore_ragione_sociale" placeholder="Ragione Sociale" />
-      </div>
-      <div>
-        <label for="gestore_cf_piva">Codice Fiscale / P.IVA Gestore</label>
-        <input type="text" id="gestore_cf_piva" placeholder="01234567890" />
-      </div>
-      <div>
-        <label for="soggetto_valutatore">Soggetto Valutatore / OdC</label>
-        <input type="text" id="soggetto_valutatore" placeholder="Organismo di Valutazione della Conformità" />
-      </div>
-    </div>
-  </div>
+<main class="container mb-5">
+  <!-- BANNER STATO AUTENTICAZIONE AGID LOGIN -->
+  <div id="authNoticeBanner" class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center mb-4"></div>
 
-  <!-- Navigazione Tab -->
-  <div class="tabs">
-    <button type="button" class="tab-btn active" onclick="switchTab('tab-requisiti', this)">1. Checklist Requisiti Tecnici</button>
-    <button type="button" class="tab-btn" onclick="switchTab('tab-pcp', this)">2. Test Interoperabilità PCP ANAC</button>
-    <button type="button" class="tab-btn" onclick="switchTab('tab-consolidamento', this)">3. Consolidamento &amp; Export PDF/A</button>
-  </div>
+  <ul class="nav nav-tabs mb-4" id="portalTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" id="compile-tab" data-bs-toggle="tab" data-bs-target="#compilePane" type="button" role="tab">
+        1. Compilazione Classi 1–3
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="pcp-anac-tab" data-bs-toggle="tab" data-bs-target="#pcp-anac-pane" type="button" role="tab" aria-controls="pcp-anac-pane" aria-selected="false">
+        2. Test PCP ANAC (Classe 3) e Firma Unica
+        <span id="badge-pcp-count" class="badge bg-primary ms-1">0</span>
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="verify-tab" data-bs-toggle="tab" data-bs-target="#verifyPane" type="button" role="tab">
+        3. Verifica Integrità (JSON &amp; PDF/A-2b)
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="archive-tab" data-bs-toggle="tab" data-bs-target="#archivePane" type="button" role="tab">
+        4. Registro Istanze Protocollate
+      </button>
+    </li>
+  </ul>
 
-  <!-- TAB 1: REQUISITI TECNICI -->
-  <div id="tab-requisiti" class="tab-panel active">
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
-        <div>
-          <strong style="color:var(--primary);">Requisiti Tecnici e di Sicurezza (Classi 1, 2, 3)</strong>
-          <div style="font-size:0.85rem; color:var(--muted);">Allega evidenze documentali: il browser calcola automaticamente l'impronta SHA-256 locale.</div>
+  <!-- FORM UNIFICATO CHE INCLUDE TAB 1 (CLASSI 1-3) E TAB 2 (TEST PCP ANAC + FIRMA UNICA) -->
+  <form id="checklistForm" novalidate>
+    <div class="tab-content" id="portalTabsContent">
+      <!-- =================================================================== -->
+      <!-- TAB 1: COMPILAZIONE MULTI-CLASSE (CLASSI 1, 2 E 3)                  -->
+      <!-- =================================================================== -->
+      <div class="tab-pane fade show active" id="compilePane" role="tabpanel" aria-labelledby="compile-tab">
+        <!-- SEZIONE 0: SCELTA VERSIONE REGOLE TECNICHE -->
+        <div class="card shadow-sm mb-4 border-primary">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold text-primary">0. Selezione Versione Regole Tecniche AgID</span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="resetDraftBtn">Azzera Bozza Ambiente Corrente</button>
+          </div>
+          <div class="card-body">
+            <div class="row g-3" id="versionSelectorGrid">
+              <div class="col-md-6">
+                <div class="p-3 rounded version-pill" id="pill_PAD_1.0_CAP_3" data-version="PAD_1.0_CAP_3">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <strong class="text-primary">Regole Tecniche v. 1.0 (01/06/2023) — Cap. 3</strong>
+                    <span class="badge bg-secondary">72 requisiti</span>
+                  </div>
+                  <div class="small text-muted mt-1">
+                    Classe 1 (par. 3.2 Requisiti CAD/generali), Classe 2 (par. 3.3.1 Classe 2-a + par. 3.3.2 Classe 2-b), Classe 3 (par. 3.4 Interoperabilità per area dichiarata).
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="p-3 rounded version-pill active" id="pill_PAD_2.0_ALLEGATO_2" data-version="PAD_2.0_ALLEGATO_2">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <strong class="text-primary">Regole Tecniche v. 2.0 — Allegato 2 Checklist</strong>
+                    <span class="badge bg-primary">71 requisiti</span>
+                  </div>
+                  <div class="small text-muted mt-1">
+                    Classe 1 (par. 2.1 Funzionali generali), Classe 2 (par. 2.2 Funzionali specifici), Classe 3 (par. 2.3 Interoperabilità PCP integrale A_1–A_5).
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-        <div style="display:flex; gap:8px;">
-          <button type="button" class="btn btn-outline" onclick="setAllRequisiti('SI')">Imposta tutti su SI</button>
-          <button type="button" class="btn btn-primary" onclick="addRequisitoRow()">+ Aggiungi Requisito</button>
+
+        <!-- SEZIONE 1: DATI GENERALI E ATTRIBUTI DA AGID LOGIN -->
+        <div class="card shadow-sm mb-4">
+          <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="fw-bold text-primary">1. Contesto Identità Digitale (AgID Login) e Dati Piattaforma</span>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="fillDemoPlatformBtn">
+              Ripristina Piattaforma Demo Ambiente Corrente
+            </button>
+          </div>
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-md-5">
+                <label class="form-label">Nome Piattaforma PAD *</label>
+                <input type="text" class="form-control" id="platform_name" placeholder="Es. Suite E-Procurement PA" required />
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Versione *</label>
+                <input type="text" class="form-control" id="platform_version" placeholder="Es. 2.0.0" required />
+              </div>
+              <div class="col-md-5">
+                <label class="form-label">Qualifica Dichiarante *</label>
+                <select class="form-select" id="declarant_role">
+                  <option value="LEGALE_RAPPRESENTANTE" selected>Legale Rappresentante</option>
+                  <option value="DELEGATO_AUTORIZZATO">Delegato Autorizzato</option>
+                </select>
+              </div>
+
+              <div class="col-md-5">
+                <label class="form-label">Ragione Sociale / Ente Gestore *</label>
+                <input type="text" class="form-control" id="legal_name" placeholder="Denominazione titolare o gestore PAD" required />
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">P.IVA (11 cifre) / CF Ente (16 car.) *</label>
+                <input type="text" class="form-control mono text-uppercase" id="vat_or_tax_code" maxlength="16" placeholder="12345678901" required />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Domicilio Digitale (PEC) *</label>
+                <input type="email" class="form-control" id="pec" placeholder="protocollo@pec.ente.it" required />
+              </div>
+
+              <div class="col-md-3">
+                <label class="form-label">Nome (da AgID Login)</label>
+                <input type="text" class="form-control bg-light" id="declarant_name" readonly placeholder="Autenticarsi con SPID / CIE" />
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Cognome (da AgID Login)</label>
+                <input type="text" class="form-control bg-light" id="declarant_surname" readonly placeholder="Autenticarsi con SPID / CIE" />
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Codice Fiscale (da AgID Login)</label>
+                <input type="text" class="form-control mono bg-light" id="declarant_cf" readonly placeholder="Autenticarsi con SPID / CIE" />
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Schema / IdP Origine</label>
+                <input type="text" class="form-control mono bg-light" id="agid_scheme_info" readonly placeholder="Non autenticato" />
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th style="width:90px;">Codice</th>
-              <th style="width:110px;">Sezione</th>
-              <th>Descrizione Requisito</th>
-              <th style="width:110px;">Esito</th>
-              <th style="width:220px;">Note / Osservazioni</th>
-              <th style="width:210px;">Evidenza (SHA-256)</th>
-            </tr>
-          </thead>
-          <tbody id="requisiti-table-body"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
+        <!-- SEZIONE 2: NAVIGAZIONE TRA LE CLASSI 1, 2 E 3 -->
+        <div class="card shadow-sm mb-4">
+          <div class="card-header bg-white">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+              <span class="fw-bold text-primary" id="checklistBoxTitle">2. Checklist Requisiti (Classi 1, 2 e 3)</span>
+              <div class="d-flex gap-2">
+                <input type="text" class="form-control form-control-sm" id="searchInput" placeholder="Filtra per ID o testo..." style="width: 220px;" />
+                <select class="form-select form-select-sm" id="statusFilter" style="width: 170px;">
+                  <option value="ALL">Tutti gli esiti</option>
+                  <option value="SI">Solo SI</option>
+                  <option value="NO">Solo NO</option>
+                  <option value="NON_APPLICABILE">Solo NON APPLICABILE</option>
+                </select>
+              </div>
+            </div>
+            <div class="row g-2" id="classSelectorGrid"></div>
+          </div>
 
-  <!-- TAB 2: TEST PCP ANAC -->
-  <div id="tab-pcp" class="tab-panel">
-    <div class="card">
-      <!-- Barra Importazione Excel / CSV / JSON -->
-      <div class="pcp-import-bar">
-        <div style="flex:1; min-width:240px;">
-          <strong style="display:block; color:#003366;">Importa tracciato test PCP / Log PDND</strong>
-          <span style="font-size:0.85rem; color:#455a64;">
-            Carica un foglio Excel (<code>.xlsx</code>), un file <code>.csv</code> o un export log <code>.json</code> per popolare e validare automaticamente la tabella.
+          <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 pb-2 border-bottom gap-2">
+              <h2 class="h6 mb-0 fw-bold text-dark" id="currentClassHeading"></h2>
+              <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-secondary" id="prevClassBtn">&larr; Classe Precedente</button>
+                <button type="button" class="btn btn-outline-primary" id="nextClassBtn">Classe Successiva &rarr;</button>
+              </div>
+            </div>
+            <div id="requirementsContainer"></div>
+          </div>
+        </div>
+
+        <!-- PULSANTE PASSAGGIO AL TAB 2 -->
+        <div class="d-flex justify-content-between align-items-center bg-white p-3 rounded border shadow-sm">
+          <span class="small text-muted">
+            Completata la revisione delle Classi 1–3, prosegui al <strong>Tab 2</strong> per compilare o importare le schede di Test PCP ANAC e apporre la <strong>Firma Unica</strong>.
           </span>
-        </div>
-
-        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-          <select id="pcp-import-mode" style="width:auto;">
-            <option value="replace">Sostituisci tabella</option>
-            <option value="append">Accoda a esistenti</option>
-          </select>
-
-          <input type="file" id="pcp-file-input" accept=".xlsx,.csv,.json" style="display:none;" onchange="handlePcpFileImport(event)" />
-          <button type="button" class="btn btn-primary" onclick="document.getElementById('pcp-file-input').click()">
-            Carica File PCP (.xlsx / .csv / .json)
+          <button type="button" class="btn btn-primary" id="goToPcpTabBtn">
+            Prosegui al Tab 2: Test PCP ANAC (Classe 3) &rarr;
           </button>
         </div>
-      </div>
+      </div> <!-- CHIUSURA TAB 1 (#compilePane) -->
 
-      <!-- Banner Diagnostico Importazione -->
-      <div id="pcp-import-report" class="diagnostic-box"></div>
+      <!-- =================================================================== -->
+      <!-- TAB 2: TEST PCP ANAC (CLASSE 3) E SOTTOSCRIZIONE TELEMATICA UNICA   -->
+      <!-- =================================================================== -->
+      <div class="tab-pane fade" id="pcp-anac-pane" role="tabpanel" aria-labelledby="pcp-anac-tab">
+        <div class="card shadow-sm mb-4">
+          <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <div class="d-flex align-items-center gap-2">
+                <h2 class="h6 mb-0 fw-bold text-primary" id="pcpHeaderTitle">Checklist Classe 3 — Test Interoperabilità PCP ANAC</h2>
+                <span class="badge bg-primary" id="pcpRegimeBadge">RT v. 2.0</span>
+              </div>
+              <small class="text-muted" id="pcpHeaderSubtitle">
+                Riferimento: Allegato 2 Regole Tecniche v. 2.0 (par. 2.3) &bull; Obbligo integrale aree A_1–A_5
+              </small>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <div class="input-group input-group-sm" style="width: auto;">
+                <select id="preset-area-select" class="form-select">
+                  <option value="A_1">Set minimo A_1 (Pianificazione)</option>
+                  <option value="A_2">Set minimo A_2 (Affidamento)</option>
+                  <option value="A_3">Set minimo A_3 (Pubblicazione)</option>
+                  <option value="A_4">Set minimo A_4 (Aggiudicazione)</option>
+                  <option value="A_5" id="presetA5Option">Set completo A_5 (Esecuzione - 19 schede)</option>
+                </select>
+                <button type="button" class="btn btn-outline-secondary" onclick="generaSetMinimoArea()">
+                  + Inserisci set obbligatorio
+                </button>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" onclick="aggiungiRigaPCP()">
+                + Aggiungi sessione di test
+              </button>
+            </div>
+          </div>
 
-      <!-- Azioni Manuali ed Export Excel -->
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
-        <span style="font-size:0.85rem; color:var(--muted);">
-          Il campo <strong>idAppalto</strong> viene validato in tempo reale secondo lo standard UUID v4 ANAC.
-        </span>
-        <div style="display:flex; gap:8px;">
-          <button type="button" class="btn btn-outline" onclick="exportPcpExcel()">Esporta Excel PCP (.xlsx)</button>
-          <button type="button" class="btn btn-primary" onclick="addPcpRow()">+ Aggiungi Riga Test</button>
+          <div class="card-body">
+            <!-- Barra Importazione Diretta da Excel ANAC (.xlsx) e Log PDND-PCP (.csv / .json) -->
+            <div class="bg-light border rounded p-2 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="small fw-bold text-primary">Importazione rapida:</span>
+                <label class="btn btn-outline-success btn-sm mb-0" id="importPcpExcelBtnLabel">
+                  Importa da Excel PCP ANAC (.xlsx)
+                  <input type="file" id="importPcpExcelInput" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onchange="importaPCPExcel(this)" />
+                </label>
+                <label class="btn btn-outline-dark btn-sm mb-0" id="importPcpLogBtnLabel">
+                  Importa Log PDND-PCP (.csv / .json)
+                  <input type="file" id="importPcpLogInput" accept=".csv,.json,.ndjson,.log,.txt,text/csv,application/json" hidden onchange="importaPCPLog(this)" />
+                </label>
+              </div>
+              <div class="form-check form-switch mb-0 small">
+                <input class="form-check-input" type="checkbox" id="importAppendMode" />
+                <label class="form-check-label text-muted" for="importAppendMode">Accoda alle righe esistenti</label>
+              </div>
+            </div>
+
+            <!-- Nota metodologica dinamica per versione RT -->
+            <div class="alert alert-light border small py-2 mb-3" id="pcpRegimeNotice"></div>
+
+            <!-- Cruscotto Criteri di Certificazione per Area Funzionale -->
+            <div class="row g-2 mb-4" id="pcp-criteria-cards"></div>
+
+            <!-- Tabella Sessioni di Test -->
+            <div class="table-responsive border rounded mb-3">
+              <table class="table table-sm table-hover align-middle mb-0" id="pcp-test-table">
+                <thead class="table-light">
+                  <tr>
+                    <th style="width: 20%;">Area - Famiglia (A - F)</th>
+                    <th style="width: 13%;">Scheda (S)</th>
+                    <th style="width: 18%;">ID Requisito generato</th>
+                    <th style="width: 8%;">Esito</th>
+                    <th style="width: 8%;">Versione</th>
+                    <th style="width: 14%;">Data-ora (ISO / AAAA-MM-GG hh:mm)</th>
+                    <th style="width: 16%;">idAppalto (UUID v4)</th>
+                    <th style="width: 3%;"></th>
+                  </tr>
+                </thead>
+                <tbody id="pcp-test-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-primary btn-sm" id="validatePcpServerBtn" onclick="validaPCPServerSide()">
+                  Verifica Criteri e Sintassi (Backend)
+                </button>
+                <button type="button" class="btn btn-success btn-sm" id="exportPcpExcelBtn" onclick="esportaPCPExcel()">
+                  Esporta Tracciato Excel (.xlsx)
+                </button>
+                <button type="button" class="btn btn-dark btn-sm" id="exportPcpJsonBtn" onclick="esportaPCPJson()">
+                  Esporta JSON (.json)
+                </button>
+              </div>
+              <button type="button" class="btn btn-outline-danger btn-sm" onclick="svuotaTabellaPCP()">
+                Svuota righe test PCP
+              </button>
+            </div>
+
+            <div id="pcp-validation-alerts" class="mt-3"></div>
+          </div>
         </div>
-      </div>
 
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th style="width:120px;">Scheda</th>
-              <th style="width:165px;">Data / Ora</th>
-              <th style="width:310px;">idAppalto (UUID v4 ANAC)</th>
-              <th style="width:105px;">Esito</th>
-              <th>Note / Esito Chiamata</th>
-              <th style="width:60px;">Azioni</th>
-            </tr>
-          </thead>
-          <tbody id="pcp-table-body"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
+        <!-- SEZIONE 3: UNICA SOTTOSCRIZIONE FINALE APPLICATA A TUTTE LE SCHEDE (CLASSI 1-3 + PCP ANAC) -->
+        <div class="card shadow-sm border-primary mb-4">
+          <div class="card-header bg-primary text-white fw-bold d-flex justify-content-between align-items-center">
+            <span>3. Sottoscrizione Telematica Unica (Classi 1–3 e Tutte le Schede Test PCP ANAC) ex Art. 65 CAD</span>
+            <button type="button" class="btn btn-outline-light btn-sm" id="backToCompileTabBtn">&larr; Torna al Tab 1</button>
+          </div>
+          <div class="card-body">
+            <div class="alert alert-info py-2 small mb-3" id="globalSummaryBar"></div>
+            <div class="form-check mb-3">
+              <input class="form-check-input" type="checkbox" id="declaration_accepted" required />
+              <label class="form-check-label" for="declaration_accepted">
+                Consapevole delle sanzioni penali previste dall'art. 76 del D.P.R. 445/2000 in caso di dichiarazioni mendaci,
+                confermo con <strong>unica sottoscrizione telematica</strong> la veridicità di tutti i requisiti compilati
+                per le <strong>Classi 1, 2 e 3</strong> delle Regole Tecniche selezionate e di <strong>tutte le schede di test di interoperabilità PCP ANAC</strong>
+                sopra dichiarate, richiedendo la protocollazione, il consolidamento crittografico unificato (RFC 8785 SHA-256) e la generazione del documento riepilogativo unico PDF/A-2b.
+              </label>
+            </div>
+            <div id="errorAlert" class="alert alert-danger d-none"></div>
+            <button type="submit" class="btn btn-primary btn-lg" id="submitBtn">
+              Apponi Firma Unica (Art. 65 CAD) su Classi 1–3 e Schede PCP, Protocolla e Genera PDF/A-2b
+            </button>
+          </div>
+        </div>
 
-  <!-- TAB 3: CONSOLIDAMENTO & EXPORT -->
-  <div id="tab-consolidamento" class="tab-panel">
-    <div class="card">
-      <h3 style="margin-top:0; color:var(--primary);">Identificazione Firmatario e Sigillo Crittografico</h3>
-      <div class="grid-2" style="margin-bottom:16px;">
-        <div>
-          <label for="auth_provider">Ambiente Autenticazione (Art. 65 CAD)</label>
-          <select id="auth_provider">
-            <option value="SPID">SPID (Sistema Pubblico di Identità Digitale)</option>
-            <option value="CIE">CIE (Carta d'Identità Elettronica)</option>
-          </select>
-        </div>
-        <div>
-          <label for="firmatario_nome">Nome e Cognome Dichiarante</label>
-          <input type="text" id="firmatario_nome" placeholder="Es. Mario Rossi" />
-        </div>
-        <div>
-          <label for="firmatario_cf">Codice Fiscale Dichiarante</label>
-          <input type="text" id="firmatario_cf" placeholder="RSSMRA80A01H501U" />
-        </div>
-      </div>
+        <!-- RISULTATO CONSOLIDAMENTO -->
+        <div id="resultPanel" class="card shadow border-success d-none">
+          <div class="card-header bg-success text-white fw-bold">
+            Istanza Unificata (Classi 1–3 + Tutte le Schede PCP ANAC) Protocollata e Consolidata con Successo
+          </div>
+          <div class="card-body">
+            <div class="row g-3 mb-3">
+              <div class="col-md-3">
+                <div class="p-3 bg-light border rounded">
+                  <div class="small text-muted">Numero Protocollo</div>
+                  <div class="mono fw-bold text-success" id="resProtocol"></div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="p-3 bg-light border rounded">
+                  <div class="small text-muted">Regime Regole Tecniche</div>
+                  <div class="mono fw-bold text-primary" id="resRulesVer"></div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="p-3 bg-light border rounded">
+                  <div class="small text-muted">ID Sottomissione</div>
+                  <div class="mono fw-bold" id="resSubId"></div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="p-3 bg-light border rounded">
+                  <div class="small text-muted">Timestamp Sottoscrizione (UTC)</div>
+                  <div class="mono fw-bold" id="resTimestamp"></div>
+                </div>
+              </div>
+              <div class="col-12">
+                <div class="p-3 bg-light border rounded">
+                  <div class="small text-muted">Impronta SHA-256 Payload Unificato Classi 1–3 + Schede PCP (Canonicalizzazione RFC 8785 - JCS)</div>
+                  <div class="mono fw-bold text-primary text-break" id="resPayloadHash"></div>
+                </div>
+              </div>
+              <div class="col-12">
+                <div class="p-3 bg-light border rounded">
+                  <div class="small text-muted">Impronta SHA-256 Documento Riepilogativo PDF/A-2b</div>
+                  <div class="mono fw-bold text-dark text-break" id="resPdfHash"></div>
+                </div>
+              </div>
+            </div>
 
-      <div style="display:flex; gap:10px; flex-wrap:wrap;">
-        <button type="button" class="btn btn-success" onclick="consolidateChecklist()">
-          1. Consolida e Calcola Hash RFC 8785
-        </button>
-        <button type="button" class="btn btn-primary" onclick="downloadPdfA()">
-          2. Scarica Report PDF/A-2b
-        </button>
-        <button type="button" class="btn btn-outline" onclick="downloadCanonicalJson()">
-          3. Scarica Record JSON Canonicalizzato
-        </button>
-      </div>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              <button type="button" class="btn btn-danger" id="downloadPdfBtn">
+                Scarica Riepilogo Unico PDF/A-2b (.pdf)
+              </button>
+              <button type="button" class="btn btn-dark" id="downloadJsonBtn">
+                Scarica Record Unico Canonicalizzato + Audit (.json)
+              </button>
+            </div>
 
-      <div id="consolidation-output" style="display:none; margin-top:18px; padding:14px; background:#f8fafc; border:1px solid var(--border); border-radius:6px;">
-        <div style="font-weight:600; color:var(--ok); margin-bottom:6px;">Record consolidato con successo</div>
-        <div style="font-size:0.85rem; margin-bottom:8px;">
-          <strong>Impronta SHA-256 (RFC 8785):</strong> <code id="out-sha256" style="word-break:break-all;"></code>
+            <label class="form-label fw-bold small text-muted">Anteprima Record JSON Consolidato (Classi 1, 2, 3 e Schede PCP ANAC):</label>
+            <pre class="bg-dark text-light p-3 rounded mono" style="max-height: 360px; overflow: auto;" id="jsonPreview"></pre>
+          </div>
         </div>
-        <div id="out-warnings" style="font-size:0.85rem; color:var(--ko);"></div>
+      </div> <!-- CHIUSURA TAB 2 (#pcp-anac-pane) -->
+
+      <!-- =================================================================== -->
+      <!-- TAB 3: VERIFICA INTEGRITÀ JSON E PDF/A                              -->
+      <!-- =================================================================== -->
+      <div class="tab-pane fade" id="verifyPane" role="tabpanel" aria-labelledby="verify-tab">
+        <div class="card shadow-sm mb-4">
+          <div class="card-header bg-white fw-bold text-primary">
+            Verifica Indipendente RFC 8785 (JCS), Registro Centrale e Conformità PDF/A-2b
+          </div>
+          <div class="card-body">
+            <p class="text-muted small">
+              Carica il file <code>.json</code> consolidato e (opzionalmente) il relativo documento riepilogativo <code>.pdf</code>
+              per ricalcolare l'impronta SHA-256 canonicalizzata, riscontrarla con il registro centrale e verificare l'integrità del PDF/A-2b.
+            </p>
+
+            <div id="verifyFormSection">
+              <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                  <label class="form-label fw-bold">1. Record JSON della Checklist (.json) *</label>
+                  <input type="file" class="form-control" id="verifyJsonInput" accept=".json,application/json" />
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-bold">2. Riepilogo PDF/A-2b (.pdf) — Opzionale</label>
+                  <input type="file" class="form-control" id="verifyPdfInput" accept=".pdf,application/pdf" />
+                </div>
+              </div>
+
+              <div id="verifyErrorAlert" class="alert alert-danger d-none"></div>
+              <button type="button" class="btn btn-primary" id="verifyBtn">
+                Esegui Verifica Crittografica
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="verifyResultPanel" class="card shadow d-none">
+          <div class="card-header text-white fw-bold" id="verifyResultHeader"></div>
+          <div class="card-body" id="verifyResultBody"></div>
+        </div>
+      </div> <!-- CHIUSURA TAB 3 (#verifyPane) -->
+
+      <!-- =================================================================== -->
+      <!-- TAB 4: ARCHIVIO ISTANZE PROTOCOLLATE                                -->
+      <!-- =================================================================== -->
+      <div class="tab-pane fade" id="archivePane" role="tabpanel" aria-labelledby="archive-tab">
+        <div class="card shadow-sm">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold text-primary" id="archiveTitle">Registro Istanze PAD Consolidate</span>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="refreshArchiveBtn">
+              Aggiorna Elenco
+            </button>
+          </div>
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-hover table-sm align-middle">
+                <thead class="table-light">
+                  <tr>
+                    <th>Protocollo</th>
+                    <th>Data UTC</th>
+                    <th>Regime</th>
+                    <th>Piattaforma</th>
+                    <th>Titolare / Gestore</th>
+                    <th>Dichiarante</th>
+                    <th>Identità</th>
+                    <th>Artefatti</th>
+                  </tr>
+                </thead>
+                <tbody id="archiveTableBody">
+                  <tr><td colspan="8" class="text-center text-muted py-3">Caricamento archivio...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div> <!-- CHIUSURA TAB 4 (#archivePane) -->
+    </div> <!-- CHIUSURA .tab-content -->
+  </form>
+</main>
+
+<!-- PULSANTE FISSO TORNA ALL'INIZIO PAGINA -->
+<button type="button" class="btn btn-primary" id="scrollTopBtn" title="Torna all'inizio della pagina" aria-label="Torna all'inizio della pagina">
+  &#8593;
+</button>
+
+<!-- MODALE SIMULATORE AGID LOGIN (SPID / CIE / eIDAS) -->
+<div class="modal fade" id="agidDemoModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title">Autenticazione Federata AgID Login — SPID / CIE</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
+      <form id="agidDemoForm">
+        <div class="modal-body">
+          <div class="alert alert-info small py-2">
+            <div class="fw-bold mb-2">Accesso rapido collaudo (ambienti separati):</div>
+            <div class="d-flex flex-wrap gap-2 mb-2">
+              <button type="button" class="btn btn-sm btn-primary" onclick="fillDemoUser('SPID', 'https://identity.infocert.it', 'Mario', 'Rossi', 'RSSMRA80A01H501U')">
+                SPID — Mario Rossi
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-primary" onclick="fillDemoUser('CIE', 'https://idserver.servizicie.interno.gov.it', 'Giulia', 'Bianchi', 'BNCGLI85M41F205X')">
+                CIE — Giulia Bianchi
+              </button>
+            </div>
+            <div class="text-muted">
+              In produzione (<code>AGID_LOGIN_DEMO_MODE=false</code>), il pulsante reindirizza al gateway federato <code>https://login.agid.gov.it</code> (SPID / CIE / eIDAS).
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">Schema eID Federato *</label>
+            <select class="form-select" id="demo_eid_scheme" onchange="onDemoSchemeChange(this.value)">
+              <option value="SPID" selected>SPID (Livello 2 / Livello 3)</option>
+              <option value="CIE">CIE — Carta d'Identità Elettronica (Livello 2 / 3)</option>
+              <option value="eIDAS">eIDAS / Nodo Italiano FICEP</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Identity Provider Originario *</label>
+            <select class="form-select" id="demo_origin_idp">
+              <option value="https://identity.infocert.it">InfoCert ID (SPID)</option>
+              <option value="https://posteid.poste.it">PosteID — Poste Italiane (SPID)</option>
+              <option value="https://loginspid.aruba.it">Aruba ID (SPID)</option>
+              <option value="https://idserver.servizicie.interno.gov.it">Ministero dell'Interno — Entra con CIE</option>
+              <option value="https://ficep.eid.gov.it">Nodo eIDAS Italiano (FICEP)</option>
+            </select>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label fw-bold">Nome *</label>
+              <input type="text" class="form-control" id="demo_given_name" value="Mario" required />
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-bold">Cognome *</label>
+              <input type="text" class="form-control" id="demo_family_name" value="Rossi" required />
+            </div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label fw-bold">Codice Fiscale *</label>
+            <input type="text" class="form-control mono text-uppercase" id="demo_fiscal_code" maxlength="16" value="RSSMRA80A01H501U" required />
+          </div>
+          <div id="agidDemoError" class="alert alert-danger d-none mt-3 mb-0 small"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
+          <button type="submit" class="btn agid-btn" id="agidDemoSubmitBtn">Completa Autenticazione SPID / CIE</button>
+        </div>
+      </form>
     </div>
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-  // Regex UUID v4 conforme alle specifiche ANAC PCP
-  const ANAC_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const JUSTIFICATION_REGEX = /^[A-Za-z0-9À-ÖØ-öø-ÿ\s.,;:()'\-\/]+$/;
+  const UUID_V4_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const DATETIME_PCP_REGEX = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})?$/;
+  const CLASS_ORDER = ["CLASSE_1", "CLASSE_2", "CLASSE_3"];
 
-  // Dataset iniziale requisiti rappresentativi
-  const DEFAULT_REQUISITI = [
-    { codice: "REQ-1.1", sezione: "3.1.1", descrizione: "Autenticazione forte SPID/CIE/eIDAS per tutti gli utenti della piattaforma", esito: "SI", note: "" },
-    { codice: "REQ-1.2", sezione: "3.1.4", descrizione: "Tracciamento immodificabile dei log di sistema e audit trail delle operazioni", esito: "SI", note: "" },
-    { codice: "REQ-2.1", sezione: "3.2.2", descrizione: "Interoperabilità PDND tramite voucher e-service per invio schede PCP ANAC", esito: "SI", note: "" },
-    { codice: "REQ-3.1", sezione: "3.3.1", descrizione: "Gestione integrale del ciclo di vita digitale dell'appalto (Classe 3)", esito: "SI", note: "" }
-  ];
-
-  let lastConsolidatedJson = null;
-
-  // Gestione Tab
-  function switchTab(tabId, btnEl) {
-    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-    document.getElementById(tabId).classList.add("active");
-    btnEl.classList.add("active");
+  function isValidUuidV4(val) {
+    return UUID_V4_REGEX.test(String(val || "").trim());
   }
 
-  function onRulesVersionChange() {
-    const reportEl = document.getElementById("pcp-import-report");
-    if (reportEl) reportEl.style.display = "none";
+  function isValidPcpDateTime(val) {
+    const raw = String(val || "").trim();
+    if (!DATETIME_PCP_REGEX.test(raw)) return false;
+    const parsed = Date.parse(raw.replace(" ", "T"));
+    return !Number.isNaN(parsed);
   }
 
-  // -------------------------------------------------------------------------
-  // Tab 1: Gestione Requisiti ed Evidenze SHA-256
-  // -------------------------------------------------------------------------
+  function makeReq(cls, id, section, description, defaultStatus = "SI", defaultJust = "") {
+    return {
+      certification_class: cls,
+      requirement_id: id,
+      section,
+      description,
+      compliance_status: defaultStatus,
+      justification: defaultJust,
+      evidence_references: []
+    };
+  }
+
+  // ============================================================================
+  // CATALOGO 1: REGOLE TECNICHE v. 1.0 DEL 01/06/2023 — CAPITOLO 3 (72 REQUISITI)
+  // ============================================================================
+  function buildRT10Catalog() {
+    return {
+      labels: {
+        boxTitle: "2. Checklist Requisiti RT v. 1.0 (01/06/2023) — Capitolo 3",
+        summaryName: "RT v. 1.0 Cap. 3",
+        CLASSE_1: { short: "Classe 1 (10 req.)", title: "3.2 Requisiti derivanti dalle disposizioni del CAD e da norme di carattere generale (Classe 1)" },
+        CLASSE_2: { short: "Classe 2 (54 req.)", title: "3.3 Requisiti funzionali del ciclo di vita digitale dei contratti (Classe 2-a e Classe 2-b)" },
+        CLASSE_3: { short: "Classe 3 (8 req.)", title: "3.4 Requisiti di interoperabilità (Classe 3)" }
+      },
+      classes: {
+        CLASSE_1: [
+          makeReq("CLASSE_1", "[3.2-1.1]", "[3.2-1] Rispetto requisiti normativi", "Rispettare le disposizioni in materia di sicurezza informatica, in particolare i requisiti minimi di cui all'Allegato B del Regolamento ex art. 33-septies, comma 4, D.L. 179/2012 emesso dall'AGID e le ulteriori disposizioni dell'Agenzia per la Cybersicurezza Nazionale."),
+          makeReq("CLASSE_1", "[3.2-1.2]", "[3.2-1] Rispetto requisiti normativi", "Rispettare il d.lgs. 24 gennaio 2006, n. 36, in relazione ai dati e alle informazioni da gestire e rendere fruibili in formato aperto."),
+          makeReq("CLASSE_1", "[3.2-1.3]", "[3.2-1] Rispetto requisiti normativi", "Rispettare la legge 9 gennaio 2004, n. 4 in relazione alla semplificazione dell'accesso degli utenti e, in particolare, delle persone con disabilità agli strumenti informatici."),
+          makeReq("CLASSE_1", "[3.2-2.1]", "[3.2-2] Rispetto Linee Guida AGID", "Rispettare le Linee Guida sulla formazione, gestione e conservazione dei documenti informatici, emesse dall'AGID ai sensi del CAD."),
+          makeReq("CLASSE_1", "[3.2-2.2]", "[3.2-2] Rispetto Linee Guida AGID", "Rispettare le Linee Guida sull'accessibilità degli strumenti informatici, emesse dall'AGID ai sensi della legge 9 gennaio 2004, n. 4."),
+          makeReq("CLASSE_1", "[3.2-3.1]", "[3.2-3] Monitoraggio normativo e standard", "Monitorare costantemente la pubblicazione di norme, linee guida e regole tecniche al fine di garantire la conformità alle norme applicabili delle piattaforme e dei servizi da esse prestati."),
+          makeReq("CLASSE_1", "[3.2-3.2]", "[3.2-3] Monitoraggio normativo e standard", "Operare in linea con quanto previsto da standard e best practice come ISO/IEC 20000-1, ISO 9001:2015 e ISO/IEC 27001."),
+          makeReq("CLASSE_1", "[3.2-4.1]", "[3.2-4] Obblighi dei Gestori delle piattaforme", "Utilizzare esclusivamente Piattaforme cui sia stato rilasciato il Certificato AGID secondo quanto stabilito dall'articolo 26, comma 2 del Codice e presenti nell'apposito registro tenuto dall'ANAC."),
+          makeReq("CLASSE_1", "[3.2-4.2]", "[3.2-4] Obblighi dei Gestori delle piattaforme", "Configurare e gestire le piattaforme in conformità a quanto previsto nel Capitolo 5 delle Regole tecniche v. 1.0 ed alle istruzioni fornite dal Titolare."),
+          makeReq("CLASSE_1", "[3.2-5]", "[3.2-5] Separazione organizzativa", "Nel caso in cui il Titolare ed il Gestore della piattaforma siano il medesimo soggetto, garantire una separazione organizzativa interna che consenta di attribuire le responsabilità individuate delle Regole tecniche ai ruoli di Gestore e Titolare.")
+        ],
+        CLASSE_2: [
+          makeReq("CLASSE_2", "[3.3.1.1-1]", "[3.3.1.1] Classe 2-a: Accesso digitale alla piattaforma", "La piattaforma deve consentire l'identificazione degli utenti tramite i meccanismi di identificazione elettronica SPID e CIE."),
+          makeReq("CLASSE_2", "[3.3.1.1-2]", "[3.3.1.1] Classe 2-a: Accesso digitale alla piattaforma", "La piattaforma deve consentire l'identificazione elettronica degli utenti anche tramite altri meccanismi, in conformità alla normativa vigente. In particolare, per gli utenti europei, la piattaforma dovrebbe utilizzare le funzionalità del nodo eIDAS italiano [FICEP]."),
+          makeReq("CLASSE_2", "[3.3.1.1-3]", "[3.3.1.1] Classe 2-a: Accesso digitale alla piattaforma", "I meccanismi di autenticazione ulteriori di cui al [3.3.1.1-2] resi disponibili dalla piattaforma devono essere classificati dal Titolare secondo una propria valutazione, rispetto alle definizioni di livello di garanzia dello standard ISO/IEC 29115 (LoA2, LoA3 o LoA4)."),
+          makeReq("CLASSE_2", "[3.3.1.1-4]", "[3.3.1.1] Classe 2-a: Accesso digitale alla piattaforma", "La piattaforma deve garantire l'univocità del soggetto identificato indipendentemente dal meccanismo di identificazione elettronica utilizzato."),
+          makeReq("CLASSE_2", "[3.3.1.1-5]", "[3.3.1.1] Classe 2-a: Accesso digitale alla piattaforma", "L'identificazione elettronica dell'utente deve essere garantita al momento dell'accesso e rimane valida fino al termine della sessione di lavoro (es. eventuale integrazione con il sistema di single sign on dell'ente) fermo restando il rispetto dei requisiti di sicurezza."),
+          makeReq("CLASSE_2", "[3.3.1.2-1]", "[3.3.1.2] Classe 2-a: Registrazione, profilazione e delega", "La piattaforma deve prevedere un sistema di profilazione che consenta di associare un profilo applicativo alle singole utenze delle rispettive organizzazioni: Stazione Appaltante, Operatore Economico, Gestore della piattaforma."),
+          makeReq("CLASSE_2", "[3.3.1.2-2]", "[3.3.1.2] Classe 2-a: Registrazione, profilazione e delega", "La piattaforma deve consentire di associare il livello di garanzia minimo richiesto alle singole funzioni applicative o a loro aggregazioni logiche."),
+          makeReq("CLASSE_2", "[3.3.1.2-3]", "[3.3.1.2] Classe 2-a: Registrazione, profilazione e delega", "La piattaforma deve prevedere in relazione alla Stazione appaltante un profilo applicativo per il ruolo RUP, di cui all'articolo 15 del Codice, e dovrebbe rendere disponibili funzioni di creazione e revoca di ulteriori profili con specifiche deleghe in relazione alla gestione del ciclo di vita dei contratti e all'accesso del FVOE."),
+          makeReq("CLASSE_2", "[3.3.1.2-4]", "[3.3.1.2] Classe 2-a: Registrazione, profilazione e delega", "La piattaforma deve prevedere, ove applicabili, profili applicativi per i ruoli di Direttore dell'esecuzione o Direttore dei Lavori, Punto ordinante, Punto istruttore, Presidente di Commissione, deve consentire di associare allo stesso utente ruoli diversi e può rendere disponibili funzioni di creazione e revoca di ulteriori profili applicativi."),
+          makeReq("CLASSE_2", "[3.3.1.2-5]", "[3.3.1.2] Classe 2-a: Registrazione, profilazione e delega", "La piattaforma deve consentire al Gestore, e può consentire al RUP o al suo delegato, di conoscere il dettaglio di ogni profilo applicativo attribuito a ciascun utente in funzione del suo ruolo, i privilegi associati ad ogni ruolo applicativo e tutte le associazioni utente-profilo."),
+          makeReq("CLASSE_2", "[3.3.1.2-6]", "[3.3.1.2] Classe 2-a: Registrazione, profilazione e delega", "La piattaforma deve prevedere in relazione all'Operatore Economico un profilo applicativo per il ruolo di legale rappresentante o suo delegato e può rendere disponibili funzioni di creazione e revoca di ulteriori profili applicativi."),
+          makeReq("CLASSE_2", "[3.3.1.2-7]", "[3.3.1.2] Classe 2-a: Registrazione, profilazione e delega", "La piattaforma deve prevedere in relazione al Gestore il profilo applicativo di amministratore di sistema (ADS) della piattaforma e può rendere disponibili funzioni di creazione e revoca di ulteriori profili applicativi con specifiche funzioni amministrative individuate dal Gestore."),
+          makeReq("CLASSE_2", "[3.3.1.3-1]", "[3.3.1.3] Classe 2-a: Tracciabilità", "La piattaforma deve gestire un Registro di sistema, costituito da uno o più log, che garantisce la registrazione di ogni accesso (utente e profilo applicativo) e degli eventi significativi in relazione al ciclo di vita del contratto."),
+          makeReq("CLASSE_2", "[3.3.1.3-2]", "[3.3.1.3] Classe 2-a: Tracciabilità", "Per ogni evento registrato nel Registro di sistema la piattaforma deve riportare data e ora e, ove applicabili nel contesto dell'evento, i dati identificativi del soggetto fisico o giuridico o del dispositivo, la singola operazione effettuata con le informazioni necessarie alla sua contestualizzazione, l'indirizzo IP di provenienza e altre informazioni ritenute utili."),
+          makeReq("CLASSE_2", "[3.3.1.3-3]", "[3.3.1.3] Classe 2-a: Tracciabilità", "La piattaforma deve garantire l'inalterabilità del Registro di sistema e la possibilità di verifica della sua integrità."),
+          makeReq("CLASSE_2", "[3.3.1.3-4]", "[3.3.1.3] Classe 2-a: Tracciabilità", "La piattaforma deve produrre estratti del Registro di sistema con le informazioni raccolte per ogni singola procedura ed allegare tale estratto al relativo fascicolo di gara, nonché realizzare estratti relativi ad un periodo temporale determinabile dal Gestore del Sistema."),
+          makeReq("CLASSE_2", "[3.3.1.3-5]", "[3.3.1.3] Classe 2-a: Tracciabilità", "Le piattaforme devono avere la capacità di mantenere per due anni le informazioni presenti nel Registro di sistema, salvo differenti accordi con la SA presenti nell'accordo contrattuale di cui al paragrafo 5.1."),
+          makeReq("CLASSE_2", "[3.3.1.4-1.1]", "[3.3.1.4] Classe 2-a: Comunicazioni digitali", "Implementare un'area specifica di comunicazione tra SA e OE in relazione alla procedura e tracciare nel Registro di sistema ogni evento di invio e ricezione."),
+          makeReq("CLASSE_2", "[3.3.1.4-1.2]", "[3.3.1.4] Classe 2-a: Comunicazioni digitali", "Conservare nel fascicolo di gara ogni comunicazione scambiata nell'area specifica tra SA e OE."),
+          makeReq("CLASSE_2", "[3.3.1.4-2]", "[3.3.1.4] Classe 2-a: Comunicazioni digitali", "La piattaforma deve consentire alle stazioni appaltanti di inserire nel fascicolo di gara eventuali comunicazioni tra OE e SA avvenute su canali di comunicazione diversi dalla piattaforma, tra cui la mail e la posta certificata, tracciando l'operazione nel Registro di sistema."),
+          makeReq("CLASSE_2", "[3.3.1.4-3]", "[3.3.1.4] Classe 2-a: Comunicazioni digitali", "La piattaforma deve dichiarare esplicitamente a tutti gli utenti coinvolti dove avvengono le comunicazioni che hanno rilevanza in relazione alla procedura e richiedere i consensi necessari."),
+          makeReq("CLASSE_2", "[3.3.1.4-4]", "[3.3.1.4] Classe 2-a: Comunicazioni digitali", "La piattaforma può prevedere ulteriori meccanismi di notifica indicando in modo chiaro quale sia il canale che produce gli effetti di comunicazione."),
+          makeReq("CLASSE_2", "[3.3.2.1-1]", "[3.3.2.1] Classe 2-b: a) Redazione o acquisizione atti nativi digitali", "La piattaforma deve garantire la redazione o acquisizione degli atti in formato nativo digitale in tutte le attività del ciclo di vita del contratto previste nel Quadro sinottico, nel rispetto del paragrafo 2.1.1 delle Linee Guida [LG_DOC_INF], dell'allegato 2 (formati) e dell'allegato 5 (metadati)."),
+          makeReq("CLASSE_2", "[3.3.2.1-2]", "[3.3.2.1] Classe 2-b: a) Redazione o acquisizione atti nativi digitali", "La piattaforma deve dichiarare all'utente le dimensioni massime e i formati acquisibili dei file."),
+          makeReq("CLASSE_2", "[3.3.2.1-3]", "[3.3.2.1] Classe 2-b: a) Redazione o acquisizione atti nativi digitali", "La piattaforma può indicare limitazioni di formato per ragioni di sicurezza, ad esempio in relazione ai codici eseguibili."),
+          makeReq("CLASSE_2", "[3.3.2.1-4]", "[3.3.2.1] Classe 2-b: a) Redazione o acquisizione atti nativi digitali", "La piattaforma deve consentire l'acquisizione di documenti con firma o sigillo elettronico. Il mancato riconoscimento di una specifica forma di firma o sigillo non deve impedire l'acquisizione del documento."),
+          makeReq("CLASSE_2", "[3.3.2.1-5]", "[3.3.2.1] Classe 2-b: a) Redazione o acquisizione atti nativi digitali", "La piattaforma deve specificare per quali formati, nell'ambito del rispetto del requisito [3.3.2.1-4], effettua la validazione di firme e sigilli elettronici."),
+          makeReq("CLASSE_2", "[3.3.2.1-6]", "[3.3.2.1] Classe 2-b: a) Redazione o acquisizione atti nativi digitali", "La piattaforma deve fornire indicazioni chiare sul motivo in caso di mancata accettazione dell'acquisizione di un documento (es. superamento limite dimensionale, errore di validazione della firma, ecc.)."),
+          makeReq("CLASSE_2", "[3.3.2.1-7]", "[3.3.2.1] Classe 2-b: a) Redazione o acquisizione atti nativi digitali", "La piattaforma può rendere disponibili interfacce API con cui scambiare i dati, al fine dell'acquisizione dei documenti fermo restando il rispetto dei requisiti di accesso (par 3.3.1.1) e profilazione (par. 3.3.1.2)."),
+          makeReq("CLASSE_2", "[3.3.2.2-1]", "[3.3.2.2] Classe 2-b: c) Accesso elettronico documentazione di gara", "La piattaforma deve rendere disponibili dati e informazioni che raccoglie o genera nelle varie attività del ciclo di vita della gara nel rispetto dei vincoli prestabiliti dal Codice."),
+          makeReq("CLASSE_2", "[3.3.2.2-1.1]", "[3.3.2.2] Classe 2-b: c) Accesso elettronico documentazione di gara", "Prima di autorizzare l'accesso a dati ed informazioni relativamente alla documentazione di gara, identificare il soggetto che richiede l'accesso nel rispetto dei requisiti di cui al paragrafo 3.3.1.1 Accesso digitale alla piattaforma."),
+          makeReq("CLASSE_2", "[3.3.2.2-1.2]", "[3.3.2.2] Classe 2-b: c) Accesso elettronico documentazione di gara", "Associare eventuali profili applicativi e deleghe validi per tale soggetto al momento dell'accesso, nel rispetto dei requisiti di cui al paragrafo 3.3.1.2 di Registrazione, profilazione e delega."),
+          makeReq("CLASSE_2", "[3.3.2.2-1.3]", "[3.3.2.2] Classe 2-b: c) Accesso elettronico documentazione di gara", "Verificare i diritti di accesso in relazione ai profili/deleghe validi e alla attività che il soggetto può svolgere nel rispetto delle limitazioni previste dal Codice."),
+          makeReq("CLASSE_2", "[3.3.2.2-1.4]", "[3.3.2.2] Classe 2-b: c) Accesso elettronico documentazione di gara", "Tracciare tutti gli accessi, nel rispetto dei requisiti del paragrafo 3.3.1.3 Tracciabilità."),
+          makeReq("CLASSE_2", "[3.3.2.2-3]", "[3.3.2.2] Classe 2-b: c) Accesso elettronico documentazione di gara", "Nel caso di oscuramento di parti dell'offerta ai sensi dell'articolo 36 del Codice, la piattaforma deve gestire il collegamento coi documenti non oscurati ed i diritti di accesso corrispondenti."),
+          makeReq("CLASSE_2", "[3.3.2.3-1]", "[3.3.2.3] Classe 2-b: d) Presentazione del DGUE digitale", "La piattaforma deve garantire la redazione o acquisizione del DGUE di cui al Regolamento di esecuzione (UE) 2016/7 nell'attività di pubblicazione della procedura di gara nel formato definito dalle linee guida AGID basato sul formato strutturato XML conforme al modello dati ESPD-EDM ver 2.1.1."),
+          makeReq("CLASSE_2", "[3.3.2.4-1]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "La piattaforma deve fornire all'OE schemi e moduli per la formazione dell'offerta o funzioni di acquisizione dei documenti dell'offerta."),
+          makeReq("CLASSE_2", "[3.3.2.4-2]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "La piattaforma può rendere disponibili interfacce API per l'acquisizione della documentazione dell'offerta in aggiunta a quanto previsto al punto [3.3.2.4-1] fermo restando il rispetto dei requisiti di accesso (par 3.3.1.1) e profilazione (par. 3.3.1.2)."),
+          makeReq("CLASSE_2", "[3.3.2.4-3]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "La piattaforma deve fornire funzioni di tracciatura relativamente all'istante di acquisizione."),
+          makeReq("CLASSE_2", "[3.3.2.4-4]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "La piattaforma deve rendere riservato (non leggibile) il contenuto dei documenti che compongono l'offerta impedendo la leggibilità del contenuto a chiunque, fino al giorno fissato per l'apertura delle offerte."),
+          makeReq("CLASSE_2", "[3.3.2.4-5]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "La piattaforma deve consentire l'acquisizione di integrazioni o rettifiche dell'offerta, nei casi previsti dal Codice."),
+          makeReq("CLASSE_2", "[3.3.2.4-6]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "La piattaforma deve consentire di raggruppare la documentazione che compone l'offerta in insiemi logici, denominati Buste, e deve gestire almeno Buste con i documenti che costituiscono l'offerta tecnica, l'offerta economica e la documentazione amministrativa."),
+          makeReq("CLASSE_2", "[3.3.2.4-7]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "La piattaforma deve consentire di procedere separatamente all'apertura delle Buste della documentazione amministrativa, dell'offerta tecnica e dell'offerta economica."),
+          makeReq("CLASSE_2", "[3.3.2.4-8]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "La piattaforma deve consentire di associare al soggetto formalmente autorizzato all'apertura delle Buste il profilo applicativo che abilita tale funzione."),
+          makeReq("CLASSE_2", "[3.3.2.4-9]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "Dopo l'apertura di ciascuna Busta, la piattaforma deve consentire l'accesso al contenuto della Busta stessa solo ai soggetti formalmente autorizzati."),
+          makeReq("CLASSE_2", "[3.3.2.4-10.1]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "Tracciare nel Registro di sistema l'assegnazione e la revoca dei profili applicativi che consentono l'apertura delle Buste."),
+          makeReq("CLASSE_2", "[3.3.2.4-10.2]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "Tracciare nel Registro di sistema l'assegnazione e la revoca dei profili applicativi che consentono la possibilità di accedere al contenuto di ogni Busta dopo la sua apertura con l'indicazione del soggetto cui il profilo si riferisce."),
+          makeReq("CLASSE_2", "[3.3.2.4-10.3]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "Tracciare nel Registro di sistema l'evento di apertura di ogni Busta ed ogni evento di accesso al relativo contenuto con l'indicazione del soggetto cui tali eventi si riferiscono."),
+          makeReq("CLASSE_2", "[3.3.2.4-11]", "[3.3.2.4] Classe 2-b: e) Presentazione delle offerte", "La piattaforma deve consentire di rendere distinguibili tra loro i soggetti che hanno rispettivamente il diritto di apertura delle Buste ed accesso al relativo contenuto e il diritto di gestione/trattamento del Registro di sistema, fermo restando il requisito di immodificabilità del Registro di sistema."),
+          makeReq("CLASSE_2", "[3.3.2.5-1]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "La piattaforma deve predisporre le informazioni necessarie per la conservazione a norma del fascicolo di gara secondo le Linee Guida sulla formazione, gestione e conservazione dei documenti informatici e i relativi allegati."),
+          makeReq("CLASSE_2", "[3.3.2.5-2]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "Predisporre i metadati obbligatori per la documentazione di gara in conformità con l'allegato 5 Metadati delle citate Linee Guida, con l'esclusione dei metadati che dipendono dal piano di classificazione adottato dalla SA ai sensi dell'art. 64 del D.P.R. 445/2000."),
+          makeReq("CLASSE_2", "[3.3.2.5-3.1]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "Acquisire l'identificativo persistente idAppalto relativo al fascicolo di gara tramite l'interazione coi servizi infrastrutturali di cui al requisito [3.4-5.1]."),
+          makeReq("CLASSE_2", "[3.3.2.5-3.2]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "Acquisire l'identificativo persistente CIG relativo al fascicolo di gara tramite l'interazione coi servizi infrastrutturali di cui al requisito [3.4-5.1]."),
+          makeReq("CLASSE_2", "[3.3.2.5-4]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "La piattaforma deve consentire la generazione, la visualizzazione e l'esportazione del Fascicolo e dei relativi metadati in qualunque momento del ciclo di vita del contratto, con le limitazioni indicate in riferimento al paragrafo 3.3.2.2."),
+          makeReq("CLASSE_2", "[3.3.2.5-5]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "La piattaforma deve consentire l'inserimento e l'estrazione nel fascicolo di documenti o insiemi di documenti che sono stati formati esternamente alla piattaforma."),
+          makeReq("CLASSE_2", "[3.3.2.5-6]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "La piattaforma può rendere disponibili interfacce API per le funzioni previste ai requisiti [3.3.2.5-4], ferme restando le limitazioni ivi indicate e il rispetto dei requisiti di accesso (par 3.3.1.1) e profilazione (par. 3.3.1.2)."),
+          makeReq("CLASSE_2", "[3.3.2.5-7]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "La piattaforma deve consentire la cancellazione del fascicolo di gara a seguito di richiesta del RUP con un meccanismo di controllo forte (esempio: conferma sia da parte del RUP che dell'ADS o ruolo del Gestore espressamente delegato)."),
+          makeReq("CLASSE_2", "[3.3.2.5-8]", "[3.3.2.5] Classe 2-b: f) Apertura e conservazione fascicolo di gara", "Gli eventi di cui ai punti [3.3.2.5-4], [3.3.2.5-5], [3.3.2.5-6] e [3.3.2.5-7] devono essere tracciati nel Registro di sistema.")
+        ],
+        CLASSE_3: [
+          makeReq("CLASSE_3", "[3.4-1]", "[3.4] Requisiti di interoperabilità (Classe 3)", "La piattaforma deve essere conforme al modello di interoperabilità delle pubbliche amministrazioni (MoDI) definito dalle Linee Guida [LG_INTER_TEC], [LG_SIC_INTER] e fondato sulla PDND interoperabilità ex art. 50-ter comma 2 del CAD rispettando le [LG_PDND_INTER]."),
+          makeReq("CLASSE_3", "[3.4-2]", "[3.4] Requisiti di interoperabilità (Classe 3)", "La piattaforma deve identificare la persona fisica che effettua operazioni sulla piattaforma che comportano l'utilizzo di e-service ANAC tramite SPID o CIE, o altro mezzo di identificazione elettronica notificato a norma dell'articolo 9 del Regolamento [eIDAS]."),
+          makeReq("CLASSE_3", "[3.4-3]", "[3.4] Requisiti di interoperabilità (Classe 3)", "La piattaforma deve effettuare le richieste agli e-service ANAC applicando i pattern previsti nelle Linee guida sull'interoperabilità tecnica delle Pubbliche Amministrazioni [LG_INTER_TEC], al fine di indicare almeno l'utente che sta eseguendo operazioni sulla piattaforma e il livello di garanzia associato all'identità digitale dello stesso utente."),
+          makeReq("CLASSE_3", "[3.4-4]", "[3.4] Requisiti di interoperabilità (Classe 3)", "Se l'e-service ANAC richiamato restituisce, per una specifica operazione, l'evidenza dell'esigenza di un livello di garanzia più elevato di quello dichiarato dalla piattaforma in relazione all'utente che sta operando, la piattaforma deve provvedere alla ri-identificazione dell'utente assicurando un livello di garanzia almeno equivalente."),
+          makeReq("CLASSE_3", "[3.4-5.1]", "[3.4-5] Interazione con e-service ANAC tramite PDND", "Nelle attività di programmazione e pubblicazione creare l'appalto ed acquisire i relativi codici identificativi ad esso associati."),
+          makeReq("CLASSE_3", "[3.4-5.2]", "[3.4-5] Interazione con e-service ANAC tramite PDND", "Garantire la trasmissione dei dati e documenti necessari per l'aggiornamento della BDNCP (articolo 22, comma 2, lettera b) del Codice)."),
+          makeReq("CLASSE_3", "[3.4-5.3]", "[3.4-5] Interazione con e-service ANAC tramite PDND", "Garantire l'interoperabilità con il FVOE (articolo 22, comma 2, lettera d) del Codice) gestendo la richiesta ed il recupero dei documenti necessari per le verifiche da parte della SA."),
+          makeReq("CLASSE_3", "[3.4-5.4]", "[3.4-5] Interazione con e-service ANAC tramite PDND", "Nelle attività di pubblicazione, affidamento ed esecuzione, gestire l'invio delle informazioni e della relativa documentazione a supporto del Controllo tecnico, contabile e amministrativo dei contratti in fase di esecuzione e gestione delle garanzie (articolo 22, comma 2, lettera g) del Codice).")
+        ]
+      }
+    };
+  }
+
+  // ============================================================================
+  // CATALOGO 2: REGOLE TECNICHE v. 2.0 — ALLEGATO 2 CHECKLIST (71 REQUISITI)
+  // ============================================================================
+  function buildRT20Catalog() {
+    return {
+      labels: {
+        boxTitle: "2. Checklist Requisiti RT v. 2.0 — Allegato 2",
+        summaryName: "RT v. 2.0 Allegato 2",
+        CLASSE_1: { short: "Classe 1 (23 req.)", title: "2.1 Checklist per i requisiti di Classe 1 — Requisiti funzionali generali" },
+        CLASSE_2: { short: "Classe 2 (38 req.)", title: "2.2 Checklist per i requisiti di Classe 2 — Requisiti funzionali specifici" },
+        CLASSE_3: { short: "Classe 3 (10 req.)", title: "2.3 Checklist per i requisiti di Classe 3 — Requisiti di interoperabilità PCP" }
+      },
+      classes: {
+        CLASSE_1: [
+          makeReq("CLASSE_1", "[3.3.1.1-1]", "[3.3.1.1] Accesso digitale alla piattaforma", "La piattaforma deve consentire l'identificazione degli utenti tramite i meccanismi di identificazione elettronica SPID e CIE."),
+          makeReq("CLASSE_1", "[3.3.1.1-2]", "[3.3.1.1] Accesso digitale alla piattaforma", "La piattaforma deve consentire l'identificazione elettronica degli utenti anche tramite meccanismi aggiuntivi rispetto al requisito [3.3.1.1-1], in conformità alla normativa vigente: a) nodo eIDAS italiano (FICEP) e portafoglio europeo di identità digitale (EUDI Wallet); b) meccanismi LoA 2, LoA 3 o LoA 4 previa valutazione del rischio per operatori di Paesi terzi o casi eccezionali motivati."),
+          makeReq("CLASSE_1", "[3.3.1.1-3]", "[3.3.1.1] Accesso digitale alla piattaforma", "I meccanismi di autenticazione di cui al [3.3.1.1-2] lettera b) resi disponibili dalla piattaforma devono essere classificati dal Gestore secondo una propria valutazione rispetto allo standard ISO/IEC 29115 (LoA 2 singolo fattore, LoA 3 fattore multiplo robusto, LoA 4 fattore multiplo con dispositivi hardware tamper-resistant)."),
+          makeReq("CLASSE_1", "[3.3.1.1-4]", "[3.3.1.1] Accesso digitale alla piattaforma", "La piattaforma deve garantire l'univocità del soggetto identificato indipendentemente dal meccanismo di identificazione elettronica utilizzato."),
+          makeReq("CLASSE_1", "[3.3.1.1-5]", "[3.3.1.1] Accesso digitale alla piattaforma", "L'identificazione elettronica dell'utente deve essere garantita al momento dell'accesso e rimane valida fino al termine della sessione di lavoro (es. eventuale integrazione con il sistema di single sign on dell'ente) fermo restando il rispetto dei requisiti di sicurezza."),
+          makeReq("CLASSE_1", "[3.3.1.2-1]", "[3.3.1.2] Registrazione, profilazione e delega", "La piattaforma deve prevedere un sistema di profilazione che consenta di associare un profilo applicativo alle singole utenze delle rispettive organizzazioni: Stazione Appaltante, Operatore Economico."),
+          makeReq("CLASSE_1", "[3.3.1.2-2]", "[3.3.1.2] Registrazione, profilazione e delega", "La piattaforma deve consentire di associare il livello di garanzia minimo richiesto alle singole funzioni applicative o a loro aggregazioni logiche."),
+          makeReq("CLASSE_1", "[3.3.1.2-3]", "[3.3.1.2] Registrazione, profilazione e delega", "La piattaforma deve prevedere in relazione alla Stazione appaltante un profilo applicativo per il ruolo RUP, di cui all'articolo 15 del Codice, e dovrebbe rendere disponibili funzioni di creazione e revoca di ulteriori profili con specifiche deleghe in relazione alla gestione del ciclo di vita dei contratti e all'accesso del FVOE."),
+          makeReq("CLASSE_1", "[3.3.1.2-4]", "[3.3.1.2] Registrazione, profilazione e delega", "La piattaforma deve prevedere, ove applicabili, profili applicativi per i ruoli di Direttore dell'esecuzione o Direttore dei Lavori, Punto ordinante, Punto istruttore, Presidente di Commissione, deve consentire di associare allo stesso utente ruoli diversi e può rendere disponibili funzioni di creazione e revoca di ulteriori profili applicativi."),
+          makeReq("CLASSE_1", "[3.3.1.2-5]", "[3.3.1.2] Registrazione, profilazione e delega", "La piattaforma deve consentire all'Amministratore di Sistema (ADS) e può consentire al RUP o al suo delegato, di conoscere il dettaglio di ogni profilo applicativo attribuito a ciascun utente in funzione del suo ruolo, i privilegi associati ad ogni ruolo applicativo e tutte le associazioni utente-profilo."),
+          makeReq("CLASSE_1", "[3.3.1.2-6]", "[3.3.1.2] Registrazione, profilazione e delega", "La piattaforma deve prevedere in relazione all'Operatore Economico un profilo applicativo per il ruolo di legale rappresentante o suo delegato e può rendere disponibili funzioni di creazione e revoca di ulteriori profili applicativi."),
+          makeReq("CLASSE_1", "[3.3.1.2-7]", "[3.3.1.2] Registrazione, profilazione e delega", "La piattaforma deve prevedere il profilo applicativo di amministratore di sistema (ADS) della piattaforma e può rendere disponibili funzioni di creazione e revoca di ulteriori profili applicativi con specifiche funzioni amministrative individuate dal Gestore."),
+          makeReq("CLASSE_1", "[3.3.1.3-1]", "[3.3.1.3] Tracciabilità", "La piattaforma deve gestire un Registro di sistema che garantisce la registrazione di ogni accesso (utente, profilo applicativo, IP di provenienza) e degli eventi significativi in relazione al ciclo di vita del contratto."),
+          makeReq("CLASSE_1", "[3.3.1.3-2]", "[3.3.1.3] Tracciabilità", "Per ogni evento registrato nel Registro di sistema la piattaforma deve riportare data e ora, identificativo della PAD come riportato nel Registro delle piattaforme certificate e, ove disponibili, i dati identificativi del soggetto/dispositivo, la singola operazione effettuata (CIG, id contratto BDNCP) e altre informazioni utili."),
+          makeReq("CLASSE_1", "[3.3.1.3-3]", "[3.3.1.3] Tracciabilità", "La piattaforma deve garantire l'inalterabilità del Registro di sistema e la possibilità di verifica della sua integrità."),
+          makeReq("CLASSE_1", "[3.3.1.3-4]", "[3.3.1.3] Tracciabilità", "La piattaforma deve produrre estratti del Registro di sistema con le informazioni raccolte per ogni singola procedura ed allegare tale estratto al relativo fascicolo di gara, nonché realizzare estratti relativi ad un periodo temporale determinabile dal Gestore del Sistema."),
+          makeReq("CLASSE_1", "[3.3.1.3-5]", "[3.3.1.3] Tracciabilità", "Le piattaforme devono mantenere integralmente per due anni il Registro di sistema, salvo la conservazione degli estratti di cui al requisito [3.3.1.3-4] che segue le regole di conservazione del fascicolo di gara ed eventuali ulteriori estensioni concordate con la SA."),
+          makeReq("CLASSE_1", "[3.3.1.4-1.1]", "[3.3.1.4] Comunicazioni digitali", "Implementare un'area specifica di comunicazione tra SA e OE in relazione alla procedura. La piattaforma deve tracciare nel Registro di sistema ogni evento di invio e ricezione."),
+          makeReq("CLASSE_1", "[3.3.1.4-1.2]", "[3.3.1.4] Comunicazioni digitali", "La piattaforma deve conservare nel fascicolo di gara ogni comunicazione."),
+          makeReq("CLASSE_1", "[3.3.1.4-2]", "[3.3.1.4] Comunicazioni digitali", "La piattaforma deve consentire alle stazioni appaltanti di inserire nel fascicolo di gara eventuali comunicazioni tra OE e SA avvenute su canali di comunicazione diversi dalla piattaforma, tra cui la email e la posta certificata, tracciando l'operazione nel Registro di sistema."),
+          makeReq("CLASSE_1", "[3.3.1.4-3]", "[3.3.1.4] Comunicazioni digitali", "La piattaforma deve dichiarare esplicitamente a tutti gli utenti coinvolti dove avvengono le comunicazioni che hanno rilevanza in relazione alla procedura e richiedere i consensi necessari."),
+          makeReq("CLASSE_1", "[3.3.1.4-4]", "[3.3.1.4] Comunicazioni digitali", "La piattaforma può prevedere ulteriori meccanismi di notifica indicando in modo chiaro quale sia il canale che produce gli effetti di comunicazione.")
+        ],
+        CLASSE_2: [
+          makeReq("CLASSE_2", "[3.3.2.1-1.1]", "[3.3.2.1] Redazione o acquisizione atti nativi digitali", "Garantire la redazione o acquisizione degli atti in formato nativo digitale nel rispetto del paragrafo 2.1.1, allegato 2 (formati) e allegato 5 (metadati) delle Linee Guida sulla formazione, gestione e conservazione dei documenti informatici, incluse le modalità BIM ex art. 43 del Codice, senza supporto a originali analogici."),
+          makeReq("CLASSE_2", "[3.3.2.1-1.2]", "[3.3.2.1] Redazione o acquisizione atti nativi digitali", "Per ogni atto redatto o acquisito con le modalità indicate nel requisito [3.3.2.1-1.1], la piattaforma deve effettuare una registrazione sul Registro di sistema conformemente a quanto previsto nel [3.3.2.5-8]."),
+          makeReq("CLASSE_2", "[3.3.2.1-1.3]", "[3.3.2.1] Redazione o acquisizione atti nativi digitali", "Rendere disponibile un servizio pubblico, privo di autenticazione, che consenta di attestare se un documento è stato oggetto di trattamento da parte della PAD basandosi unicamente sull'impronta del documento sottoposto a verifica, tracciando ogni richiesta nel Registro di sistema."),
+          makeReq("CLASSE_2", "[3.3.2.1-2]", "[3.3.2.1] Redazione o acquisizione atti nativi digitali", "La piattaforma deve dichiarare all'utente le dimensioni massime e i formati acquisibili dei file."),
+          makeReq("CLASSE_2", "[3.3.2.1-3]", "[3.3.2.1] Redazione o acquisizione atti nativi digitali", "La piattaforma può indicare limitazioni di formato per ragioni di sicurezza, ad esempio in relazione ai codici eseguibili."),
+          makeReq("CLASSE_2", "[3.3.2.1-4]", "[3.3.2.1] Redazione o acquisizione atti nativi digitali", "La piattaforma deve consentire l'acquisizione di documenti con firma o sigillo elettronico. Il mancato riconoscimento di una specifica forma di firma o sigillo non deve impedire l'acquisizione del documento."),
+          makeReq("CLASSE_2", "[3.3.2.1-5]", "[3.3.2.1] Redazione o acquisizione atti nativi digitali", "La piattaforma deve specificare per quali formati, nell'ambito del rispetto del requisito [3.3.2.1-4], effettua la validazione di firme e sigilli elettronici."),
+          makeReq("CLASSE_2", "[3.3.2.1-6]", "[3.3.2.1] Redazione o acquisizione atti nativi digitali", "La piattaforma deve fornire indicazioni chiare sul motivo in caso di mancata accettazione dell'acquisizione di un documento (es. superamento limite dimensionale, errore di validazione della firma, ecc.)."),
+          makeReq("CLASSE_2", "[3.3.2.1-7]", "[3.3.2.1] Redazione o acquisizione atti nativi digitali", "La piattaforma può rendere disponibili interfacce API con cui scambiare i dati, al fine dell'acquisizione dei documenti fermo restando il rispetto dei requisiti di accesso [3.3.1.1] e profilazione [3.3.1.2]."),
+          makeReq("CLASSE_2", "[3.3.2.2-1]", "[3.3.2.2] Accesso elettronico alla documentazione di gara", "La piattaforma deve rendere disponibili dati e informazioni che raccoglie o genera nelle varie attività del ciclo di vita della gara nel rispetto dei vincoli prestabiliti dal Codice."),
+          makeReq("CLASSE_2", "[3.3.2.2-2.1]", "[3.3.2.2] Accesso elettronico alla documentazione di gara", "Prima di autorizzare l'accesso a dati ed informazioni relativamente alla documentazione di gara, identificare il soggetto che richiede l'accesso nel rispetto del requisito [3.3.1.1] Accesso digitale alla piattaforma."),
+          makeReq("CLASSE_2", "[3.3.2.2-2.2]", "[3.3.2.2] Accesso elettronico alla documentazione di gara", "Associare eventuali profili applicativi e deleghe validi per tale soggetto al momento dell'accesso, nel rispetto del requisito [3.3.1.2] Registrazione, profilazione e delega."),
+          makeReq("CLASSE_2", "[3.3.2.2-2.3]", "[3.3.2.2] Accesso elettronico alla documentazione di gara", "Verificare i diritti di accesso in relazione ai profili/deleghe validi e alle attività che il soggetto può svolgere nel rispetto delle limitazioni previste dal Codice."),
+          makeReq("CLASSE_2", "[3.3.2.2-2.4]", "[3.3.2.2] Accesso elettronico alla documentazione di gara", "Tracciare tutti gli accessi, nel rispetto del requisito [3.3.1.3] Tracciabilità."),
+          makeReq("CLASSE_2", "[3.3.2.2-3]", "[3.3.2.2] Accesso elettronico alla documentazione di gara", "Nel caso di oscuramento di parti dell'offerta ai sensi dell'articolo 36 del Codice, la piattaforma deve gestire il collegamento coi documenti non oscurati ed i diritti di accesso corrispondenti."),
+          makeReq("CLASSE_2", "[3.3.2.3-1]", "[3.3.2.3] Presentazione del DGUE in formato digitale", "La piattaforma deve garantire la redazione o acquisizione del DGUE di cui al Regolamento di esecuzione (UE) 2016/7 secondo il formato definito nelle Specifiche tecniche per la definizione del DGUE elettronico italiano eDGUE-IT pubblicate su GitHub di AGID."),
+          makeReq("CLASSE_2", "[3.3.2.4-1]", "[3.3.2.4] Presentazione delle offerte", "La piattaforma deve fornire all'OE schemi e moduli per la formazione dell'offerta o funzioni di acquisizione dei documenti dell'offerta."),
+          makeReq("CLASSE_2", "[3.3.2.4-2]", "[3.3.2.4] Presentazione delle offerte", "La piattaforma può rendere disponibili interfacce API per l'acquisizione della documentazione dell'offerta in aggiunta a quanto previsto al requisito [3.3.2.4-1] fermo restando il rispetto dei requisiti di accesso [3.3.1.1] e profilazione [3.3.1.2]."),
+          makeReq("CLASSE_2", "[3.3.2.4-3]", "[3.3.2.4] Presentazione delle offerte", "La piattaforma deve fornire funzioni di tracciatura relativamente all'istante di acquisizione."),
+          makeReq("CLASSE_2", "[3.3.2.4-4]", "[3.3.2.4] Presentazione delle offerte", "La piattaforma deve rendere riservato (non leggibile) il contenuto dei documenti che compongono l'offerta impedendo la leggibilità del contenuto a chiunque, fino al giorno fissato per l'apertura delle offerte."),
+          makeReq("CLASSE_2", "[3.3.2.4-5]", "[3.3.2.4] Presentazione delle offerte", "La piattaforma deve consentire l'acquisizione di integrazioni o rettifiche dell'offerta, nei casi previsti dal Codice."),
+          makeReq("CLASSE_2", "[3.3.2.4-6]", "[3.3.2.4] Presentazione delle offerte", "La piattaforma deve consentire di raggruppare la documentazione che compone l'offerta in insiemi logici, denominati Buste, e deve gestire almeno Buste con i documenti che costituiscono l'offerta tecnica, l'offerta economica e la documentazione amministrativa."),
+          makeReq("CLASSE_2", "[3.3.2.4-7]", "[3.3.2.4] Presentazione delle offerte", "La piattaforma deve consentire di procedere separatamente all'apertura delle Buste della documentazione amministrativa, dell'offerta tecnica e dell'offerta economica."),
+          makeReq("CLASSE_2", "[3.3.2.4-8]", "[3.3.2.4] Presentazione delle offerte", "La piattaforma deve consentire di associare al soggetto formalmente autorizzato all'apertura delle Buste il profilo applicativo che abilita tale funzione."),
+          makeReq("CLASSE_2", "[3.3.2.4-9]", "[3.3.2.4] Presentazione delle offerte", "Dopo l'apertura di ciascuna Busta, la piattaforma deve consentire l'accesso al contenuto della Busta stessa solo ai soggetti formalmente autorizzati."),
+          makeReq("CLASSE_2", "[3.3.2.4-10.1]", "[3.3.2.4] Presentazione delle offerte", "Tracciare nel Registro di sistema l'assegnazione e la revoca dei profili applicativi che consentono l'apertura delle Buste."),
+          makeReq("CLASSE_2", "[3.3.2.4-10.2]", "[3.3.2.4] Presentazione delle offerte", "Tracciare nel Registro di sistema l'assegnazione e la revoca dei profili applicativi che consentono la possibilità di accedere al contenuto di ogni Busta dopo la sua apertura con l'indicazione del soggetto cui il profilo si riferisce."),
+          makeReq("CLASSE_2", "[3.3.2.4-10.3]", "[3.3.2.4] Presentazione delle offerte", "Tracciare nel Registro di sistema l'evento di apertura di ogni Busta ed ogni evento di accesso al relativo contenuto con l'indicazione del soggetto cui tali eventi si riferiscono."),
+          makeReq("CLASSE_2", "[3.3.2.4-11]", "[3.3.2.4] Presentazione delle offerte", "La piattaforma deve consentire di rendere distinguibili tra loro i soggetti che hanno rispettivamente il diritto di apertura delle Buste ed accesso al relativo contenuto e il diritto di gestione/trattamento del Registro di sistema, fermo restando il requisito di immodificabilità del Registro di sistema."),
+          makeReq("CLASSE_2", "[3.3.2.5-1]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma deve predisporre le informazioni necessarie per la conservazione a norma del fascicolo di gara secondo le Linee Guida sulla formazione, gestione e conservazione dei documenti informatici e i relativi allegati."),
+          makeReq("CLASSE_2", "[3.3.2.5-2]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "Predisporre i metadati obbligatori per ogni documento trattato e per il fascicolo di gara in conformità con l'allegato 5 Metadati delle Linee Guida e fornire alla Stazione appaltante la documentazione necessaria per il piano di classificazione ex art. 64 D.P.R. 445/2000."),
+          makeReq("CLASSE_2", "[3.3.2.5-3.1]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "Generare per ogni documento l'elemento IdDoc e acquisire l'identificativo persistente idAppalto tramite i servizi infrastrutturali PCP."),
+          makeReq("CLASSE_2", "[3.3.2.5-3.2]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "Generare per ogni documento l'elemento IdDoc e acquisire l'identificativo persistente CIG tramite i servizi infrastrutturali PCP."),
+          makeReq("CLASSE_2", "[3.3.2.5-4]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma deve consentire la generazione, la visualizzazione e l'esportazione del Fascicolo e dei relativi metadati in qualunque momento del ciclo di vita del contratto, con le limitazioni indicate in riferimento al requisito [3.3.2.2]."),
+          makeReq("CLASSE_2", "[3.3.2.5-5]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma deve consentire l'inserimento e l'estrazione nel fascicolo di documenti o insiemi di documenti che sono stati formati esternamente alla piattaforma (vedere anche [3.3.2.1-1.1] e [3.3.2.1-1.2])."),
+          makeReq("CLASSE_2", "[3.3.2.5-6]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma può rendere disponibili interfacce API per le funzioni previste ai requisiti [3.3.2.5-4], ferme restando le limitazioni ivi indicate e il rispetto dei requisiti di accesso [3.3.1.1] e profilazione [3.3.1.2]."),
+          makeReq("CLASSE_2", "[3.3.2.5-7]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma deve consentire la cancellazione del fascicolo di gara a seguito di richiesta del RUP. Tale funzione deve prevedere un meccanismo di controllo forte (esempio: la conferma sia da parte del RUP che dell'ADS)."),
+          makeReq("CLASSE_2", "[3.3.2.5-8]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "Gli eventi di cui ai punti [3.3.2.5-3], [3.3.2.5-4], [3.3.2.5-5], [3.3.2.5-6] e [3.3.2.5-7] devono essere tracciati nel Registro di sistema includendo l'impronta del documento (come presente nell'elemento IdDoc) e il CIG."),
+          makeReq("CLASSE_2", "[3.3.2.5-9]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "Il Registro di sistema deve essere conservato a norma almeno ogni 24 ore anche al fine di garantire l'opponibilità verso terzi."),
+          makeReq("CLASSE_2", "[3.3.2.6-1]", "[3.3.2.6] Rispetto del principio del once only", "La piattaforma non può chiedere all'utente l'inserimento manuale di dati e informazioni ricavabili in modalità automatica da atti acquisiti in formato nativo digitale."),
+          makeReq("CLASSE_2", "[3.3.2.6-2]", "[3.3.2.6] Rispetto del principio del once only", "La piattaforma non può chiedere all'utente, in momenti diversi del ciclo di vita del contratto che gestisce, l'inserimento della medesima informazione e in ogni caso non può consentire di valorizzare la medesima informazione in maniera diversa nel corso del ciclo di vita del contratto."),
+          makeReq("CLASSE_2", "[3.3.2.7-1]", "[3.3.2.7] Termini pubblicità legale di bandi e avvisi", "La piattaforma deve operare in conformità alle disposizioni degli art. 84 e 85 del D.Lgs. 36/2023 e alla delibera ANAC n. 263 del 20 giugno 2023."),
+          makeReq("CLASSE_2", "[3.3.2.7-2]", "[3.3.2.7] Termini pubblicità legale di bandi e avvisi", "La piattaforma deve attendere l'esito positivo della pubblicazione sulla piattaforma di pubblicità a valore legale (PVL) dell'ANAC per procedere con la pubblicazione in piattaforma dell'iniziativa."),
+          makeReq("CLASSE_2", "[3.3.2.7-3]", "[3.3.2.7] Termini pubblicità legale di bandi e avvisi", "Garantire la disponibilità del collegamento ipertestuale indicato nell'avviso o nell'invito presso il quale sono accessibili i documenti di gara ex art. 88 comma 1 D.Lgs. 36/2023, riportando data di pubblicazione e scrivendo data e impronta nel Registro di sistema, mantenendolo disponibile anche per il D.Lgs. 33/2013."),
+          makeReq("CLASSE_2", "[3.3.2.7-4]", "[3.3.2.7] Termini pubblicità legale di bandi e avvisi", "Rispettare il requisito [3.3.2.7-3] per tutte le fasi del ciclo di vita del contratto gestite, in particolare per modifiche contrattuali e varianti (Comunicato Presidente ANAC 30 gennaio 2025) e procedure di somma urgenza e protezione civile ex art. 140 del Codice (Comunicato Presidente ANAC 19 settembre 2023)."),
+          makeReq("CLASSE_2", "[3.3.2.8-1]", "[3.3.2.8] Informazione ai candidati e agli offerenti", "La piattaforma deve supportare tutte le comunicazioni digitali ai candidati e agli offerenti nei modi e nei tempi stabiliti dall'art. 90 del D.Lgs. 36/2023.")
+        ],
+        CLASSE_3: [
+          makeReq("CLASSE_3", "[3.3.3.1-1]", "[3.3.3.1] Conformità al modello di interoperabilità (MODI)", "La PAD deve identificare la persona fisica che effettua operazioni sulla piattaforma che comportano l'utilizzo di e-service ANAC tramite SPID o CIE, o altro mezzo di identificazione elettronica notificato a norma dell'articolo 9 del Regolamento eIDAS."),
+          makeReq("CLASSE_3", "[3.3.3.1-2]", "[3.3.3.1] Conformità al modello di interoperabilità (MODI)", "La PAD deve effettuare le richieste agli e-service ANAC applicando i pattern previsti nelle Linee guida sull'interoperabilità tecnica delle Pubbliche Amministrazioni al fine di indicare almeno l'utente che sta eseguendo operazioni sulla piattaforma e il livello di garanzia associato all'identità digitale dello stesso utente in conformità con il Modello di interoperabilità."),
+          makeReq("CLASSE_3", "[3.3.3.1-3]", "[3.3.3.1] Conformità al modello di interoperabilità (MODI)", "Se l'e-service ANAC richiamato restituisce l'evidenza dell'esigenza di un livello di garanzia più elevato di quello dichiarato dalla PAD in relazione all'utente che sta operando, la PAD deve provvedere alla ri-identificazione dell'utente assicurando un livello di garanzia almeno equivalente."),
+          makeReq("CLASSE_3", "[3.3.3.2-1]", "[3.3.3.2] Interazione con e-service ANAC tramite PDND", "Nelle attività di pianificazione e pubblicazione la PAD deve creare l'istanza ed acquisire i relativi codici identificativi ad esso associati."),
+          makeReq("CLASSE_3", "[3.3.3.2-2]", "[3.3.3.2] Interazione con e-service ANAC tramite PDND", "La PAD deve garantire la trasmissione dei dati e documenti necessari per l'aggiornamento della BDNCP (articolo 22, comma 2, lettera b) del Codice)."),
+          makeReq("CLASSE_3", "[3.3.3.2-3]", "[3.3.3.2] Interazione con e-service ANAC tramite PDND", "La PAD deve garantire l'interoperabilità con il FVOE (articolo 22, comma 2, lettera d) del Codice) gestendo la richiesta ed il recupero dei documenti necessari per le verifiche da parte della SA, per le fasi di Affidamento ed Esecuzione."),
+          makeReq("CLASSE_3", "[3.3.3.2-4]", "[3.3.3.2] Interazione con e-service ANAC tramite PDND", "La PAD deve supportare tutte le tipologie di certificazione messe a disposizione dagli enti certificanti, per il tramite degli e-service ANAC, come documentate nell'apposita sezione del GitHub ANAC della documentazione."),
+          makeReq("CLASSE_3", "[3.3.3.3-5]", "[3.3.3.2] Interazione con e-service ANAC tramite PDND", "Nelle attività di pubblicazione, aggiudicazione/affidamento ed esecuzione, la PAD deve gestire l'invio delle informazioni e della relativa documentazione a supporto del Controllo tecnico, contabile e amministrativo dei contratti in fase di esecuzione e gestione delle garanzie (articolo 22, comma 2, lettera g) del Codice)."),
+          makeReq("CLASSE_3", "[3.3.3.3-1]", "[3.3.3.3] Gestione degli errori di interoperabilità", "La piattaforma deve garantire la corretta gestione degli errori mettendo a disposizione dell'utente la messaggistica più idonea a comprendere la tipologia di errore evidenziato dal protocollo di interoperabilità."),
+          makeReq("CLASSE_3", "[3.3.3.3-2]", "[3.3.3.3] Gestione degli errori di interoperabilità", "La piattaforma deve proporre all'utente un messaggio di errore con dettaglio non inferiore a quello restituito dagli e-service ANAC.")
+        ]
+      }
+    };
+  }
+
+  let catalogsByVersion = {
+    "PAD_1.0_CAP_3": buildRT10Catalog(),
+    "PAD_2.0_ALLEGATO_2": buildRT20Catalog()
+  };
+
+  let activeVersion = "PAD_2.0_ALLEGATO_2";
+  let activeClass = "CLASSE_1";
+  const visitedByVersion = {
+    "PAD_1.0_CAP_3": new Set(["CLASSE_1"]),
+    "PAD_2.0_ALLEGATO_2": new Set(["CLASSE_1"])
+  };
+
+  let authState = { authenticated: false, demo_mode: true, issuer: "https://login.agid.gov.it", session: null };
+  const clientEvents = [];
+  let lastSubmissionResult = null;
+
+  // ============================================================================
+  // AMBIENTI SEPARATI SPID VS CIE (PIATTAFORME, BOZZE E REGISTRO DISTINTI)
+  // ============================================================================
+  function getCurrentEnvKey() {
+    if (!authState.authenticated || !authState.session) return "ANON";
+    const scheme = String(authState.session.eid_scheme || "").toUpperCase();
+    if (scheme.includes("CIE")) return "CIE";
+    if (scheme.includes("EIDAS")) return "EIDAS";
+    return "SPID";
+  }
+
+  function getDraftStorageKey() {
+    return `pad_portal_draft_agid_v2_${getCurrentEnvKey()}`;
+  }
+
+  const DEMO_PLATFORMS_BY_ENV = {
+    SPID: {
+      platform_name: "Piattaforma Acquisti Digitali PA (Ambiente SPID)",
+      platform_version: "2.1.0-spid",
+      declarant_role: "LEGALE_RAPPRESENTANTE",
+      legal_name: "Comune di Roma — Direzione Appalti e Contratti S.p.A.",
+      vat_or_tax_code: "02438750586",
+      pec: "protocollo.pad.spid@pec.esempio.it",
+      default_version: "PAD_2.0_ALLEGATO_2"
+    },
+    CIE: {
+      platform_name: "Portale Gare Telematiche Regionale (Ambiente CIE)",
+      platform_version: "1.4.2-cie",
+      declarant_role: "DELEGATO_AUTORIZZATO",
+      legal_name: "Centrale Regionale Acquisti e Innovazione S.r.l.",
+      vat_or_tax_code: "12345678901",
+      pec: "centrale.acquisti.cie@pec.esempio.it",
+      default_version: "PAD_1.0_CAP_3"
+    },
+    ANON: {
+      platform_name: "Piattaforma Acquisti Digitali PA",
+      platform_version: "2.0.0-demo",
+      declarant_role: "LEGALE_RAPPRESENTANTE",
+      legal_name: "Ente Pubblico / Gestore Demo S.p.A.",
+      vat_or_tax_code: "12345678901",
+      pec: "protocollo.pad@pec.esempio.it",
+      default_version: "PAD_2.0_ALLEGATO_2"
+    }
+  };
+
+  function applyDefaultPlatformForCurrentEnv(forceOverwrite = false) {
+    const env = getCurrentEnvKey();
+    const preset = DEMO_PLATFORMS_BY_ENV[env] || DEMO_PLATFORMS_BY_ENV.ANON;
+    if (forceOverwrite || !document.getElementById("platform_name").value.trim()) {
+      document.getElementById("platform_name").value = preset.platform_name;
+      document.getElementById("platform_version").value = preset.platform_version;
+      document.getElementById("declarant_role").value = preset.declarant_role;
+      document.getElementById("legal_name").value = preset.legal_name;
+      document.getElementById("vat_or_tax_code").value = preset.vat_or_tax_code;
+      document.getElementById("pec").value = preset.pec;
+    }
+  }
+
+  function resetInMemoryWorkspaceForEnv() {
+    catalogsByVersion = {
+      "PAD_1.0_CAP_3": buildRT10Catalog(),
+      "PAD_2.0_ALLEGATO_2": buildRT20Catalog()
+    };
+    ["platform_name", "platform_version", "legal_name", "vat_or_tax_code", "pec"].forEach(id => {
+      document.getElementById(id).value = "";
+    });
+    document.getElementById("declaration_accepted").checked = false;
+    document.getElementById("pcp-test-tbody").innerHTML = "";
+    document.getElementById("pcp-validation-alerts").innerHTML = "";
+    document.getElementById("resultPanel").classList.add("d-none");
+    lastSubmissionResult = null;
+
+    const env = getCurrentEnvKey();
+    const preset = DEMO_PLATFORMS_BY_ENV[env] || DEMO_PLATFORMS_BY_ENV.ANON;
+    activeVersion = preset.default_version;
+    activeClass = "CLASSE_1";
+  }
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function logClientEvent(type, details) {
+    clientEvents.push({
+      event_timestamp: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+      event_type: type,
+      actor_ip: "client-browser",
+      user_agent_hash: "0".repeat(64),
+      details
+    });
+  }
+
+  // Pulsante fisso freccia verso l'alto (Torna all'inizio)
+  const scrollTopBtn = document.getElementById("scrollTopBtn");
+  window.addEventListener("scroll", () => {
+    scrollTopBtn.style.display = window.scrollY > 240 ? "flex" : "none";
+  });
+  scrollTopBtn.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  // Navigazione rapida tra Tab 1 e Tab 2
+  document.getElementById("goToPcpTabBtn").addEventListener("click", () => {
+    const tabTrigger = bootstrap.Tab.getOrCreateInstance(document.getElementById("pcp-anac-tab"));
+    tabTrigger.show();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  document.getElementById("backToCompileTabBtn").addEventListener("click", () => {
+    const tabTrigger = bootstrap.Tab.getOrCreateInstance(document.getElementById("compile-tab"));
+    tabTrigger.show();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  // ============================================================================
+  // GESTIONE SESSIONE AGID LOGIN (OIDC PRODUZIONE E COLLAUDO SPID / CIE)
+  // ============================================================================
+  function triggerAgidLogin(preferredScheme = "SPID") {
+    if (authState.demo_mode !== false) {
+      if (preferredScheme === "CIE") {
+        fillDemoUser("CIE", "https://idserver.servizicie.interno.gov.it", "Giulia", "Bianchi", "BNCGLI85M41F205X");
+      } else {
+        fillDemoUser("SPID", "https://identity.infocert.it", "Mario", "Rossi", "RSSMRA80A01H501U");
+      }
+      new bootstrap.Modal(document.getElementById("agidDemoModal")).show();
+    } else {
+      window.location.href = `/api/auth/login?scheme=${encodeURIComponent(preferredScheme)}`;
+    }
+  }
+
+  window.onDemoSchemeChange = (scheme) => {
+    const idpSel = document.getElementById("demo_origin_idp");
+    if (scheme === "CIE") {
+      idpSel.value = "https://idserver.servizicie.interno.gov.it";
+    } else if (scheme === "eIDAS") {
+      idpSel.value = "https://ficep.eid.gov.it";
+    } else {
+      idpSel.value = "https://identity.infocert.it";
+    }
+  };
+
+  async function logoutAgidLogin() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    authState.authenticated = false;
+    authState.session = null;
+    resetInMemoryWorkspaceForEnv();
+    restoreDraftFromLocalStorage();
+    applyAgidAuthUI();
+    renderAll();
+    loadArchiveTable();
+  }
+
+  async function refreshAgidAuthState() {
+    try {
+      const resp = await fetch("/api/auth/me");
+      if (resp.ok) {
+        authState = await resp.json();
+      }
+    } catch (_) {}
+    applyAgidAuthUI();
+  }
+
+  function applyAgidAuthUI() {
+    const headerArea = document.getElementById("agidHeaderArea");
+    const banner = document.getElementById("authNoticeBanner");
+    const urlParams = new URLSearchParams(window.location.search);
+    const authError = urlParams.get("auth_error");
+    const env = getCurrentEnvKey();
+
+    if (authState.authenticated && authState.session) {
+      const s = authState.session;
+      const envBadgeClass = env === "CIE" ? "bg-info text-dark" : "bg-primary";
+      headerArea.innerHTML = `
+        <span class="badge ${envBadgeClass} px-2 py-2">AMBIENTE ${escapeHtml(env)}</span>
+        <span class="agid-badge">
+          ${escapeHtml(s.eid_scheme)}: <strong>${escapeHtml(s.given_name)} ${escapeHtml(s.family_name)}</strong> (${escapeHtml(s.fiscal_code)})
+        </span>
+        <button type="button" class="btn btn-outline-light btn-sm" id="agidLogoutBtn">Esci / Cambia Utente</button>
+      `;
+      document.getElementById("agidLogoutBtn").addEventListener("click", logoutAgidLogin);
+
+      banner.className = "alert alert-success d-flex flex-wrap justify-content-between align-items-center mb-4 py-2";
+      banner.innerHTML = `
+        <div>
+          <span class="badge ${envBadgeClass} me-2">AMBIENTE ISOLATO: ${escapeHtml(env)}</span>
+          <strong>Autenticato tramite AgID Login</strong> — Schema: <b>${escapeHtml(s.eid_scheme)}</b>
+          | IdP: <span class="mono">${escapeHtml(s.origin_idp)}</span>
+        </div>
+        <span class="badge bg-success">Abilitato alla Firma Unica Art. 65 CAD</span>
+      `;
+
+      document.getElementById("declarant_name").value = s.given_name;
+      document.getElementById("declarant_surname").value = s.family_name;
+      document.getElementById("declarant_cf").value = s.fiscal_code;
+      document.getElementById("agid_scheme_info").value = `${s.eid_scheme} (${s.origin_idp})`;
+    } else {
+      headerArea.innerHTML = `
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn agid-btn btn-sm px-3 py-2" id="spidHeaderLoginBtn">
+            Entra con SPID
+          </button>
+          <button type="button" class="btn btn-light btn-sm px-3 py-2 fw-semibold text-primary" id="cieHeaderLoginBtn">
+            Entra con CIE
+          </button>
+        </div>
+      `;
+      document.getElementById("spidHeaderLoginBtn").addEventListener("click", () => triggerAgidLogin("SPID"));
+      document.getElementById("cieHeaderLoginBtn").addEventListener("click", () => triggerAgidLogin("CIE"));
+
+      if (authError) {
+        banner.className = "alert alert-danger d-flex flex-wrap justify-content-between align-items-center mb-4";
+        banner.innerHTML = `
+          <div><strong>Errore Autenticazione SPID / CIE:</strong> ${escapeHtml(authError)}</div>
+          <div class="d-flex gap-2 mt-2 mt-md-0">
+            <button type="button" class="btn agid-btn btn-sm" id="spidBannerLoginBtn">Riprova con SPID</button>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="cieBannerLoginBtn">Riprova con CIE</button>
+          </div>
+        `;
+      } else {
+        banner.className = "alert alert-warning d-flex flex-wrap justify-content-between align-items-center mb-4";
+        banner.innerHTML = `
+          <div>
+            <strong>Sessione SPID / CIE non attiva:</strong> accedi con <strong>SPID</strong> (Mario Rossi — Piattaforma Acquisti Digitali PA, RT v. 2.0)
+            oppure con <strong>CIE</strong> (Giulia Bianchi — Portale Gare Telematiche Regionale, RT v. 1.0). I due ambienti sono completamente separati.
+          </div>
+          <div class="d-flex gap-2 mt-2 mt-md-0">
+            <button type="button" class="btn agid-btn btn-sm" id="spidBannerLoginBtn">Entra con SPID</button>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="cieBannerLoginBtn">Entra con CIE</button>
+          </div>
+        `;
+      }
+      document.getElementById("spidBannerLoginBtn").addEventListener("click", () => triggerAgidLogin("SPID"));
+      document.getElementById("cieBannerLoginBtn").addEventListener("click", () => triggerAgidLogin("CIE"));
+
+      document.getElementById("declarant_name").value = "";
+      document.getElementById("declarant_surname").value = "";
+      document.getElementById("declarant_cf").value = "";
+      document.getElementById("agid_scheme_info").value = "";
+    }
+  }
+
+  document.getElementById("agidDemoForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById("agidDemoError");
+    errEl.classList.add("d-none");
+
+    const btn = document.getElementById("agidDemoSubmitBtn");
+    btn.disabled = true;
+    btn.textContent = "Autenticazione in corso...";
+
+    try {
+      const resp = await fetch("/api/auth/demo-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eid_scheme: document.getElementById("demo_eid_scheme").value,
+          origin_idp: document.getElementById("demo_origin_idp").value,
+          given_name: document.getElementById("demo_given_name").value.trim(),
+          family_name: document.getElementById("demo_family_name").value.trim(),
+          fiscal_code: document.getElementById("demo_fiscal_code").value.trim().toUpperCase()
+        })
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        const msg = Array.isArray(data.detail) ? data.detail.map(d => d.msg).join(" ") : (data.detail || "Errore autenticazione AgID Login.");
+        throw new Error(msg);
+      }
+      authState.authenticated = true;
+      authState.session = data.session;
+      resetInMemoryWorkspaceForEnv();
+      restoreDraftFromLocalStorage();
+      applyDefaultPlatformForCurrentEnv(false);
+      applyAgidAuthUI();
+      renderAll();
+      loadArchiveTable();
+      bootstrap.Modal.getInstance(document.getElementById("agidDemoModal")).hide();
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.classList.remove("d-none");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Completa Autenticazione SPID / CIE";
+    }
+  });
+
+  // ============================================================================
+  // DATI & LOGICA TAB 2: TEST PCP ANAC ADATTATA A RT v. 1.0 E RT v. 2.0
+  // ============================================================================
+  const PCP_DATA = {
+    "A_1": {
+      nome: "A_1 - Pianificazione",
+      criterioV2: "Almeno 1 scheda OK in PL1 o PL2",
+      criterioV1: "Almeno 1 scheda OK in PL1 o PL2 (se area dichiarata)",
+      famiglie: {
+        "A_1 - PL1": ["PL1_1","PL1_2","PL1_3","PL1_4","PL1_5","PL1_6","PL1_7","PL1_8","PL1_9"],
+        "A_1 - PL2": ["PL2_1","PL2_2","PL2_3","PL2_7","PL2_8","PL2_9"],
+        "A_1 - P7":  ["P7_3"],
+        "A_1 - P1":  ["P1_15_1"]
+      },
+      check: (okMap) => ({
+        pass: (okMap["A_1 - PL1"]?.size > 0) || (okMap["A_1 - PL2"]?.size > 0),
+        msg: "Richiesta almeno 1 scheda OK in PL1 o PL2"
+      }),
+      presetV2: [["A_1 - PL1", "PL1_1"]],
+      presetV1: [["A_1 - PL1", "PL1_1"]]
+    },
+    "A_2": {
+      nome: "A_2 - Affidamento",
+      criterioV2: "Almeno 1 scheda OK in AD1, AD2, AD3 o AD4",
+      criterioV1: "Almeno 1 scheda OK in AD1, AD2, AD3 o AD4 (se area dichiarata)",
+      famiglie: {
+        "A_2 - A3":  ["A3_6"],
+        "A_2 - AD1": ["AD1_25","AD1_26","AD1_27","AD1_28"],
+        "A_2 - AD2": ["AD2_25","AD2_26","AD2_27","AD2_28"],
+        "A_2 - AD3": ["AD3"],
+        "A_2 - AD4": ["AD4"],
+        "A_2 - AD5": ["AD5"]
+      },
+      check: (okMap) => ({
+        pass: ["A_2 - AD1","A_2 - AD2","A_2 - AD3","A_2 - AD4"].some(f => okMap[f]?.size > 0),
+        msg: "Richiesta almeno 1 scheda OK tra AD1, AD2, AD3 o AD4"
+      }),
+      presetV2: [["A_2 - AD3", "AD3"]],
+      presetV1: [["A_2 - AD3", "AD3"]]
+    },
+    "A_3": {
+      nome: "A_3 - Pubblicazione",
+      criterioV2: "Almeno 1 scheda OK in P1, P2, P3 o P4",
+      criterioV1: "Almeno 1 scheda OK in P1, P2, P3 o P4 (se area dichiarata)",
+      famiglie: {
+        "A_3 - P1": ["P1_10","P1_11","P1_12","P1_13","P1_14","P1_15_2","P1_16","P1_17","P1_18","P1_19","P1_20","P1_21","P1_23","P1_24"],
+        "A_3 - P2": ["P2_10","P2_11","P2_12","P2_13","P2_14","P2_16","P2_17","P2_18","P2_19","P2_20","P2_21","P2_23","P2_24"],
+        "A_3 - P3": ["P3_1","P3_2","P3_3","P3_4","P3_5"],
+        "A_3 - P4": ["P4_1","P4_2","P4_3","P4_4","P4_5","P4_6"],
+        "A_3 - P5": ["P5"],
+        "A_3 - P6": ["P6_1","P6_2"],
+        "A_3 - P7": ["P7_1_1","P7_1_2","P7_1_3","P7_2"]
+      },
+      check: (okMap) => ({
+        pass: ["A_3 - P1","A_3 - P2","A_3 - P3","A_3 - P4"].some(f => okMap[f]?.size > 0),
+        msg: "Richiesta almeno 1 scheda OK tra P1, P2, P3 o P4"
+      }),
+      presetV2: [["A_3 - P2", "P2_10"]],
+      presetV1: [["A_3 - P2", "P2_10"]]
+    },
+    "A_4": {
+      nome: "A_4 - Aggiudicazione",
+      criterioV2: "Tutte S1, S2, S3 + almeno 1 tra A1, A2, A3",
+      criterioV1: "Tutte S1, S2, S3 + almeno 1 tra A1, A2, A3 (se area dichiarata)",
+      famiglie: {
+        "A_4 - S3":  ["S3"],
+        "A_4 - A1":  ["A1_29","A1_30","A1_31","A1_32","A1_33","A1_34","A1_35","A1_36","A1_37"],
+        "A_4 - A2":  ["A2_29","A2_30","A2_31","A2_32","A2_33","A2_34","A2_35","A2_36","A2_37"],
+        "A_4 - A3":  ["A3_1","A3_2","A3_3","A3_4","A3_5"],
+        "A_4 - A4":  ["A4_1","A4_2","A4_3","A4_4","A4_5","A4_6"],
+        "A_4 - A7":  ["A7.1.1","A7.1.2"],
+        "A_4 - NAG": ["NAG"],
+        "A_4 - S1":  ["S1"],
+        "A_4 - S2":  ["S2"],
+        "A_4 - SC":  ["SC1"]
+      },
+      check: (okMap) => {
+        const hasS = ["A_4 - S1","A_4 - S2","A_4 - S3"].every(f => okMap[f]?.size > 0);
+        const hasA = ["A_4 - A1","A_4 - A2","A_4 - A3"].some(f => okMap[f]?.size > 0);
+        return {
+          pass: hasS && hasA,
+          msg: !hasS ? "Mancano schede OK in S1, S2 o S3" : "Manca almeno 1 scheda OK in A1, A2 o A3"
+        };
+      },
+      presetV2: [["A_4 - S1","S1"], ["A_4 - S2","S2"], ["A_4 - S3","S3"], ["A_4 - A2","A2_29"]],
+      presetV1: [["A_4 - S1","S1"], ["A_4 - S2","S2"], ["A_4 - S3","S3"], ["A_4 - A2","A2_29"]]
+    },
+    "A_5": {
+      nome: "A_5 - Esecuzione",
+      criterioV2: "Tutte le 8 famiglie con tutte le 19 schede OK",
+      criterioV1: "Almeno 1 scheda OK nelle famiglie di esecuzione dichiarate",
+      famiglie: {
+        "A_5 - SC": ["SC1"],
+        "A_5 - I":  ["I1"],
+        "A_5 - M":  ["M1","M1_40","M2","M2_40","S4"],
+        "A_5 - SA": ["SA1"],
+        "A_5 - RS": ["RSU1","ES1","CS1"],
+        "A_5 - SO": ["SO1","RI1","SQ1"],
+        "A_5 - AC": ["AC1","IR1"],
+        "A_5 - CO": ["CO1","CO2","CL1"]
+      },
+      check: (okMap, isV1 = false) => {
+        if (isV1) {
+          let countOk = 0;
+          for (const fam of Object.keys(PCP_DATA["A_5"].famiglie)) {
+            countOk += (okMap[fam]?.size || 0);
+          }
+          return {
+            pass: countOk > 0,
+            msg: countOk > 0 ? `Criterio RT v. 1.0 rispettato (${countOk} schede OK)` : "Richiesta almeno 1 scheda OK in A_5"
+          };
+        }
+        let mancanti = [];
+        for (const [fam, list] of Object.entries(PCP_DATA["A_5"].famiglie)) {
+          const tested = okMap[fam] || new Set();
+          list.forEach(s => { if (!tested.has(s)) mancanti.push(s); });
+        }
+        return {
+          pass: mancanti.length === 0,
+          msg: mancanti.length ? `Mancanti (${mancanti.length}/19): ${mancanti.slice(0,5).join(", ")}${mancanti.length>5?"...":""}` : "Completo (19/19)"
+        };
+      },
+      presetV2: [
+        ["A_5 - SC","SC1"],["A_5 - I","I1"],["A_5 - M","M1"],["A_5 - M","M1_40"],["A_5 - M","M2"],
+        ["A_5 - M","M2_40"],["A_5 - M","S4"],["A_5 - SA","SA1"],["A_5 - RS","RSU1"],["A_5 - RS","ES1"],
+        ["A_5 - RS","CS1"],["A_5 - SO","SO1"],["A_5 - SO","RI1"],["A_5 - SO","SQ1"],["A_5 - AC","AC1"],
+        ["A_5 - AC","IR1"],["A_5 - CO","CO1"],["A_5 - CO","CO2"],["A_5 - CO","CL1"]
+      ],
+      presetV1: [["A_5 - SC","SC1"], ["A_5 - I","I1"], ["A_5 - M","M1"]]
+    }
+  };
+
+  function isRT10Active() {
+    return activeVersion === "PAD_1.0_CAP_3";
+  }
+
+  function updatePcpHeaderForVersion() {
+    const isV1 = isRT10Active();
+    const titleEl = document.getElementById("pcpHeaderTitle");
+    const badgeEl = document.getElementById("pcpRegimeBadge");
+    const subEl = document.getElementById("pcpHeaderSubtitle");
+    const noticeEl = document.getElementById("pcpRegimeNotice");
+    const optA5 = document.getElementById("presetA5Option");
+
+    if (isV1) {
+      titleEl.textContent = "Checklist Classe 3 — Test Interoperabilità PCP ANAC (RT v. 1.0)";
+      badgeEl.className = "badge bg-secondary";
+      badgeEl.textContent = "RT v. 1.0 (par. 3.4 / All. 2 par. 3.2)";
+      subEl.innerHTML = "Riferimento: <strong>Regole Tecniche v. 1.0 (01/06/2023)</strong> &mdash; Schema Operativo Allegato 2, par. 3.2 (Test interoperabilità per componente)";
+      noticeEl.innerHTML = `
+        <strong>Regime attivo: Regole Tecniche v. 1.0 (01/06/2023).</strong>
+        La verifica si applica in modalità <strong>modulare per componente</strong>: è obbligatoria almeno 1 Area Funzionale certificabile tra quelle dichiarate, mentre le aree non dichiarate dal componente risultano <em>N/A</em> e per <code>A_5</code> (Esecuzione) non sono richieste tutte e 19 le schede.
+      `;
+      if (optA5) optA5.textContent = "Set minimo A_5 (Esecuzione RT 1.0 - 3 schede)";
+    } else {
+      titleEl.textContent = "Checklist Classe 3 — Test Interoperabilità PCP ANAC (RT v. 2.0)";
+      badgeEl.className = "badge bg-primary";
+      badgeEl.textContent = "RT v. 2.0 (All. 2 par. 2.3)";
+      subEl.innerHTML = "Riferimento: <strong>Regole Tecniche v. 2.0 (DT AgID n. 267/2025)</strong> &mdash; Allegato 2, par. 2.3 (Checklist Classe 3)";
+      noticeEl.innerHTML = `
+        <strong>Regime attivo: Regole Tecniche v. 2.0 (Allegato 2).</strong>
+        È richiesta la copertura completa di <strong>tutte e 5 le Aree Funzionali (A_1–A_5)</strong>, inclusa la copertura integrale delle <strong>19 schede</strong> dell'Area <code>A_5</code> (Esecuzione).
+      `;
+      if (optA5) optA5.textContent = "Set completo A_5 (Esecuzione RT 2.0 - 19 schede)";
+    }
+  }
+
+  function buildAreaFamigliaOptions(selected = "") {
+    let html = `<option value="">-- Seleziona Area - Famiglia --</option>`;
+    for (const [, areaObj] of Object.entries(PCP_DATA)) {
+      html += `<optgroup label="${escapeHtml(areaObj.nome)}">`;
+      for (const famKey of Object.keys(areaObj.famiglie)) {
+        html += `<option value="${escapeHtml(famKey)}" ${famKey === selected ? "selected" : ""}>${escapeHtml(famKey)}</option>`;
+      }
+      html += `</optgroup>`;
+    }
+    return html;
+  }
+
+  function getSchedeForFamiglia(af) {
+    if (!af) return [];
+    const area = af.split(" - ")[0];
+    return PCP_DATA[area]?.famiglie[af] || [];
+  }
+
+  function collectPcpRows() {
+    const rows = [];
+    document.querySelectorAll("#pcp-test-tbody tr").forEach(tr => {
+      const af = tr.querySelector(".pcp-af").value.trim();
+      const scheda = tr.querySelector(".pcp-scheda").value.trim();
+      const esito = tr.querySelector(".pcp-esito").value.trim();
+      const versione = tr.querySelector(".pcp-ver").value.trim();
+      const data_ora = tr.querySelector(".pcp-dt").value.trim();
+      const id_appalto = tr.querySelector(".pcp-appalto").value.trim();
+      if (af || scheda || id_appalto) {
+        rows.push({ area_famiglia: af, scheda, esito, versione, data_ora, id_appalto });
+      }
+    });
+    return rows;
+  }
+
+  function evaluatePcpCompletenessClient() {
+    const isV1 = isRT10Active();
+    const rows = collectPcpRows();
+    if (rows.length === 0) {
+      return {
+        valid: false,
+        reason: isV1
+          ? "Nessuna scheda di test PCP ANAC compilata nel Tab 2. Inserire almeno 1 area funzionale dichiarata per il componente (RT v. 1.0)."
+          : "Nessuna scheda di test PCP ANAC compilata nel Tab 2. Inserire il set minimo obbligatorio per tutte le aree A_1–A_5 (RT v. 2.0)."
+      };
+    }
+
+    const okMap = {};
+    const declaredAreas = new Set();
+
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r.area_famiglia || !r.scheda) {
+        return { valid: false, reason: `Riga PCP #${i + 1}: selezionare sia Area-Famiglia che Scheda.` };
+      }
+      if (!r.id_appalto || !isValidUuidV4(r.id_appalto)) {
+        return {
+          valid: false,
+          reason: `Riga PCP #${i + 1} (${r.scheda}): idAppalto mancante o non conforme al formato UUID v4 standard ANAC.`
+        };
+      }
+      if (!r.data_ora || !isValidPcpDateTime(r.data_ora)) {
+        return {
+          valid: false,
+          reason: `Riga PCP #${i + 1} (${r.scheda}): Data-ora mancante o non conforme (atteso ISO-8601 o AAAA-MM-GG hh:mm).`
+        };
+      }
+      const areaCode = r.area_famiglia.split(" - ")[0];
+      declaredAreas.add(areaCode);
+
+      if (r.esito === "OK") {
+        if (!okMap[r.area_famiglia]) okMap[r.area_famiglia] = new Set();
+        okMap[r.area_famiglia].add(r.scheda);
+      }
+    }
+
+    const failedAreas = [];
+    for (const [code, area] of Object.entries(PCP_DATA)) {
+      if (isV1 && !declaredAreas.has(code)) {
+        continue;
+      }
+      const res = area.check(okMap, isV1);
+      if (!res.pass) {
+        failedAreas.push(`${code} (${res.msg})`);
+      }
+    }
+
+    if (failedAreas.length > 0) {
+      return {
+        valid: false,
+        reason: `Criteri minimi Test PCP ANAC (${isV1 ? "RT v. 1.0" : "RT v. 2.0"}) non ancora soddisfatti: ${failedAreas.join("; ")}.`,
+        okMap,
+        declaredAreas
+      };
+    }
+
+    return { valid: true, count: rows.length, okMap, declaredAreas };
+  }
+
+  window.aggiungiRigaPCP = (preset = {}, skipSave = false) => {
+    const tbody = document.getElementById("pcp-test-tbody");
+    const tr = document.createElement("tr");
+    const afVal = preset.area_famiglia || "";
+    const schede = getSchedeForFamiglia(afVal);
+    const schedaOptions = schede.map(s => `<option value="${escapeHtml(s)}" ${s === preset.scheda ? "selected" : ""}>${escapeHtml(s)}</option>`).join("");
+    const defaultDt = new Date().toISOString().slice(0, 16).replace("T", " ");
+    const dtVal = preset.data_ora !== undefined ? preset.data_ora : defaultDt;
+    const appaltoVal = preset.id_appalto || "";
+
+    tr.innerHTML = `
+      <td>
+        <select class="form-select form-select-sm pcp-af" onchange="onChangeAF(this)">
+          ${buildAreaFamigliaOptions(afVal)}
+        </select>
+      </td>
+      <td>
+        <select class="form-select form-select-sm pcp-scheda" onchange="aggiornaStatoPCP()">
+          <option value="">-- Scheda --</option>
+          ${schedaOptions}
+        </select>
+      </td>
+      <td><code class="pcp-req-id text-primary small">[PCP - - ]</code></td>
+      <td>
+        <select class="form-select form-select-sm pcp-esito" onchange="aggiornaStatoPCP()">
+          <option value="OK" ${(preset.esito || "OK") === "OK" ? "selected" : ""}>OK</option>
+          <option value="KO" ${preset.esito === "KO" ? "selected" : ""}>KO</option>
+        </select>
+      </td>
+      <td><input type="text" class="form-control form-control-sm pcp-ver" placeholder="v. 1.0" value="${escapeHtml(preset.versione || "v. 1.0")}" oninput="aggiornaStatoPCP()"></td>
+      <td><input type="text" class="form-control form-control-sm mono pcp-dt" placeholder="AAAA-MM-GG hh:mm" value="${escapeHtml(dtVal)}" oninput="aggiornaStatoPCP()"></td>
+      <td><input type="text" class="form-control form-control-sm mono pcp-appalto" placeholder="UUID v4 idAppalto" value="${escapeHtml(appaltoVal)}" oninput="aggiornaStatoPCP()"></td>
+      <td class="text-end">
+        <button type="button" class="btn btn-link text-danger p-0" title="Elimina riga" onclick="this.closest('tr').remove(); aggiornaStatoPCP();">&times;</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+    aggiornaStatoPCP(skipSave);
+  };
+
+  window.onChangeAF = (selectEl) => {
+    const tr = selectEl.closest("tr");
+    const schedaSel = tr.querySelector(".pcp-scheda");
+    const schede = getSchedeForFamiglia(selectEl.value);
+    schedaSel.innerHTML = `<option value="">-- Scheda --</option>` + schede.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+    if (schede.length === 1) schedaSel.value = schede[0];
+    aggiornaStatoPCP();
+  };
+
+  window.generaSetMinimoArea = () => {
+    const isV1 = isRT10Active();
+    const area = document.getElementById("preset-area-select").value;
+    const rows = (isV1 ? PCP_DATA[area]?.presetV1 : PCP_DATA[area]?.presetV2) || [];
+    const tbody = document.getElementById("pcp-test-tbody");
+    if (tbody.children.length === 1) {
+      const firstAf = tbody.children[0].querySelector(".pcp-af").value;
+      if (!firstAf) tbody.innerHTML = "";
+    }
+    const batchAppaltoId = crypto.randomUUID ? crypto.randomUUID() : "00000000-0000-4000-8000-000000000000";
+    rows.forEach(([af, scheda]) => {
+      aggiungiRigaPCP({
+        area_famiglia: af,
+        scheda,
+        esito: "OK",
+        id_appalto: batchAppaltoId
+      }, true);
+    });
+    aggiornaStatoPCP();
+  };
+
+  window.svuotaTabellaPCP = () => {
+    document.getElementById("pcp-test-tbody").innerHTML = "";
+    document.getElementById("pcp-validation-alerts").innerHTML = "";
+    aggiungiRigaPCP();
+  };
+
+  function populateTableFromImportedPcp(importResult, sourceLabel) {
+    const tbody = document.getElementById("pcp-test-tbody");
+    const appendMode = document.getElementById("importAppendMode")?.checked;
+    const alertBox = document.getElementById("pcp-validation-alerts");
+
+    if (!appendMode) {
+      tbody.innerHTML = "";
+    } else if (tbody.children.length === 1) {
+      const firstAf = tbody.children[0].querySelector(".pcp-af").value;
+      const firstAppalto = tbody.children[0].querySelector(".pcp-appalto").value;
+      if (!firstAf && !firstAppalto) tbody.innerHTML = "";
+    }
+
+    (importResult.rows || []).forEach(r => {
+      aggiungiRigaPCP(r, true);
+    });
+    aggiornaStatoPCP(false);
+
+    const val = importResult.validation || {};
+    const errorsHtml = (val.row_errors && val.row_errors.length)
+      ? `<div class="mt-2 fw-bold text-danger">Segnalazione righe non conformi rilevate durante l'importazione:</div>
+         <ul class="mb-0 mt-1">${val.row_errors.map(e => `<li>${escapeHtml(e)}</li>`).join("")}</ul>`
+      : `<div class="mt-1 text-success fw-semibold">Tutte le righe importate rispettano la sintassi ANAC (catalogo schede, UUID v4 e timestamp).</div>`;
+
+    const areasSummary = val.aree
+      ? Object.entries(val.aree).map(([code, st]) => `
+          <li><strong>${escapeHtml(code)}</strong>: ${st.certificabile ? "✅" : "⚠️"} ${escapeHtml(st.dettaglio)}</li>
+        `).join("")
+      : "";
+
+    const boxClass = (val.valid_syntax && val.all_areas_certifiable)
+      ? "alert-success"
+      : val.valid_syntax
+        ? "alert-warning"
+        : "alert-danger";
+
+    alertBox.innerHTML = `
+      <div class="alert ${boxClass} small mb-0">
+        <strong>Importazione completata da ${escapeHtml(sourceLabel)} (${escapeHtml(importResult.source_format || "")}):</strong>
+        caricate <strong>${importResult.imported_count}</strong> righe di test PCP (${val.totale_test_ok ?? 0} con esito OK).
+        ${errorsHtml}
+        ${areasSummary ? `<ul class="mb-0 mt-2">${areasSummary}</ul>` : ""}
+      </div>
+    `;
+  }
+
+  window.importaPCPExcel = async (inputEl) => {
+    const file = inputEl.files?.[0];
+    if (!file) return;
+    const alertBox = document.getElementById("pcp-validation-alerts");
+    const labelBtn = document.getElementById("importPcpExcelBtnLabel");
+    labelBtn.classList.add("disabled");
+
+    try {
+      const formData = new FormData();
+      formData.append("excel_file", file);
+      formData.append("rules_version", activeVersion);
+
+      const resp = await fetch("/api/pcp/import-excel", {
+        method: "POST",
+        body: formData
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.detail || "Errore durante l'importazione del file Excel PCP ANAC.");
+      }
+
+      populateTableFromImportedPcp(data, file.name);
+      logClientEvent("PCP_EXCEL_IMPORTED", `Importate ${data.imported_count} righe PCP da Excel '${file.name}'`);
+    } catch (err) {
+      alertBox.innerHTML = `<div class="alert alert-danger small mb-0">${escapeHtml(err.message)}</div>`;
+    } finally {
+      inputEl.value = "";
+      labelBtn.classList.remove("disabled");
+    }
+  };
+
+  window.importaPCPLog = async (inputEl) => {
+    const file = inputEl.files?.[0];
+    if (!file) return;
+    const alertBox = document.getElementById("pcp-validation-alerts");
+    const labelBtn = document.getElementById("importPcpLogBtnLabel");
+    labelBtn.classList.add("disabled");
+
+    try {
+      const formData = new FormData();
+      formData.append("log_file", file);
+      formData.append("rules_version", activeVersion);
+
+      const resp = await fetch("/api/pcp/import-log", {
+        method: "POST",
+        body: formData
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.detail || "Errore durante l'importazione del log PDND-PCP.");
+      }
+
+      populateTableFromImportedPcp(data, file.name);
+      logClientEvent("PCP_LOG_IMPORTED", `Importate ${data.imported_count} chiamate PCP da log '${file.name}'`);
+    } catch (err) {
+      alertBox.innerHTML = `<div class="alert alert-danger small mb-0">${escapeHtml(err.message)}</div>`;
+    } finally {
+      inputEl.value = "";
+      labelBtn.classList.remove("disabled");
+    }
+  };
+
+  window.aggiornaStatoPCP = (skipSave = false) => {
+    updatePcpHeaderForVersion();
+    const isV1 = isRT10Active();
+    const rows = document.querySelectorAll("#pcp-test-tbody tr");
+    const okMap = {};
+    const declaredAreas = new Set();
+    let validCount = 0;
+
+    rows.forEach(tr => {
+      const afEl = tr.querySelector(".pcp-af");
+      const scEl = tr.querySelector(".pcp-scheda");
+      const esitoEl = tr.querySelector(".pcp-esito");
+      const dtEl = tr.querySelector(".pcp-dt");
+      const appaltoEl = tr.querySelector(".pcp-appalto");
+
+      const af = afEl.value.trim();
+      const sc = scEl.value.trim();
+      const esito = esitoEl.value.trim();
+      const dtVal = dtEl.value.trim();
+      const appaltoVal = appaltoEl.value.trim();
+
+      tr.querySelector(".pcp-req-id").textContent = `[PCP- ${af || "A - F"} - ${sc || "S"} ]`;
+
+      // Validazione visiva in tempo reale su UUID v4, Data-ora e selezione catalogo
+      const hasAnyContent = Boolean(af || sc || appaltoVal);
+      const dtValid = isValidPcpDateTime(dtVal);
+      const uuidValid = isValidUuidV4(appaltoVal);
+
+      dtEl.classList.toggle("is-invalid", hasAnyContent && !dtValid);
+      dtEl.classList.toggle("is-valid", hasAnyContent && dtValid);
+      dtEl.title = dtValid ? "Formato data-ora conforme" : "Formato richiesto: ISO-8601 o AAAA-MM-GG hh:mm";
+
+      appaltoEl.classList.toggle("is-invalid", hasAnyContent && !uuidValid);
+      appaltoEl.classList.toggle("is-valid", hasAnyContent && uuidValid);
+      appaltoEl.title = uuidValid ? "UUID v4 valido" : "Richiesto UUID v4 standard ANAC (es. xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx)";
+
+      afEl.classList.toggle("is-invalid", hasAnyContent && !af);
+      scEl.classList.toggle("is-invalid", hasAnyContent && !sc);
+
+      if (af) {
+        declaredAreas.add(af.split(" - ")[0]);
+      }
+      if (af && sc) {
+        validCount++;
+        if (esito === "OK" && dtValid && uuidValid) {
+          if (!okMap[af]) okMap[af] = new Set();
+          okMap[af].add(sc);
+        }
+      }
+    });
+
+    document.getElementById("badge-pcp-count").textContent = validCount;
+
+    const cardsContainer = document.getElementById("pcp-criteria-cards");
+    cardsContainer.innerHTML = Object.entries(PCP_DATA).map(([code, area]) => {
+      const criterioText = isV1 ? area.criterioV1 : area.criterioV2;
+      if (isV1 && !declaredAreas.has(code)) {
+        return `
+          <div class="col-md">
+            <div class="card h-100 border-secondary bg-light">
+              <div class="card-body p-2">
+                <div class="d-flex justify-content-between align-items-start mb-1">
+                  <strong class="small text-secondary">${escapeHtml(area.nome)}</strong>
+                  <span class="badge bg-secondary">N/A (RT 1.0)</span>
+                </div>
+                <div class="text-muted" style="font-size: 0.75rem;">${escapeHtml(criterioText)}</div>
+                <div class="mt-1 fw-semibold text-secondary" style="font-size: 0.75rem;">
+                  Area non dichiarata dal componente
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      const res = area.check(okMap, isV1);
+      const borderClass = res.pass ? "border-success" : "border-warning";
+      const badgeHtml = res.pass
+        ? `<span class="badge bg-success">CERTIFICABILE</span>`
+        : `<span class="badge bg-warning text-dark">NON COMPLETA</span>`;
+      return `
+        <div class="col-md">
+          <div class="card h-100 ${borderClass}">
+            <div class="card-body p-2">
+              <div class="d-flex justify-content-between align-items-start mb-1">
+                <strong class="small">${escapeHtml(area.nome)}</strong>
+                ${badgeHtml}
+              </div>
+              <div class="text-muted" style="font-size: 0.75rem;">${escapeHtml(criterioText)}</div>
+              <div class="mt-1 fw-semibold ${res.pass ? "text-success" : "text-danger"}" style="font-size: 0.75rem;">
+                ${res.pass ? "Criterio minimo rispettato" : escapeHtml(res.msg)}
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }).join("");
+
+    renderClassSelectorAndSummary();
+
+    if (!skipSave) {
+      saveDraftToLocalStorage();
+    }
+  };
+
+  window.validaPCPServerSide = async () => {
+    const alertBox = document.getElementById("pcp-validation-alerts");
+    const btn = document.getElementById("validatePcpServerBtn");
+    const rows = collectPcpRows();
+
+    btn.disabled = true;
+    btn.textContent = "Verifica in corso...";
+    try {
+      const resp = await fetch("/api/pcp/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rules_version: activeVersion, test_rows: rows })
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || "Errore durante la validazione PCP.");
+
+      const errorsHtml = data.row_errors.length
+        ? `<ul class="mb-0 mt-1">${data.row_errors.map(e => `<li>${escapeHtml(e)}</li>`).join("")}</ul>`
+        : "";
+
+      const areasSummary = Object.entries(data.aree).map(([code, st]) => `
+        <li><strong>${escapeHtml(code)}</strong>: ${st.certificabile ? "✅" : "⚠️"} ${escapeHtml(st.dettaglio)}</li>
+      `).join("");
+
+      const boxClass = (data.valid_syntax && data.all_areas_certifiable)
+        ? "alert-success"
+        : data.valid_syntax
+          ? "alert-warning"
+          : "alert-danger";
+
+      alertBox.innerHTML = `
+        <div class="alert ${boxClass} small mb-0">
+          <strong>Esito validazione server-side PCP ANAC (${escapeHtml(activeVersion)}):</strong>
+          ${data.totale_righe} righe analizzate (${data.totale_test_ok} test validi con esito OK).
+          ${errorsHtml}
+          <ul class="mb-0 mt-2">${areasSummary}</ul>
+        </div>
+      `;
+    } catch (err) {
+      alertBox.innerHTML = `<div class="alert alert-danger small mb-0">${escapeHtml(err.message)}</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Verifica Criteri e Sintassi (Backend)";
+    }
+  };
+
+  window.esportaPCPExcel = async () => {
+    const alertBox = document.getElementById("pcp-validation-alerts");
+    const btn = document.getElementById("exportPcpExcelBtn");
+    const rows = collectPcpRows();
+
+    btn.disabled = true;
+    btn.textContent = "Generazione Excel...";
+    try {
+      const resp = await fetch("/api/pcp/export-excel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rules_version: activeVersion, test_rows: rows })
+      });
+      if (!resp.ok) {
+        const errData = await resp.json().catch(() => ({}));
+        throw new Error(errData.detail || "Errore durante l'esportazione Excel.");
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const shortVer = isRT10Active() ? "RT10" : "RT20";
+      a.download = `Checklist_Classe3_Test_PCP_ANAC_${shortVer}_${getCurrentEnvKey()}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      alertBox.innerHTML = `<div class="alert alert-danger small mb-0">${escapeHtml(err.message)}</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Esporta Tracciato Excel (.xlsx)";
+    }
+  };
+
+  window.esportaPCPJson = () => {
+    const alertBox = document.getElementById("pcp-validation-alerts");
+    const rows = collectPcpRows();
+    const isV1 = isRT10Active();
+
+    if (rows.length === 0) {
+      alertBox.innerHTML = `<div class="alert alert-warning small mb-0">Nessuna sessione di test PCP ANAC compilata da esportare in JSON.</div>`;
+      return;
+    }
+
+    const pcpEval = evaluatePcpCompletenessClient();
+    const areaSummary = {};
+    for (const [code, area] of Object.entries(PCP_DATA)) {
+      const isDecl = pcpEval.declaredAreas?.has(code) || false;
+      if (isV1 && !isDecl) {
+        areaSummary[code] = {
+          nome: area.nome,
+          criterio: area.criterioV1,
+          dichiarata: false,
+          certificabile: true,
+          dettaglio: "Non dichiarata per questo componente (N/A RT v. 1.0)"
+        };
+      } else {
+        const res = area.check(pcpEval.okMap || {}, isV1);
+        areaSummary[code] = {
+          nome: area.nome,
+          criterio: isV1 ? area.criterioV1 : area.criterioV2,
+          dichiarata: isDecl,
+          certificabile: res.pass,
+          dettaglio: res.pass ? "Criterio minimo rispettato" : res.msg
+        };
+      }
+    }
+
+    const exportPayload = {
+      schema: "PAD_CLASSE_3_TEST_PCP_ANAC",
+      environment: getCurrentEnvKey(),
+      rules_version: activeVersion,
+      exported_at_utc: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+      platform: {
+        platform_name: document.getElementById("platform_name").value.trim() || null,
+        platform_version: document.getElementById("platform_version").value.trim() || null,
+        legal_name: document.getElementById("legal_name").value.trim() || null,
+        vat_or_tax_code: document.getElementById("vat_or_tax_code").value.trim().toUpperCase() || null
+      },
+      summary: {
+        total_rows: rows.length,
+        total_ok: rows.filter(r => r.esito === "OK").length,
+        total_ko: rows.filter(r => r.esito === "KO").length,
+        all_areas_certifiable: pcpEval.valid,
+        areas: areaSummary
+      },
+      test_rows: rows.map(r => ({
+        requirement_id: `[PCP- ${r.area_famiglia || "A - F"} - ${r.scheda || "S"} ]`,
+        area_famiglia: r.area_famiglia,
+        scheda: r.scheda,
+        esito: r.esito,
+        versione: r.versione,
+        data_ora: r.data_ora,
+        id_appalto: r.id_appalto
+      }))
+    };
+
+    const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    const shortVer = isV1 ? "RT10" : "RT20";
+    a.download = `Checklist_Classe3_Test_PCP_ANAC_${shortVer}_${getCurrentEnvKey()}_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // ============================================================================
+  // PERSISTENZA BOZZA LOCALE SEPARATA PER AMBIENTE (LOCALSTORAGE)
+  // ============================================================================
+  function saveDraftToLocalStorage() {
+    try {
+      const draft = {
+        activeVersion,
+        activeClass,
+        platform_name: document.getElementById("platform_name").value,
+        platform_version: document.getElementById("platform_version").value,
+        declarant_role: document.getElementById("declarant_role").value,
+        legal_name: document.getElementById("legal_name").value,
+        vat_or_tax_code: document.getElementById("vat_or_tax_code").value,
+        pec: document.getElementById("pec").value,
+        pcp_tests: collectPcpRows(),
+        states: {}
+      };
+      for (const ver of Object.keys(catalogsByVersion)) {
+        draft.states[ver] = {};
+        for (const cls of CLASS_ORDER) {
+          draft.states[ver][cls] = catalogsByVersion[ver].classes[cls].map(r => ({
+            requirement_id: r.requirement_id,
+            compliance_status: r.compliance_status,
+            justification: r.justification,
+            evidence_references: r.evidence_references
+          }));
+        }
+      }
+      localStorage.setItem(getDraftStorageKey(), JSON.stringify(draft));
+    } catch (_) {}
+  }
+
+  function restoreDraftFromLocalStorage() {
+    try {
+      const rawDraft = localStorage.getItem(getDraftStorageKey());
+      if (!rawDraft) {
+        applyDefaultPlatformForCurrentEnv(false);
+        aggiungiRigaPCP({}, true);
+        return;
+      }
+      const draft = JSON.parse(rawDraft);
+      if (draft.platform_name) document.getElementById("platform_name").value = draft.platform_name;
+      if (draft.platform_version) document.getElementById("platform_version").value = draft.platform_version;
+      if (draft.declarant_role) document.getElementById("declarant_role").value = draft.declarant_role;
+      if (draft.legal_name) document.getElementById("legal_name").value = draft.legal_name;
+      if (draft.vat_or_tax_code) document.getElementById("vat_or_tax_code").value = draft.vat_or_tax_code;
+      if (draft.pec) document.getElementById("pec").value = draft.pec;
+
+      applyDefaultPlatformForCurrentEnv(false);
+
+      if (draft.activeVersion && catalogsByVersion[draft.activeVersion]) {
+        activeVersion = draft.activeVersion;
+      }
+      if (draft.activeClass && CLASS_ORDER.includes(draft.activeClass)) {
+        activeClass = draft.activeClass;
+        visitedByVersion[activeVersion].add(activeClass);
+      }
+
+      if (draft.states) {
+        for (const ver of Object.keys(catalogsByVersion)) {
+          if (!draft.states[ver]) continue;
+          for (const cls of CLASS_ORDER) {
+            const savedList = draft.states[ver][cls] || [];
+            const map = new Map(savedList.map(s => [s.requirement_id, s]));
+            catalogsByVersion[ver].classes[cls].forEach(item => {
+              const s = map.get(item.requirement_id);
+              if (s) {
+                item.compliance_status = s.compliance_status || "SI";
+                item.justification = s.justification || "";
+                item.evidence_references = Array.isArray(s.evidence_references) ? s.evidence_references : [];
+              }
+            });
+          }
+        }
+      }
+
+      const tbody = document.getElementById("pcp-test-tbody");
+      tbody.innerHTML = "";
+      if (Array.isArray(draft.pcp_tests) && draft.pcp_tests.length > 0) {
+        draft.pcp_tests.forEach(r => aggiungiRigaPCP(r, true));
+      } else {
+        aggiungiRigaPCP({}, true);
+      }
+    } catch (_) {
+      applyDefaultPlatformForCurrentEnv(false);
+      aggiungiRigaPCP({}, true);
+    }
+  }
+
+  ["platform_name", "platform_version", "declarant_role", "legal_name", "vat_or_tax_code", "pec"].forEach(id => {
+    document.getElementById(id).addEventListener("input", () => {
+      saveDraftToLocalStorage();
+      renderClassSelectorAndSummary();
+    });
+  });
+
+  document.getElementById("fillDemoPlatformBtn").addEventListener("click", () => {
+    applyDefaultPlatformForCurrentEnv(true);
+    saveDraftToLocalStorage();
+    renderClassSelectorAndSummary();
+  });
+
+  document.getElementById("resetDraftBtn").addEventListener("click", () => {
+    localStorage.removeItem(getDraftStorageKey());
+    resetInMemoryWorkspaceForEnv();
+    applyDefaultPlatformForCurrentEnv(true);
+    aggiungiRigaPCP({}, true);
+    renderAll();
+  });
+
+  // ============================================================================
+  // RENDERING SELETTORE VERSIONE, CLASSI E REQUISITI
+  // ============================================================================
+  function selectVersion(ver) {
+    if (!catalogsByVersion[ver]) return;
+    activeVersion = ver;
+    visitedByVersion[activeVersion].add(activeClass);
+    document.getElementById("pcp-validation-alerts").innerHTML = "";
+    saveDraftToLocalStorage();
+    renderAll();
+  }
+
+  document.querySelectorAll(".version-pill").forEach(el => {
+    el.addEventListener("click", () => selectVersion(el.dataset.version));
+  });
+
+  function selectClass(cls) {
+    activeClass = cls;
+    visitedByVersion[activeVersion].add(cls);
+    saveDraftToLocalStorage();
+    renderAll();
+  }
+
+  function validateClassCompleteness(cls) {
+    const list = catalogsByVersion[activeVersion].classes[cls];
+    for (const item of list) {
+      if (item.compliance_status === "NO" || item.compliance_status === "NON_APPLICABILE") {
+        const j = (item.justification || "").trim();
+        if (j.length < 15 || !JUSTIFICATION_REGEX.test(j)) {
+          return { valid: false, reason: `Requisito ${item.requirement_id}: giustificazione mancante, < 15 caratteri o con caratteri non ammessi.` };
+        }
+      }
+    }
+    return { valid: true };
+  }
+
+  function renderVersionPills() {
+    document.querySelectorAll(".version-pill").forEach(el => {
+      el.classList.toggle("active", el.dataset.version === activeVersion);
+    });
+  }
+
+  function renderClassSelectorAndSummary() {
+    const cat = catalogsByVersion[activeVersion];
+    document.getElementById("checklistBoxTitle").textContent = cat.labels.boxTitle;
+
+    const grid = document.getElementById("classSelectorGrid");
+    grid.innerHTML = "";
+
+    let totalReqs = 0;
+    let totalSi = 0;
+    let totalNo = 0;
+    let totalNa = 0;
+    let allClassesValid = true;
+
+    CLASS_ORDER.forEach(cls => {
+      const items = cat.classes[cls];
+      const check = validateClassCompleteness(cls);
+      if (!check.valid) allClassesValid = false;
+
+      const si = items.filter(i => i.compliance_status === "SI").length;
+      const no = items.filter(i => i.compliance_status === "NO").length;
+      const na = items.filter(i => i.compliance_status === "NON_APPLICABILE").length;
+      totalReqs += items.length;
+      totalSi += si;
+      totalNo += no;
+      totalNa += na;
+
+      const isActive = cls === activeClass;
+      const badgeClass = check.valid ? "bg-success" : "bg-danger";
+      const badgeText = check.valid ? "Pronta" : "Incompleta";
+
+      const col = document.createElement("div");
+      col.className = "col-md-4";
+      col.innerHTML = `
+        <div class="p-3 rounded class-pill ${isActive ? "active" : ""}" data-cls="${cls}">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <strong class="text-primary">${cat.labels[cls].short}</strong>
+            <span class="badge ${badgeClass}">${badgeText}</span>
+          </div>
+          <div class="small text-muted mb-2" style="min-height: 36px;">${cat.labels[cls].title}</div>
+          <div class="d-flex gap-2 small">
+            <span class="badge bg-success-subtle text-success border border-success-subtle">SI: ${si}</span>
+            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">NO: ${no}</span>
+            <span class="badge bg-warning-subtle text-dark border border-warning-subtle">N/A: ${na}</span>
+          </div>
+        </div>
+      `;
+      col.querySelector(".class-pill").addEventListener("click", () => selectClass(cls));
+      grid.appendChild(col);
+    });
+
+    const pcpEval = evaluatePcpCompletenessClient();
+    const pcpRowsCount = collectPcpRows().length;
+
+    const currentIdx = CLASS_ORDER.indexOf(activeClass);
+    document.getElementById("currentClassHeading").textContent = cat.labels[activeClass].title;
+    document.getElementById("prevClassBtn").disabled = currentIdx === 0;
+    document.getElementById("nextClassBtn").disabled = currentIdx === CLASS_ORDER.length - 1;
+
+    const summaryBar = document.getElementById("globalSummaryBar");
+    summaryBar.className = (allClassesValid && pcpEval.valid)
+      ? "alert alert-success py-2 small mb-3"
+      : "alert alert-warning py-2 small mb-3";
+    summaryBar.innerHTML = `
+      <strong>Riepilogo Firma Unica — Ambiente ${escapeHtml(getCurrentEnvKey())} — ${cat.labels.summaryName}:</strong>
+      Classi 1–3: <strong>${totalReqs}</strong> requisiti (SI: ${totalSi}, NO: ${totalNo}, N/A: ${totalNa})
+      &bull; Test PCP ANAC (Classe 3): <strong>${pcpRowsCount}</strong> schede inserite
+      (${pcpEval.valid ? '<span class="text-success fw-bold">Criteri minimi rispettati</span>' : '<span class="text-danger fw-bold">Incompleti</span>'}).
+    `;
+  }
+
   async function computeFileSha256(file) {
     const buffer = await file.arrayBuffer();
     const hashBuffer = await crypto.subtle.digest("SHA-256", buffer);
     return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
   }
 
-  function addRequisitoRow(item = {}) {
-    const tbody = document.getElementById("requisiti-table-body");
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td><input type="text" class="req-codice" value="${item.codice || ""}" placeholder="REQ-X" /></td>
-      <td><input type="text" class="req-sezione" value="${item.sezione || ""}" placeholder="3.x.x" /></td>
-      <td><input type="text" class="req-descrizione" value="${item.descrizione || ""}" placeholder="Descrizione requisito" /></td>
-      <td>
-        <select class="req-esito">
-          <option value="SI" ${item.esito === "SI" ? "selected" : ""}>SI</option>
-          <option value="NO" ${item.esito === "NO" ? "selected" : ""}>NO</option>
-          <option value="N/A" ${!item.esito || item.esito === "N/A" ? "selected" : ""}>N/A</option>
-        </select>
-      </td>
-      <td><input type="text" class="req-note" value="${item.note || ""}" placeholder="Note verificatore" /></td>
-      <td>
-        <input type="file" class="req-file" style="font-size:0.78rem; max-width:190px;" />
-        <div class="req-ev-info" style="font-size:0.72rem; color:var(--muted); margin-top:3px; word-break:break-all;"></div>
-      </td>
-    `;
+  function renderRequirements() {
+    const container = document.getElementById("requirementsContainer");
+    const searchTerm = document.getElementById("searchInput").value.trim().toLowerCase();
+    const statusFilter = document.getElementById("statusFilter").value;
+    const list = catalogsByVersion[activeVersion].classes[activeClass];
 
-    const fileInput = tr.querySelector(".req-file");
-    const infoDiv = tr.querySelector(".req-ev-info");
-    fileInput.addEventListener("change", async (e) => {
-      const f = e.target.files[0];
-      if (!f) return;
-      const digest = await computeFileSha256(f);
-      tr.dataset.evidenzaNome = f.name;
-      tr.dataset.evidenzaSha256 = digest;
-      infoDiv.textContent = `${f.name} (${digest.slice(0, 14)}...)`;
+    container.innerHTML = "";
+    let visibleCount = 0;
+
+    list.forEach((item, idx) => {
+      if (statusFilter !== "ALL" && item.compliance_status !== statusFilter) return;
+      if (searchTerm) {
+        const hay = `${item.requirement_id} ${item.section} ${item.description}`.toLowerCase();
+        if (!hay.includes(searchTerm)) return;
+      }
+      visibleCount++;
+
+      const requiresJust = item.compliance_status === "NO" || item.compliance_status === "NON_APPLICABILE";
+      const justTrim = (item.justification || "").trim();
+      const isJustInvalid = requiresJust && (justTrim.length < 15 || !JUSTIFICATION_REGEX.test(justTrim));
+
+      const card = document.createElement("div");
+      card.className = `card mb-3 req-card status-${item.compliance_status}`;
+
+      const evidenceHtml = item.evidence_references.map((ev, evIdx) => `
+        <span class="badge bg-light text-dark border me-2 mb-1">
+          ${escapeHtml(ev.file_name)} <span class="mono text-muted">(${ev.file_sha256.slice(0, 12)}...)</span>
+          <button type="button" class="btn-close ms-1" style="font-size: 0.6rem;" data-ev-idx="${evIdx}"></button>
+        </span>
+      `).join("");
+
+      card.innerHTML = `
+        <div class="card-body">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+            <div>
+              <span class="badge bg-secondary mono me-1">${escapeHtml(item.requirement_id)}</span>
+              <span class="text-muted small fw-semibold">${escapeHtml(item.section)}</span>
+            </div>
+            <div style="min-width: 210px;">
+              <select class="form-select form-select-sm status-select">
+                <option value="SI" ${item.compliance_status === "SI" ? "selected" : ""}>SI (Conforme)</option>
+                <option value="NO" ${item.compliance_status === "NO" ? "selected" : ""}>NO (Non Conforme)</option>
+                <option value="NON_APPLICABILE" ${item.compliance_status === "NON_APPLICABILE" ? "selected" : ""}>NON APPLICABILE</option>
+              </select>
+            </div>
+          </div>
+
+          <p class="mb-3 small">${escapeHtml(item.description)}</p>
+
+          <div class="mb-2">
+            <label class="form-label small fw-bold mb-1">
+              ${requiresJust ? 'Giustificazione / Motivazione tecnica obbligatoria (min. 15 caratteri) *' : 'Note / Osservazioni tecniche (facoltative)'}
+            </label>
+            <textarea class="form-control form-control-sm justification-input ${isJustInvalid ? "is-invalid" : ""}" rows="2"
+              placeholder="${requiresJust ? "Inserire motivazione dettagliata (solo lettere, numeri, spazi e punteggiatura di base)..." : "Eventuali note tecniche di implementazione..."}">${escapeHtml(item.justification || "")}</textarea>
+            <div class="invalid-feedback">
+              Obbligatoria per esito NO o NON APPLICABILE (minimo 15 caratteri, senza simboli speciali non ammessi).
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top">
+            <div class="evidence-list">${evidenceHtml || '<span class="text-muted small">Nessuna evidenza allegata</span>'}</div>
+            <div>
+              <label class="btn btn-outline-secondary btn-sm mb-0">
+                + Allega Evidenza (SHA-256)
+                <input type="file" class="evidence-file-input" hidden />
+              </label>
+            </div>
+          </div>
+        </div>
+      `;
+
+      card.querySelector(".status-select").addEventListener("change", (e) => {
+        item.compliance_status = e.target.value;
+        saveDraftToLocalStorage();
+        renderAll();
+      });
+
+      card.querySelector(".justification-input").addEventListener("input", (e) => {
+        item.justification = e.target.value;
+        const t = item.justification.trim();
+        const req = item.compliance_status === "NO" || item.compliance_status === "NON_APPLICABILE";
+        const bad = (req && (t.length < 15 || !JUSTIFICATION_REGEX.test(t))) || (!req && t.length > 0 && !JUSTIFICATION_REGEX.test(t));
+        e.target.classList.toggle("is-invalid", bad);
+        saveDraftToLocalStorage();
+        renderClassSelectorAndSummary();
+      });
+
+      card.querySelector(".evidence-file-input").addEventListener("change", async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const sha256 = await computeFileSha256(file);
+        item.evidence_references.push({ file_name: file.name, file_sha256: sha256 });
+        logClientEvent("EVIDENCE_HASH_ATTACHED", `Allegato '${file.name}' (${sha256.slice(0, 12)}...) a ${activeVersion} ${activeClass} ${item.requirement_id}`);
+        saveDraftToLocalStorage();
+        renderRequirements();
+      });
+
+      card.querySelectorAll("[data-ev-idx]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          item.evidence_references.splice(Number(btn.dataset.evIdx), 1);
+          saveDraftToLocalStorage();
+          renderRequirements();
+        });
+      });
+
+      container.appendChild(card);
     });
 
-    tbody.appendChild(tr);
-  }
-
-  function setAllRequisiti(val) {
-    document.querySelectorAll(".req-esito").forEach(sel => { sel.value = val; });
-  }
-
-  // -------------------------------------------------------------------------
-  // Tab 2: Gestione Tabella Test PCP & Importazione Excel / CSV / JSON
-  // -------------------------------------------------------------------------
-  function validateUuidInput(inputEl) {
-    const val = inputEl.value.trim();
-    inputEl.classList.remove("uuid-valid", "uuid-invalid");
-    if (!val) {
-      inputEl.title = "";
-      return false;
+    if (visibleCount === 0) {
+      container.innerHTML = `<div class="alert alert-light border text-center text-muted">Nessun requisito corrisponde ai filtri selezionati in ${activeClass}.</div>`;
     }
-    const isValid = ANAC_UUID_REGEX.test(val);
-    inputEl.classList.add(isValid ? "uuid-valid" : "uuid-invalid");
-    inputEl.title = isValid
-      ? "UUID v4 validato correttamente"
-      : "Formato non valido: inserire un UUID v4 standard ANAC (es. 550e8400-e29b-41d4-a716-446655440000)";
-    return isValid;
   }
 
-  function addPcpRow(item = {}) {
-    const tbody = document.getElementById("pcp-table-body");
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td><input type="text" class="pcp-scheda" value="${item.scheda || ""}" placeholder="Es. P1_16" /></td>
-      <td><input type="text" class="pcp-data" value="${item.data_ora || ""}" placeholder="AAAA-MM-GG HH:MM" /></td>
-      <td><input type="text" class="pcp-uuid" value="${item.id_appalto || ""}" placeholder="xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx" /></td>
-      <td>
-        <select class="pcp-esito">
-          <option value="OK" ${!item.esito || item.esito === "OK" ? "selected" : ""}>OK</option>
-          <option value="KO" ${item.esito === "KO" ? "selected" : ""}>KO</option>
-          <option value="N/A" ${item.esito === "N/A" ? "selected" : ""}>N/A</option>
-        </select>
-      </td>
-      <td><input type="text" class="pcp-note" value="${item.note || ""}" placeholder="Note / codice esito" /></td>
-      <td style="text-align:center;">
-        <button type="button" class="btn btn-danger" onclick="this.closest('tr').remove()" title="Rimuovi riga">✕</button>
-      </td>
-    `;
+  function renderAll() {
+    renderVersionPills();
+    renderClassSelectorAndSummary();
+    renderRequirements();
+    aggiornaStatoPCP(true);
+  }
 
-    const uuidInput = tr.querySelector(".pcp-uuid");
-    uuidInput.addEventListener("input", () => validateUuidInput(uuidInput));
-    uuidInput.addEventListener("blur", () => validateUuidInput(uuidInput));
-    if (item.id_appalto) {
-      validateUuidInput(uuidInput);
+  document.getElementById("prevClassBtn").addEventListener("click", () => {
+    const idx = CLASS_ORDER.indexOf(activeClass);
+    if (idx > 0) selectClass(CLASS_ORDER[idx - 1]);
+  });
+  document.getElementById("nextClassBtn").addEventListener("click", () => {
+    const idx = CLASS_ORDER.indexOf(activeClass);
+    if (idx < CLASS_ORDER.length - 1) selectClass(CLASS_ORDER[idx + 1]);
+  });
+  document.getElementById("searchInput").addEventListener("input", renderRequirements);
+  document.getElementById("statusFilter").addEventListener("change", renderRequirements);
+
+  // ============================================================================
+  // SOTTOMISSIONE UNIFICATA (CLASSI 1-3 + TUTTE LE SCHEDE PCP ANAC) EX ART. 65 CAD
+  // ============================================================================
+  document.getElementById("checklistForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errBox = document.getElementById("errorAlert");
+    errBox.classList.add("d-none");
+
+    if (!authState.authenticated) {
+      errBox.textContent = "Autenticazione SPID / CIE (AgID Login) obbligatoria prima di apporre la firma unica.";
+      errBox.classList.remove("d-none");
+      triggerAgidLogin("SPID");
+      return;
     }
 
-    tbody.appendChild(tr);
-    return tr;
-  }
+    for (const cls of CLASS_ORDER) {
+      const check = validateClassCompleteness(cls);
+      if (!check.valid) {
+        selectClass(cls);
+        const tabTrigger = bootstrap.Tab.getOrCreateInstance(document.getElementById("compile-tab"));
+        tabTrigger.show();
+        errBox.textContent = `Impossibile procedere con la firma unica: ${cls} non è completa. ${check.reason}`;
+        errBox.classList.remove("d-none");
+        return;
+      }
+    }
 
-  async function handlePcpFileImport(event) {
-    const file = event.target.files[0];
-    if (!file) return;
+    const pcpCheck = evaluatePcpCompletenessClient();
+    if (!pcpCheck.valid) {
+      const tabTrigger = bootstrap.Tab.getOrCreateInstance(document.getElementById("pcp-anac-tab"));
+      tabTrigger.show();
+      errBox.textContent = `Impossibile procedere con la firma unica: ${pcpCheck.reason}`;
+      errBox.classList.remove("d-none");
+      return;
+    }
 
-    const mode = document.getElementById("pcp-import-mode").value;
-    const rulesVersion = document.getElementById("rules_version").value;
-    const reportEl = document.getElementById("pcp-import-report");
+    if (!document.getElementById("declaration_accepted").checked) {
+      errBox.textContent = "È necessario spuntare la dichiarazione di responsabilità unica ex D.P.R. 445/2000 e art. 65 CAD.";
+      errBox.classList.remove("d-none");
+      return;
+    }
 
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("rules_version", rulesVersion);
+    const pcpTests = collectPcpRows();
 
-    reportEl.style.display = "block";
-    reportEl.style.background = "#fff8e1";
-    reportEl.style.border = "1px solid #ffe082";
-    reportEl.innerHTML = `Elaborazione di <strong>${file.name}</strong> in corso...`;
+    logClientEvent(
+      "SUMMARY_PREVIEW_VIEWED",
+      `Riepilogo unificato ${activeVersion} (Classi 1, 2, 3 e ${pcpTests.length} schede PCP ANAC) verificato prima della firma unica`
+    );
+
+    const cat = catalogsByVersion[activeVersion];
+    const unifiedItems = [
+      ...cat.classes.CLASSE_1,
+      ...cat.classes.CLASSE_2,
+      ...cat.classes.CLASSE_3
+    ];
+
+    const payload = {
+      rules_version: activeVersion,
+      platform_name: document.getElementById("platform_name").value.trim(),
+      platform_version: document.getElementById("platform_version").value.trim(),
+      included_classes: ["CLASSE_1", "CLASSE_2", "CLASSE_3"],
+      legal_name: document.getElementById("legal_name").value.trim(),
+      vat_or_tax_code: document.getElementById("vat_or_tax_code").value.trim().toUpperCase(),
+      pec: document.getElementById("pec").value.trim().toLowerCase(),
+      declarant_role: document.getElementById("declarant_role").value,
+      declaration_statement_accepted: true,
+      items: unifiedItems,
+      pcp_tests: pcpTests,
+      client_events: clientEvents
+    };
+
+    const submitBtn = document.getElementById("submitBtn");
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Protocollazione Unica e Generazione PDF/A-2b in corso...";
 
     try {
-      const response = await fetch("/api/import-pcp", {
+      const response = await fetch("/api/submit", {
         method: "POST",
-        body: formData
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
       });
+
       const data = await response.json();
-
       if (!response.ok) {
-        throw new Error(data.detail || "Errore durante l'importazione del tracciato.");
-      }
-
-      const tbody = document.getElementById("pcp-table-body");
-      if (mode === "replace") {
-        tbody.innerHTML = "";
-      }
-
-      data.rows.forEach((row) => {
-        const tr = addPcpRow({
-          scheda: row.scheda,
-          data_ora: row.data_ora,
-          id_appalto: row.id_appalto,
-          esito: row.esito,
-          note: row.note
-        });
-        if (!row.valid && tr) {
-          tr.style.backgroundColor = "#fff3e0";
-          tr.title = row.warnings.join(" | ");
+        let msg = "Errore di validazione.";
+        if (Array.isArray(data.detail)) {
+          msg = data.detail.map(d => `${d.loc.slice(-1)[0]}: ${d.msg}`).join(" | ");
+        } else if (typeof data.detail === "string") {
+          msg = data.detail;
         }
-      });
-
-      const hasIssues = data.invalid_rows > 0 || (data.missing_mandatory_rt2 && data.missing_mandatory_rt2.length > 0);
-      reportEl.style.background = hasIssues ? "#fff3e0" : "#e8f5e9";
-      reportEl.style.border = hasIssues ? "1px solid #ffb74d" : "1px solid #81c784";
-
-      let html = `<strong>Importazione completata (${data.filename}):</strong> ${data.total_rows} righe lette (${data.valid_rows} valide`;
-      if (data.invalid_rows > 0) {
-        html += `, <span style="color:#c62828; font-weight:600;">${data.invalid_rows} con anomalie di formato</span>`;
-      }
-      html += `).`;
-
-      if (data.missing_mandatory_rt2 && data.missing_mandatory_rt2.length > 0) {
-        html += `<div style="margin-top:6px; color:#e65100;">
-          <strong>Schede obbligatorie Area A_5 (RT v. 2.0) non ancora presenti con esito OK:</strong> 
-          <code>${data.missing_mandatory_rt2.join(", ")}</code>
-        </div>`;
+        throw new Error(msg);
       }
 
-      reportEl.innerHTML = html;
+      lastSubmissionResult = data;
+      const meta = data.record.submission_metadata;
+      const audit = data.record.integrity_and_audit;
+
+      document.getElementById("resProtocol").textContent = meta.protocol_number;
+      document.getElementById("resRulesVer").textContent = meta.rules_version;
+      document.getElementById("resSubId").textContent = meta.submission_id;
+      document.getElementById("resTimestamp").textContent = audit.submitted_at;
+      document.getElementById("resPayloadHash").textContent = audit.payload_sha256;
+      document.getElementById("resPdfHash").textContent = audit.generated_pdfa_sha256;
+      document.getElementById("jsonPreview").textContent = JSON.stringify(data.record, null, 2);
+
+      const resPanel = document.getElementById("resultPanel");
+      resPanel.classList.remove("d-none");
+      resPanel.scrollIntoView({ behavior: "smooth" });
+      loadArchiveTable();
     } catch (err) {
-      reportEl.style.background = "#ffebee";
-      reportEl.style.border = "1px solid #ef9a9a";
-      reportEl.innerHTML = `<strong>Errore importazione:</strong> ${err.message}`;
+      errBox.textContent = err.message;
+      errBox.classList.remove("d-none");
     } finally {
-      event.target.value = "";
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Apponi Firma Unica (Art. 65 CAD) su Classi 1–3 e Schede PCP, Protocolla e Genera PDF/A-2b";
     }
-  }
+  });
 
-  // -------------------------------------------------------------------------
-  // Raccolta Payload ed Export API (Excel, JSON, PDF/A-2b)
-  // -------------------------------------------------------------------------
-  function collectPayload() {
-    const requisiti = [];
-    document.querySelectorAll("#requisiti-table-body tr").forEach(tr => {
-      requisiti.push({
-        codice: tr.querySelector(".req-codice").value.trim(),
-        sezione: tr.querySelector(".req-sezione").value.trim(),
-        descrizione: tr.querySelector(".req-descrizione").value.trim(),
-        esito: tr.querySelector(".req-esito").value,
-        note: tr.querySelector(".req-note").value.trim(),
-        evidenza_nome: tr.dataset.evidenzaNome || null,
-        evidenza_sha256: tr.dataset.evidenzaSha256 || null
-      });
-    });
-
-    const test_pcp = [];
-    document.querySelectorAll("#pcp-table-body tr").forEach(tr => {
-      const scheda = tr.querySelector(".pcp-scheda").value.trim();
-      const id_appalto = tr.querySelector(".pcp-uuid").value.trim();
-      if (!scheda && !id_appalto) return;
-      test_pcp.push({
-        scheda,
-        data_ora: tr.querySelector(".pcp-data").value.trim(),
-        id_appalto,
-        esito: tr.querySelector(".pcp-esito").value,
-        note: tr.querySelector(".pcp-note").value.trim()
-      });
-    });
-
-    return {
-      dati_generali: {
-        denominazione_pad: document.getElementById("denominazione_pad").value.trim(),
-        versione_pad: document.getElementById("versione_pad").value.trim(),
-        gestore_ragione_sociale: document.getElementById("gestore_ragione_sociale").value.trim(),
-        gestore_cf_piva: document.getElementById("gestore_cf_piva").value.trim(),
-        soggetto_valutatore: document.getElementById("soggetto_valutatore").value.trim(),
-        rules_version: document.getElementById("rules_version").value,
-        classi_richieste: ["1", "2", "3"],
-        auth_provider: document.getElementById("auth_provider").value,
-        firmatario_nome: document.getElementById("firmatario_nome").value.trim(),
-        firmatario_cf: document.getElementById("firmatario_cf").value.trim()
-      },
-      requisiti,
-      test_pcp
-    };
-  }
-
-  async function exportPcpExcel() {
-    const payload = collectPayload();
-    const res = await fetch("/api/export-pcp-excel", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) return alert("Errore durante l'esportazione Excel.");
-    const blob = await res.blob();
-    triggerDownload(blob, "tracciato_pcp_anac.xlsx");
-  }
-
-  async function consolidateChecklist() {
-    const payload = collectPayload();
-    const res = await fetch("/api/consolidate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json();
-    if (!res.ok) return alert("Errore durante il consolidamento.");
-
-    lastConsolidatedJson = data.canonical_json;
-    document.getElementById("consolidation-output").style.display = "block";
-    document.getElementById("out-sha256").textContent = data.sha256;
-
-    const warnDiv = document.getElementById("out-warnings");
-    const msgs = [];
-    if (data.diagnostica.requisiti_non_conformi.length > 0) {
-      msgs.push(`Requisiti con esito NO: ${data.diagnostica.requisiti_non_conformi.join(", ")}`);
-    }
-    if (data.diagnostica.pcp_uuid_non_validi.length > 0) {
-      msgs.push(`idAppalto UUID non validi rilevati: ${data.diagnostica.pcp_uuid_non_validi.length}`);
-    }
-    warnDiv.textContent = msgs.join(" | ");
-  }
-
-  async function downloadPdfA() {
-    const payload = collectPayload();
-    const res = await fetch("/api/export-pdfa", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) return alert("Errore nella generazione del PDF/A-2b.");
-    const blob = await res.blob();
-    triggerDownload(blob, "report_conformita_pad.pdf");
-  }
-
-  function downloadCanonicalJson() {
-    const dataToExport = lastConsolidatedJson || collectPayload();
-    const blob = new Blob([JSON.stringify(dataToExport, null, 2)], { type: "application/json" });
-    triggerDownload(blob, "checklist_pad_canonical.json");
-  }
-
-  function triggerDownload(blob, filename) {
+  document.getElementById("downloadJsonBtn").addEventListener("click", () => {
+    if (!lastSubmissionResult) return;
+    const blob = new Blob([JSON.stringify(lastSubmissionResult.record, null, 2)], { type: "application/json;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
+    a.download = `${lastSubmissionResult.filename_prefix}.json`;
     a.click();
-    a.remove();
     URL.revokeObjectURL(url);
+  });
+
+  document.getElementById("downloadPdfBtn").addEventListener("click", () => {
+    if (!lastSubmissionResult) return;
+    const byteChars = atob(lastSubmissionResult.pdfa_base64);
+    const byteNumbers = new Array(byteChars.length);
+    for (let i = 0; i < byteChars.length; i++) {
+      byteNumbers[i] = byteChars.charCodeAt(i);
+    }
+    const blob = new Blob([new Uint8Array(byteNumbers)], { type: "application/pdf" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${lastSubmissionResult.filename_prefix}.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // ============================================================================
+  // TAB 3: VERIFICA INTEGRITÀ JSON E PDF/A-2b
+  // ============================================================================
+  document.getElementById("verifyBtn").addEventListener("click", async () => {
+    const jsonFile = document.getElementById("verifyJsonInput").files[0];
+    const pdfFile = document.getElementById("verifyPdfInput").files[0];
+    const errEl = document.getElementById("verifyErrorAlert");
+    const resPanel = document.getElementById("verifyResultPanel");
+
+    errEl.classList.add("d-none");
+    resPanel.classList.add("d-none");
+
+    if (!jsonFile) {
+      errEl.textContent = "Selezionare almeno il file JSON della checklist da verificare.";
+      errEl.classList.remove("d-none");
+      return;
+    }
+
+    const btn = document.getElementById("verifyBtn");
+    btn.disabled = true;
+    btn.textContent = "Verifica crittografica in corso...";
+
+    try {
+      const formData = new FormData();
+      formData.append("json_file", jsonFile);
+      if (pdfFile) {
+        formData.append("pdf_file", pdfFile);
+      }
+
+      const resp = await fetch("/api/verify", {
+        method: "POST",
+        body: formData
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.detail || "Errore durante la verifica.");
+      }
+
+      const header = document.getElementById("verifyResultHeader");
+      const body = document.getElementById("verifyResultBody");
+
+      if (data.overall_valid) {
+        header.className = "card-header bg-success text-white fw-bold";
+        header.textContent = "ESITO POSITIVO — Integrità Crittografica RFC 8785 e Conformità Verificate";
+      } else {
+        header.className = "card-header bg-danger text-white fw-bold";
+        header.textContent = "ESITO NEGATIVO — Rilevata Alterazione o Difformità Crittografica";
+      }
+
+      const meta = data.submission_metadata || {};
+      const jv = data.json_verification;
+      const av = data.archive_verification;
+      const pv = data.pdf_verification;
+
+      let html = `
+        <div class="mb-3">
+          <strong>Protocollo:</strong> <span class="mono">${escapeHtml(meta.protocol_number || "N/D")}</span> |
+          <strong>Regime:</strong> <span class="mono">${escapeHtml(meta.rules_version || "N/D")}</span> |
+          <strong>Piattaforma:</strong> ${escapeHtml(meta.platform_name || "N/D")} v.${escapeHtml(meta.platform_version || "")}
+        </div>
+        <ul class="list-group mb-3">
+          <li class="list-group-item">
+            <div class="fw-bold">1. Verifica Canonicalizzazione RFC 8785 (JCS) sul Payload Unificato: ${jv.payload_hash_match ? '<span class="badge bg-success">VALIDO</span>' : '<span class="badge bg-danger">ALTERATO</span>'}</div>
+            <div class="small mono mt-1">Dichiarato:  ${escapeHtml(jv.declared_payload_sha256)}</div>
+            <div class="small mono">Ricalcolato: ${escapeHtml(jv.recomputed_payload_sha256)}</div>
+          </li>
+      `;
+
+      if (av) {
+        html += `
+          <li class="list-group-item">
+            <div class="fw-bold">2. Riscontro Registro Centrale Protocollo: ${av.registry_hash_match ? '<span class="badge bg-success">CONFERMATO</span>' : '<span class="badge bg-danger">DIFFORME</span>'}</div>
+            <div class="small text-muted">Protocollato il ${escapeHtml(av.registered_at)} con numero ${escapeHtml(av.protocol_number)}</div>
+          </li>
+        `;
+      }
+
+      if (pv) {
+        html += `
+          <li class="list-group-item">
+            <div class="fw-bold">3. Verifica Binaria e Metadati XMP PDF/A-2b: ${pv.overall_pdf_valid ? '<span class="badge bg-success">CONFORME PDF/A-2b</span>' : '<span class="badge bg-danger">NON CONFORME</span>'}</div>
+            <div class="small mt-1">
+              Hash binario PDF: <strong>${pv.binary_hash_match ? "OK" : "ALTERATO"}</strong> |
+              Marcatura XMP PDF/A: <strong>Part ${escapeHtml(pv.pdfa_part || "?")} Conformance ${escapeHtml(pv.pdfa_conformance || "?")}</strong> |
+              Impronta Payload in XMP: <strong>${pv.xmp_payload_hash_match ? "PRESENTE E CORRISPONDENTE" : "ASSENTE/DIFFORME"}</strong>
+            </div>
+          </li>
+        `;
+      }
+
+      html += `</ul>`;
+      body.innerHTML = html;
+      resPanel.classList.remove("d-none");
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.classList.remove("d-none");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Esegui Verifica Crittografica";
+    }
+  });
+
+  // ============================================================================
+  // TAB 4: ARCHIVIO ISTANZE PROTOCOLLATE (FILTRATO PER AMBIENTE SPID / CIE)
+  // ============================================================================
+  async function loadArchiveTable() {
+    const tbody = document.getElementById("archiveTableBody");
+    const archiveTitle = document.getElementById("archiveTitle");
+    const env = getCurrentEnvKey();
+    const envQuery = (env === "SPID" || env === "CIE" || env === "EIDAS") ? `&env=${env}` : "";
+
+    if (archiveTitle) {
+      archiveTitle.textContent = (env === "SPID" || env === "CIE" || env === "EIDAS")
+        ? `Registro Istanze PAD Consolidate — Ambiente ${env}`
+        : "Registro Istanze PAD Consolidate (Tutti gli ambienti)";
+    }
+
+    try {
+      const resp = await fetch(`/api/submissions?limit=50${envQuery}`);
+      if (!resp.ok) throw new Error("Impossibile caricare l'archivio.");
+      const data = await resp.json();
+      const items = data.items || [];
+
+      if (items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-3">Nessuna istanza protocollata presente per l'ambiente ${escapeHtml(env)}.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = items.map(row => `
+        <tr>
+          <td class="mono fw-bold text-primary">${escapeHtml(row.protocol_number)}</td>
+          <td class="mono small">${escapeHtml(row.submitted_at)}</td>
+          <td><span class="badge ${row.rules_version === "PAD_1.0_CAP_3" ? "bg-secondary" : "bg-primary"}">${row.rules_version === "PAD_1.0_CAP_3" ? "RT 1.0" : "RT 2.0"}</span></td>
+          <td>${escapeHtml(row.platform_name)} <span class="text-muted small">v.${escapeHtml(row.platform_version)}</span></td>
+          <td>${escapeHtml(row.legal_name)}<br/><span class="mono small text-muted">${escapeHtml(row.vat_or_tax_code)}</span></td>
+          <td>${escapeHtml(row.declarant_full_name)}<br/><span class="mono small text-muted">${escapeHtml(row.declarant_cf)}</span></td>
+          <td><span class="badge bg-info text-dark">${escapeHtml(row.auth_provider)}</span></td>
+          <td>
+            <div class="btn-group btn-group-sm">
+              <a class="btn btn-outline-danger" href="/api/submissions/${encodeURIComponent(row.submission_id)}/download/pdf">PDF/A</a>
+              <a class="btn btn-outline-dark" href="/api/submissions/${encodeURIComponent(row.submission_id)}/download/json">JSON</a>
+            </div>
+          </td>
+        </tr>
+      `).join("");
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-3">${escapeHtml(err.message)}</td></tr>`;
+    }
   }
 
-  // Inizializzazione righe default al caricamento
-  window.addEventListener("DOMContentLoaded", () => {
-    DEFAULT_REQUISITI.forEach(r => addRequisitoRow(r));
-    addPcpRow({ scheda: "P1_16", data_ora: "", id_appalto: "", esito: "OK", note: "" });
-  });
+  document.getElementById("refreshArchiveBtn").addEventListener("click", loadArchiveTable);
+  document.getElementById("archive-tab").addEventListener("shown.bs.tab", loadArchiveTable);
+
+  window.fillDemoUser = (scheme, idp, name, surname, cf) => {
+    document.getElementById("demo_eid_scheme").value = scheme;
+    document.getElementById("demo_origin_idp").value = idp;
+    document.getElementById("demo_given_name").value = name;
+    document.getElementById("demo_family_name").value = surname;
+    document.getElementById("demo_fiscal_code").value = cf;
+  };
+
+  // Inizializzazione applicazione
+  (async function init() {
+    await refreshAgidAuthState();
+    restoreDraftFromLocalStorage();
+    renderAll();
+    loadArchiveTable();
+  })();
 </script>
 </body>
 </html>
