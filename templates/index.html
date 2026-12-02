@@ -38,6 +38,18 @@
       font-size: 1.25rem;
       line-height: 1;
     }
+    /* File: style.css | Versione: 1.1.0 | Data: 2026-12-02 */
+    /* Descrizione: Animazione evidenziazione riga tabella PCP al click dal riquadro errori */
+
+    @keyframes pcpTargetFlash {
+      0%   { background-color: #f8d7da; }
+      75%  { background-color: #fff3cd; }
+      100% { background-color: transparent; }
+    }
+
+    tr.pcp-row-target-flash > td {
+      animation: pcpTargetFlash 2.4s ease-out;
+    }
   </style>
 </head>
 <body>
@@ -1292,6 +1304,40 @@
     return rows;
   }
 
+  // Version: 2.7.1 | Date: 2026-12-02 | File: templates/index.html
+// Description: Navigazione ed evidenziazione animata verso una riga specifica della tabella test PCP ANAC
+
+window.vaiARigaPCP = (rowIndex1Based) => {
+  const rows = document.querySelectorAll("#pcp-test-tbody tr");
+  const targetRow = rows[rowIndex1Based - 1];
+  if (!targetRow) return;
+
+  targetRow.scrollIntoView({ behavior: "smooth", block: "center" });
+  targetRow.classList.remove("pcp-row-target-flash");
+  void targetRow.offsetWidth; // forza reflow per riavviare l'animazione CSS
+  targetRow.classList.add("pcp-row-target-flash");
+
+  const firstInvalid = targetRow.querySelector(".is-invalid") || targetRow.querySelector("select, input");
+  if (firstInvalid) {
+    firstInvalid.focus({ preventScroll: true });
+  }
+};
+
+function formatPcpErrorItemHtml(errText) {
+  const escaped = escapeHtml(errText);
+  const match = errText.match(/^Riga\s*#(\d+)/i);
+  if (!match) return `<li>${escaped}</li>`;
+
+  const rowNum = Number(match[1]);
+  return `
+    <li>
+      <a href="#pcp-test-table" class="alert-link text-decoration-underline"
+         onclick="event.preventDefault(); vaiARigaPCP(${rowNum});">
+        ${escaped}
+      </a>
+    </li>`;
+}
+
   function evaluatePcpCompletenessClient() {
     const isV1 = isRT10Active();
     const rows = collectPcpRows();
@@ -1432,52 +1478,61 @@
     aggiungiRigaPCP();
   };
 
-  function populateTableFromImportedPcp(importResult, sourceLabel) {
-    const tbody = document.getElementById("pcp-test-tbody");
-    const appendMode = document.getElementById("importAppendMode")?.checked;
-    const alertBox = document.getElementById("pcp-validation-alerts");
+  // Version: 2.7.1 | Date: 2026-12-02 | File: templates/index.html
+// Description: Aggiornamento rendering alert importazione PCP e validazione server-side con link alle righe
 
-    if (!appendMode) {
-      tbody.innerHTML = "";
-    } else if (tbody.children.length === 1) {
-      const firstAf = tbody.children[0].querySelector(".pcp-af").value;
-      const firstAppalto = tbody.children[0].querySelector(".pcp-appalto").value;
-      if (!firstAf && !firstAppalto) tbody.innerHTML = "";
-    }
+function populateTableFromImportedPcp(importResult, sourceLabel) {
+  const tbody = document.getElementById("pcp-test-tbody");
+  const appendMode = document.getElementById("importAppendMode")?.checked;
+  const alertBox = document.getElementById("pcp-validation-alerts");
 
-    (importResult.rows || []).forEach(r => {
-      aggiungiRigaPCP(r, true);
-    });
-    aggiornaStatoPCP(false);
-
-    const val = importResult.validation || {};
-    const errorsHtml = (val.row_errors && val.row_errors.length)
-      ? `<div class="mt-2 fw-bold text-danger">Segnalazione righe non conformi rilevate durante l'importazione:</div>
-         <ul class="mb-0 mt-1">${val.row_errors.map(e => `<li>${escapeHtml(e)}</li>`).join("")}</ul>`
-      : `<div class="mt-1 text-success fw-semibold">Tutte le righe importate rispettano la sintassi ANAC (catalogo schede, UUID v4 e timestamp).</div>`;
-
-    const areasSummary = val.aree
-      ? Object.entries(val.aree).map(([code, st]) => `
-          <li><strong>${escapeHtml(code)}</strong>: ${st.certificabile ? "✅" : "⚠️"} ${escapeHtml(st.dettaglio)}</li>
-        `).join("")
-      : "";
-
-    const boxClass = (val.valid_syntax && val.all_areas_certifiable)
-      ? "alert-success"
-      : val.valid_syntax
-        ? "alert-warning"
-        : "alert-danger";
-
-    alertBox.innerHTML = `
-      <div class="alert ${boxClass} small mb-0">
-        <strong>Importazione completata da ${escapeHtml(sourceLabel)} (${escapeHtml(importResult.source_format || "")}):</strong>
-        caricate <strong>${importResult.imported_count}</strong> righe di test PCP (${val.totale_test_ok ?? 0} con esito OK).
-        ${errorsHtml}
-        ${areasSummary ? `<ul class="mb-0 mt-2">${areasSummary}</ul>` : ""}
-      </div>
-    `;
+  if (!appendMode) {
+    tbody.innerHTML = "";
+  } else if (tbody.children.length === 1) {
+    const firstAf = tbody.children[0].querySelector(".pcp-af").value;
+    const firstAppalto = tbody.children[0].querySelector(".pcp-appalto").value;
+    if (!firstAf && !firstAppalto) tbody.innerHTML = "";
   }
 
+  (importResult.rows || []).forEach(r => {
+    aggiungiRigaPCP(r, true);
+  });
+  aggiornaStatoPCP(false);
+
+  const val = importResult.validation || {};
+  const warningHtml = importResult.warning
+    ? `<div class="mt-1 text-warning-emphasis fw-semibold">${escapeHtml(importResult.warning)}</div>`
+    : "";
+
+  const errorsHtml = (val.row_errors && val.row_errors.length)
+    ? `<div class="mt-2 fw-bold text-danger">Segnalazione righe non conformi (clicca per evidenziare la riga):</div>
+       <ul class="mb-0 mt-1">${val.row_errors.map(formatPcpErrorItemHtml).join("")}</ul>`
+    : (importResult.imported_count > 0
+        ? `<div class="mt-1 text-success fw-semibold">Tutte le righe importate rispettano la sintassi ANAC (catalogo schede, UUID v4 e timestamp).</div>`
+        : "");
+
+  const areasSummary = val.aree
+    ? Object.entries(val.aree).map(([code, st]) => `
+        <li><strong>${escapeHtml(code)}</strong>: ${st.certificabile ? "✅" : "⚠️"} ${escapeHtml(st.dettaglio)}</li>
+      `).join("")
+    : "";
+
+  const boxClass = (val.valid_syntax && val.all_areas_certifiable)
+    ? "alert-success"
+    : (val.valid_syntax || importResult.imported_count === 0)
+      ? "alert-warning"
+      : "alert-danger";
+
+  alertBox.innerHTML = `
+    <div class="alert ${boxClass} small mb-0">
+      <strong>Importazione completata da ${escapeHtml(sourceLabel)} (${escapeHtml(importResult.source_format || "")}):</strong>
+      caricate <strong>${importResult.imported_count}</strong> righe di test PCP (${val.totale_test_ok ?? 0} con esito OK).
+      ${warningHtml}
+      ${errorsHtml}
+      ${areasSummary ? `<ul class="mb-0 mt-2">${areasSummary}</ul>` : ""}
+    </div>
+  `;
+}
   window.importaPCPExcel = async (inputEl) => {
     const file = inputEl.files?.[0];
     if (!file) return;
@@ -1659,8 +1714,12 @@
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.detail || "Errore durante la validazione PCP.");
 
+      // Version: 2.7.1 | Date: 2026-12-02 | File: templates/index.html
+      // Description: Rendering errori cliccabili nella validazione server-side PCP
+
       const errorsHtml = data.row_errors.length
-        ? `<ul class="mb-0 mt-1">${data.row_errors.map(e => `<li>${escapeHtml(e)}</li>`).join("")}</ul>`
+        ? `<div class="mt-2 fw-bold text-danger">Dettaglio righe non conformi (clicca per evidenziare):</div>
+          <ul class="mb-0 mt-1">${data.row_errors.map(formatPcpErrorItemHtml).join("")}</ul>`
         : "";
 
       const areasSummary = Object.entries(data.aree).map(([code, st]) => `

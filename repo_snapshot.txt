@@ -3,6 +3,10 @@
 ============================================================
 FILE: app.py
 ============================================================
+# Version: 2.7.0 | Date: 2026-12-02 | File: app.py
+# Description: Backend FastAPI Portale Checklist PAD 1.0/2.0 con importazione diretta Excel ANAC (.xlsx),
+#              log PDND-PCP (.csv/.json) e validazione rigorosa UUID v4 e timestamp ISO-8601.
+
 import base64
 import hashlib
 import hmac
@@ -24,7 +28,7 @@ from typing import Any, Dict, List, Literal, Optional
 import httpx
 import jwt
 import pikepdf
-from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field, model_validator
@@ -36,7 +40,14 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from pcp_anac import export_pcp_to_excel, validate_pcp_tests
+from pcp_anac import (
+    export_pcp_to_excel,
+    import_pcp_from_excel,
+    import_pcp_from_log,
+    is_valid_pcp_datetime,
+    is_valid_uuid_v4,
+    validate_pcp_tests,
+)
 
 try:
     import rfc8785
@@ -372,13 +383,27 @@ class PcpTestRow(BaseModel):
     scheda: str = Field(min_length=1, max_length=30)
     esito: Literal["OK", "KO"]
     versione: str = Field(default="v. 1.0", max_length=20)
-    data_ora: str = Field(min_length=10, max_length=30)
-    id_appalto: str = Field(min_length=1, max_length=100)
+    data_ora: str = Field(min_length=16, max_length=35)
+    id_appalto: str = Field(min_length=36, max_length=36)
+
+    @model_validator(mode="after")
+    def validate_pcp_row_fields(self):
+        self.id_appalto = self.id_appalto.strip().lower()
+        self.data_ora = self.data_ora.strip()
+        if not is_valid_uuid_v4(self.id_appalto):
+            raise ValueError(
+                f"[{self.scheda}] idAppalto '{self.id_appalto}' non conforme al formato UUID v4 standard ANAC."
+            )
+        if not is_valid_pcp_datetime(self.data_ora):
+            raise ValueError(
+                f"[{self.scheda}] data_ora '{self.data_ora}' non valida (formato atteso: ISO-8601 o AAAA-MM-GG hh:mm)."
+            )
+        return self
 
 
 class PcpValidationRequest(BaseModel):
     rules_version: Literal["PAD_1.0_CAP_3", "PAD_2.0_ALLEGATO_2"] = "PAD_2.0_ALLEGATO_2"
-    test_rows: List[PcpTestRow] = Field(default_factory=list)
+    test_rows: List[Dict[str, Any]] = Field(default_factory=list)
 
 
 class SubmissionRequest(BaseModel):
@@ -692,7 +717,7 @@ def build_pdfa(
 
 app = FastAPI(
     title="Portale Validazione Checklist PAD 1.0 / 2.0 (SPID / CIE AgID Login & Art. 65 CAD)",
-    version="2.6.0",
+    version="2.7.0",
 )
 
 app.add_middleware(
@@ -722,24 +747,58 @@ async def index():
 
 
 # ------------------------------------------------------------------------------
-# ENDPOINT TEST PCP ANAC (CLASSE 3) — VALIDAZIONE ED EXPORT EXCEL
+# ENDPOINT TEST PCP ANAC (CLASSE 3) — VALIDAZIONE, IMPORT EXCEL/LOG ED EXPORT
 # ------------------------------------------------------------------------------
 
 @app.post("/api/pcp/validate")
 async def api_validate_pcp(body: PcpValidationRequest):
-    rows_dict = [r.model_dump() for r in body.test_rows]
-    return validate_pcp_tests(rows_dict, rules_version=body.rules_version)
+    return validate_pcp_tests(body.test_rows, rules_version=body.rules_version)
+
+
+@app.post("/api/pcp/import-excel")
+async def api_import_pcp_excel(
+    excel_file: UploadFile = File(...),
+    rules_version: Literal["PAD_1.0_CAP_3", "PAD_2.0_ALLEGATO_2"] = Form("PAD_2.0_ALLEGATO_2"),
+):
+    fname = (excel_file.filename or "").lower()
+    if not fname.endswith(".xlsx"):
+        raise HTTPException(
+            status_code=400,
+            detail="Formato non supportato: caricare un file Excel in formato .xlsx.",
+        )
+    try:
+        raw_bytes = await excel_file.read()
+        return import_pcp_from_excel(raw_bytes, rules_version=rules_version)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Errore importazione Excel PCP ANAC: {exc}")
+
+
+@app.post("/api/pcp/import-log")
+async def api_import_pcp_log(
+    log_file: UploadFile = File(...),
+    rules_version: Literal["PAD_1.0_CAP_3", "PAD_2.0_ALLEGATO_2"] = Form("PAD_2.0_ALLEGATO_2"),
+):
+    fname = log_file.filename or ""
+    if not fname.lower().endswith((".csv", ".json", ".ndjson", ".log", ".txt")):
+        raise HTTPException(
+            status_code=400,
+            detail="Formato non supportato: caricare un file di log PDND-PCP in formato .csv o .json.",
+        )
+    try:
+        raw_bytes = await log_file.read()
+        return import_pcp_from_log(raw_bytes, filename=fname, rules_version=rules_version)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Errore importazione log PDND-PCP: {exc}")
 
 
 @app.post("/api/pcp/export-excel")
 async def api_export_pcp_excel(body: PcpValidationRequest, background_tasks: BackgroundTasks):
-    rows_dict = [r.model_dump() for r in body.test_rows]
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx")
     tmp_path = tmp.name
     tmp.close()
 
     try:
-        export_pcp_to_excel(PCP_TEMPLATE_PATH, tmp_path, rows_dict, rules_version=body.rules_version)
+        export_pcp_to_excel(PCP_TEMPLATE_PATH, tmp_path, body.test_rows, rules_version=body.rules_version)
     except Exception as exc:
         if os.path.exists(tmp_path):
             os.unlink(tmp_path)
@@ -1347,9 +1406,17 @@ services:
 ============================================================
 FILE: pcp_anac.py
 ============================================================
+# Version: 2.7.0 | Date: 2026-12-02 | File: pcp_anac.py
+# Description: Catalogo schede PCP ANAC, validazione sintattica/semantica (UUID v4, ISO-8601),
+#              export Excel e importazione diretta da Excel (.xlsx) e log PDND-PCP (.csv / .json).
+
+import csv
+import io
+import json
+import re
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Set
+from typing import Any, Dict, List, Literal, Optional, Set, Tuple
 
 import openpyxl
 
@@ -1432,17 +1499,133 @@ PCP_CATALOG: Dict[str, Dict[str, Any]] = {
     },
 }
 
+# Regex di validazione rigorosa UUID v4 standard ANAC e Data-Ora (ISO-8601 o AAAA-MM-GG hh:mm[:ss])
+UUID_V4_REGEX = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+    re.IGNORECASE,
+)
+UUID_SEARCH_REGEX = re.compile(
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+    re.IGNORECASE,
+)
+DATETIME_PCP_REGEX = re.compile(
+    r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})?$"
+)
+REQ_ID_EXTRACT_REGEX = re.compile(r"\[PCP-\s*([A-Z0-9_]+\s*-\s*[A-Z0-9_]+)\s*-\s*([A-Z0-9_.]+)\s*\]", re.IGNORECASE)
+
+# Mappa inversa scheda -> lista delle possibili Area-Famiglia (es. SC1 compare in A_4 - SC e A_5 - SC)
+SCHEDA_TO_FAMIGLIE: Dict[str, List[str]] = {}
+for _area_code, _area_info in PCP_CATALOG.items():
+    for _fam_key, _schede_list in _area_info["famiglie"].items():
+        for _sc in _schede_list:
+            SCHEDA_TO_FAMIGLIE.setdefault(_sc.upper(), []).append(_fam_key)
+
+
+def is_valid_uuid_v4(value: str) -> bool:
+    return bool(UUID_V4_REGEX.match((value or "").strip()))
+
+
+def is_valid_pcp_datetime(value: str) -> bool:
+    raw = (value or "").strip()
+    if not DATETIME_PCP_REGEX.match(raw):
+        return False
+    try:
+        iso_candidate = raw.replace(" ", "T")
+        if iso_candidate.endswith("Z"):
+            iso_candidate = iso_candidate[:-1] + "+00:00"
+        datetime.fromisoformat(iso_candidate)
+        return True
+    except ValueError:
+        return False
+
+
+def _normalize_area_famiglia(raw_af: str) -> str:
+    cleaned = re.sub(r"\s*-\s*", " - ", (raw_af or "").strip())
+    return cleaned
+
+
+def _resolve_area_famiglia(raw_af: str, scheda: str) -> str:
+    af_norm = _normalize_area_famiglia(raw_af)
+    if af_norm:
+        for area_info in PCP_CATALOG.values():
+            for fam_key in area_info["famiglie"]:
+                if fam_key.upper() == af_norm.upper():
+                    return fam_key
+    sc_upper = (scheda or "").strip().upper()
+    if sc_upper in SCHEDA_TO_FAMIGLIE:
+        candidates = SCHEDA_TO_FAMIGLIE[sc_upper]
+        if af_norm:
+            prefix = af_norm.split(" - ")[0].upper()
+            for cand in candidates:
+                if cand.upper().startswith(prefix):
+                    return cand
+        return candidates[0]
+    return af_norm
+
+
+def _normalize_scheda_code(raw_scheda: str) -> str:
+    val = (raw_scheda or "").strip()
+    if not val:
+        return ""
+    val_upper = val.upper()
+    if val_upper in SCHEDA_TO_FAMIGLIE:
+        for area_info in PCP_CATALOG.values():
+            for schede_list in area_info["famiglie"].values():
+                for canonical in schede_list:
+                    if canonical.upper() == val_upper:
+                        return canonical
+    # Ricerca di un codice scheda noto all'interno di un path o descrizione e-service (es. /esecuzione/M1_40)
+    tokens = re.split(r"[^A-Za-z0-9_.]+", val)
+    for tok in reversed(tokens):
+        t_up = tok.upper()
+        if t_up in SCHEDA_TO_FAMIGLIE:
+            for area_info in PCP_CATALOG.values():
+                for schede_list in area_info["famiglie"].values():
+                    for canonical in schede_list:
+                        if canonical.upper() == t_up:
+                            return canonical
+    return val
+
+
+def _normalize_datetime_value(raw_dt: Any) -> str:
+    if isinstance(raw_dt, datetime):
+        return raw_dt.strftime("%Y-%m-%d %H:%M")
+    val = str(raw_dt or "").strip()
+    if not val:
+        return ""
+    # Supporto formati italiani DD/MM/YYYY HH:MM[:SS]
+    m_it = re.match(r"^(\d{2})/(\d{2})/(\d{4})[ T](\d{2}:\d{2})(?::(\d{2}))?$", val)
+    if m_it:
+        sec = f":{m_it.group(5)}" if m_it.group(5) else ""
+        return f"{m_it.group(3)}-{m_it.group(2)}-{m_it.group(1)} {m_it.group(4)}{sec}"
+    return val
+
+
+def _map_outcome_or_http(raw_val: Any) -> str:
+    val = str(raw_val or "").strip().upper()
+    if val in {"OK", "SUCCESS", "SUCCESSO", "CONFORME", "PASS", "PASSED", "TRUE", "1"}:
+        return "OK"
+    if val in {"KO", "ERROR", "ERRORE", "FAIL", "FAILED", "NON CONFORME", "FALSE", "0"}:
+        return "KO"
+    m_http = re.search(r"\b([1-5]\d{2})\b", val)
+    if m_http:
+        code = int(m_http.group(1))
+        if code in (200, 201) or (200 <= code < 300):
+            return "OK"
+        if code >= 400:
+            return "KO"
+    return val
+
 
 def validate_pcp_tests(
     test_rows: List[Dict[str, Any]],
     rules_version: Literal["PAD_1.0_CAP_3", "PAD_2.0_ALLEGATO_2"] = "PAD_2.0_ALLEGATO_2",
 ) -> Dict[str, Any]:
     """
-    Valida sintassi e criteri minimi di certificazione PCP ANAC in funzione della versione
-    delle Regole Tecniche selezionata:
+    Valida sintassi (inclusi UUID v4 per idAppalto e ISO-8601 / AAAA-MM-GG hh:mm per data_ora)
+    e criteri minimi di certificazione PCP ANAC in funzione della versione delle Regole Tecniche:
       - PAD_2.0_ALLEGATO_2 (RT v. 2.0): tutte le aree A_1..A_5 obbligatorie + 19/19 schede in A_5.
-      - PAD_1.0_CAP_3 (RT v. 1.0): certificazione modulare per area funzionale dichiarata
-        (almeno 1 area certificabile; in A_5 basta almeno 1 scheda OK nelle famiglie dichiarate).
+      - PAD_1.0_CAP_3 (RT v. 1.0): certificazione modulare per area funzionale dichiarata.
     """
     is_v1 = rules_version == "PAD_1.0_CAP_3"
     row_errors: List[str] = []
@@ -1456,6 +1639,8 @@ def validate_pcp_tests(
         esito = str(row.get("esito") or "").strip().upper()
         data_ora = str(row.get("data_ora") or "").strip()
         id_appalto = str(row.get("id_appalto") or "").strip()
+
+        row_valid = True
 
         if not af or " - " not in af:
             row_errors.append(f"Riga #{idx}: Area-Famiglia '{af}' non valida.")
@@ -1475,21 +1660,33 @@ def validate_pcp_tests(
 
         if esito not in {"OK", "KO"}:
             row_errors.append(f"Riga #{idx} ({scheda}): Esito '{esito}' non valido (ammessi: OK, KO).")
+            row_valid = False
 
         if not id_appalto:
             row_errors.append(f"Riga #{idx} ({scheda}): idAppalto mancante.")
+            row_valid = False
+        elif not is_valid_uuid_v4(id_appalto):
+            row_errors.append(
+                f"Riga #{idx} ({scheda}): idAppalto '{id_appalto}' non conforme al formato UUID v4 standard ANAC."
+            )
+            row_valid = False
 
         if not data_ora:
             row_errors.append(f"Riga #{idx} ({scheda}): Data-ora mancante.")
+            row_valid = False
+        elif not is_valid_pcp_datetime(data_ora):
+            row_errors.append(
+                f"Riga #{idx} ({scheda}): Data-ora '{data_ora}' non valida (atteso ISO-8601 o AAAA-MM-GG hh:mm)."
+            )
+            row_valid = False
 
-        if esito == "OK":
+        if row_valid and esito == "OK":
             ok_map.setdefault(af, set()).add(scheda)
             total_ok += 1
 
     aree_result: Dict[str, Dict[str, Any]] = {}
 
-    def _eval_area(code: str) -> tuple[bool, str, bool]:
-        """Restituisce (certificabile, dettaglio, dichiarata)."""
+    def _eval_area(code: str) -> Tuple[bool, str, bool]:
         is_declared = code in declared_areas
         if is_v1 and not is_declared:
             return True, "Non dichiarata per questo componente (N/A RT v. 1.0)", False
@@ -1602,6 +1799,339 @@ def export_pcp_to_excel(
         ws.cell(row=idx, column=8, value=r.get("id_appalto", ""))
 
     wb.save(output_path)
+
+
+# File: pcp_anac.py | Versione: 1.3.0 | Data: 2026-12-02
+# Descrizione: Selezione automatica del foglio PCP ANAC, parsing intestazione multi-riga e gestione non bloccante se vuoto
+
+def import_pcp_from_excel(
+    file_bytes: bytes,
+    rules_version: Literal["PAD_1.0_CAP_3", "PAD_2.0_ALLEGATO_2"] = "PAD_2.0_ALLEGATO_2",
+) -> Dict[str, Any]:
+    """
+    Legge un file Excel (.xlsx) PCP ANAC (sia checklist ufficiale AgID/ANAC che tracciato del portale),
+    seleziona il foglio corretto dei test PCP, estrae le righe compilate, normalizza i campi
+    e restituisce righe + esito validazione immediata.
+    """
+    wb = openpyxl.load_workbook(io.BytesIO(file_bytes), data_only=True)
+
+    # 1. Selezione mirata del foglio dei test PCP (evita di leggere 'Intestazione' se è il foglio attivo)
+    ws = None
+    pcp_sheet_candidates = [
+        "Req. di Classe 3 test PCP ANAC",
+        "Test PCP ANAC",
+        "PCP ANAC",
+    ]
+    for candidate in pcp_sheet_candidates:
+        if candidate in wb.sheetnames:
+            ws = wb[candidate]
+            break
+
+    if ws is None:
+        for name in wb.sheetnames:
+            name_low = name.lower()
+            if "pcp" in name_low or ("test" in name_low and "classe 3" in name_low):
+                ws = wb[name]
+                break
+
+    if ws is None:
+        ws = wb.active
+
+    # Se il file contiene i fogli tipici PAD 1.0 (es. 'Requisiti di Classe 2-a') e rules_version non è forzato,
+    # mantiene compatibilità con la struttura PAD 1.0 se presente
+    effective_rules_version = rules_version
+    if "Requisiti di Classe 2-a" in wb.sheetnames and rules_version == "PAD_2.0_ALLEGATO_2":
+        effective_rules_version = "PAD_1.0_CAP_3"
+
+    rows_iter = list(ws.iter_rows(values_only=True))
+    if not rows_iter:
+        raise ValueError("Il file Excel caricato risulta vuoto.")
+
+    header_row_idx = 0
+    col_map: Dict[str, int] = {}
+
+    header_aliases = {
+        "area_famiglia": {"area - famiglia", "area-famiglia", "area famiglia", "area_famiglia", "a - f"},
+        "scheda": {"scheda", "scheda (s)", "s", "codice scheda", "tipologia scheda"},
+        "req_id": {"id requisito", "requisito", "id_requisito"},
+        "esito": {"esito", "stato", "risultato", "esito test"},
+        "versione": {"versione", "ver", "versione scheda", "versione schede testate"},
+        "data_ora": {"data-ora", "data ora", "data_ora", "timestamp", "data e ora", "data-ora esecuzione"},
+        "id_appalto": {"idappalto", "id_appalto", "id appalto", "uuid", "uuid appalto"},
+    }
+
+    for r_idx, row_vals in enumerate(rows_iter[:15]):
+        matched: Dict[str, int] = {}
+        for c_idx, cell_val in enumerate(row_vals):
+            if cell_val is None:
+                continue
+            cell_norm = re.sub(r"\s+", " ", str(cell_val).strip().lower())
+            for field_key, aliases in header_aliases.items():
+                if any(
+                    cell_norm == a
+                    or cell_norm.startswith(a + " ")
+                    or cell_norm.startswith(a + "(")
+                    or f"({a})" in cell_norm
+                    for a in aliases
+                ):
+                    matched.setdefault(field_key, c_idx)
+
+        if len(matched) >= 3:
+            header_row_idx = r_idx
+            col_map = matched
+            # Nel template ufficiale ANAC/AgID l'intestazione è su 2 righe:
+            # Riga 1: ID requisito (A1:E1), Esito (F1), Versione (G1), Data-ora (H1), idAppalto (I1)
+            # Riga 2: '[PCP-' (A2), 'A - F' (B2), '-' (C2), 'S' (D2), ']' (E2)
+            if r_idx + 1 < len(rows_iter):
+                next_row = rows_iter[r_idx + 1]
+                for c_idx, cell_val in enumerate(next_row):
+                    if cell_val is None:
+                        continue
+                    cell_norm = re.sub(r"\s+", " ", str(cell_val).strip().lower())
+                    if cell_norm == "a - f":
+                        col_map["area_famiglia"] = c_idx
+                        header_row_idx = r_idx + 1
+                    elif cell_norm == "s":
+                        col_map["scheda"] = c_idx
+                        header_row_idx = r_idx + 1
+            break
+
+    # Fallback posizionale sul tracciato standard esportato dal portale
+    if not col_map:
+        col_map = {
+            "area_famiglia": 1,
+            "scheda": 2,
+            "req_id": 3,
+            "esito": 4,
+            "versione": 5,
+            "data_ora": 6,
+            "id_appalto": 7,
+        }
+        header_row_idx = 0
+
+    extracted_rows: List[Dict[str, Any]] = []
+    skipped_empty = 0
+
+    for row_vals in rows_iter[header_row_idx + 1 :]:
+        if not row_vals or all(v is None or str(v).strip() == "" for v in row_vals):
+            skipped_empty += 1
+            continue
+
+        def _get_col(key: str) -> Any:
+            idx = col_map.get(key)
+            if idx is not None and idx < len(row_vals):
+                return row_vals[idx]
+            return None
+
+        raw_af = str(_get_col("area_famiglia") or "").strip()
+        raw_sc = str(_get_col("scheda") or "").strip()
+        raw_req_id = str(_get_col("req_id") or "").strip()
+        raw_esito = _get_col("esito")
+        raw_ver = str(_get_col("versione") or "v. 1.0").strip() or "v. 1.0"
+        raw_dt = _get_col("data_ora")
+        raw_appalto = str(_get_col("id_appalto") or "").strip()
+
+        # Ignora il segnaposto statico '[PCP-' se la colonna req_id punta alla colonna A del template ANAC
+        if raw_req_id in {"[PCP-", "-", "]"}:
+            raw_req_id = ""
+
+        if (not raw_af or not raw_sc) and raw_req_id:
+            m_req = REQ_ID_EXTRACT_REGEX.search(raw_req_id)
+            if m_req:
+                raw_af = raw_af or m_req.group(1)
+                raw_sc = raw_sc or m_req.group(2)
+
+        scheda = _normalize_scheda_code(raw_sc)
+        area_famiglia = _resolve_area_famiglia(raw_af, scheda)
+        esito = _map_outcome_or_http(raw_esito)
+        data_ora = _normalize_datetime_value(raw_dt)
+
+        # Ignora le righe vuote di template (nel modulo ANAC hanno solo '[PCP-', '-', ']' e tabelle lookup a destra)
+        if not area_famiglia and not scheda and not esito and not raw_appalto and not data_ora:
+            skipped_empty += 1
+            continue
+
+        extracted_rows.append({
+            "area_famiglia": area_famiglia,
+            "scheda": scheda,
+            "esito": esito if esito in {"OK", "KO"} else (esito or "KO"),
+            "versione": raw_ver,
+            "data_ora": data_ora,
+            "id_appalto": raw_appalto,
+        })
+
+    validation = validate_pcp_tests(extracted_rows, rules_version=effective_rules_version)
+    warning_msg = None
+    if not extracted_rows:
+        warning_msg = (
+            f"Il foglio '{ws.title}' non contiene righe di test PCP compilate "
+            "(presenti solo le righe modello)."
+        )
+
+    return {
+        "source_format": "XLSX",
+        "sheet_name": ws.title,
+        "rules_version": effective_rules_version,
+        "imported_count": len(extracted_rows),
+        "skipped_empty_rows": skipped_empty,
+        "rows": extracted_rows,
+        "validation": validation,
+        "warning": warning_msg,
+    }
+
+def _extract_first_key(obj: Dict[str, Any], candidate_keys: Tuple[str, ...]) -> Any:
+    lower_map = {str(k).lower(): v for k, v in obj.items()}
+    for ck in candidate_keys:
+        if ck.lower() in lower_map and lower_map[ck.lower()] not in (None, ""):
+            return lower_map[ck.lower()]
+    return None
+
+
+def _parse_single_log_entry(entry: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    raw_scheda = _extract_first_key(
+        entry,
+        (
+            "scheda", "codice_scheda", "codicescheda", "tipologiascheda", "tipologia_scheda",
+            "eservice", "e_service", "service", "operation", "operazione", "endpoint", "path", "url", "uri"
+        ),
+    )
+    raw_af = _extract_first_key(entry, ("area_famiglia", "areafamiglia", "area", "famiglia"))
+    raw_dt = _extract_first_key(
+        entry,
+        ("data_ora", "dataora", "timestamp", "datetime", "created_at", "event_time", "time", "data", "ts"),
+    )
+    raw_appalto = _extract_first_key(
+        entry,
+        ("idappalto", "id_appalto", "appaltoid", "appalto_id", "uuid", "correlation_id", "request_id"),
+    )
+    raw_status = _extract_first_key(
+        entry,
+        ("status_code", "http_status", "httpstatus", "status", "code", "esito", "outcome", "result", "response_code"),
+    )
+
+    # Supporto oggetti annidati tipici dei log PDND / API Gateway (request / response / payload)
+    if isinstance(entry.get("request"), dict):
+        req = entry["request"]
+        raw_scheda = raw_scheda or _extract_first_key(req, ("scheda", "path", "url", "endpoint", "operation"))
+        raw_appalto = raw_appalto or _extract_first_key(req, ("idappalto", "id_appalto", "uuid"))
+        if isinstance(req.get("body"), dict):
+            raw_appalto = raw_appalto or _extract_first_key(req["body"], ("idappalto", "id_appalto"))
+            raw_scheda = raw_scheda or _extract_first_key(req["body"], ("scheda", "codicescheda", "tipologiascheda"))
+
+    if isinstance(entry.get("response"), dict):
+        resp = entry["response"]
+        raw_status = raw_status or _extract_first_key(resp, ("status_code", "http_status", "status", "code", "esito"))
+        raw_appalto = raw_appalto or _extract_first_key(resp, ("idappalto", "id_appalto"))
+        if isinstance(resp.get("body"), dict):
+            raw_appalto = raw_appalto or _extract_first_key(resp["body"], ("idappalto", "id_appalto"))
+
+    raw_ver = _extract_first_key(entry, ("versione", "version", "api_version")) or "v. 1.0"
+
+    scheda = _normalize_scheda_code(str(raw_scheda or ""))
+    if not scheda:
+        # Tentativo di estrazione del codice scheda dall'intero record serializzato
+        serialized = json.dumps(entry, ensure_ascii=False)
+        scheda = _normalize_scheda_code(serialized)
+
+    area_famiglia = _resolve_area_famiglia(str(raw_af or ""), scheda)
+    esito = _map_outcome_or_http(raw_status)
+    if esito not in {"OK", "KO"}:
+        esito = "KO"
+
+    data_ora = _normalize_datetime_value(raw_dt)
+    id_appalto = str(raw_appalto or "").strip()
+
+    if not id_appalto:
+        # Cerca un UUID nel path/url o nel corpo del log
+        serialized = json.dumps(entry, ensure_ascii=False)
+        m_uuid = UUID_SEARCH_REGEX.search(serialized)
+        if m_uuid:
+            id_appalto = m_uuid.group(0)
+
+    if not scheda and not id_appalto:
+        return None
+
+    return {
+        "area_famiglia": area_famiglia,
+        "scheda": scheda,
+        "esito": esito,
+        "versione": str(raw_ver).strip() or "v. 1.0",
+        "data_ora": data_ora,
+        "id_appalto": id_appalto,
+    }
+
+
+def import_pcp_from_log(
+    file_bytes: bytes,
+    filename: str,
+    rules_version: Literal["PAD_1.0_CAP_3", "PAD_2.0_ALLEGATO_2"] = "PAD_2.0_ALLEGATO_2",
+) -> Dict[str, Any]:
+    """
+    Importa log di chiamate PDND-PCP in formato JSON (array, wrapper object o NDJSON)
+    oppure CSV (separatore ';' o ','), mappando HTTP 200/201 -> OK e 4xx/5xx -> KO.
+    """
+    text = file_bytes.decode("utf-8-sig", errors="replace").strip()
+    if not text:
+        raise ValueError("Il file di log caricato è vuoto.")
+
+    ext = Path(filename or "").suffix.lower()
+    raw_entries: List[Dict[str, Any]] = []
+    source_format = "JSON"
+
+    if ext == ".json" or text.startswith("{") or text.startswith("["):
+        source_format = "JSON"
+        try:
+            parsed = json.loads(text)
+            if isinstance(parsed, list):
+                raw_entries = [item for item in parsed if isinstance(item, dict)]
+            elif isinstance(parsed, dict):
+                for list_key in ("logs", "records", "items", "entries", "calls", "test_rows", "data"):
+                    if isinstance(parsed.get(list_key), list):
+                        raw_entries = [item for item in parsed[list_key] if isinstance(item, dict)]
+                        break
+                if not raw_entries:
+                    raw_entries = [parsed]
+        except json.JSONDecodeError:
+            # Fallback NDJSON (una riga JSON per chiamata)
+            for line in text.splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                obj = json.loads(line)
+                if isinstance(obj, dict):
+                    raw_entries.append(obj)
+    else:
+        source_format = "CSV"
+        sample = text[:4096]
+        delimiter = ";" if sample.count(";") >= sample.count(",") else ","
+        reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
+        for row in reader:
+            if row and any(v is not None and str(v).strip() != "" for v in row.values()):
+                raw_entries.append(dict(row))
+
+    extracted_rows: List[Dict[str, Any]] = []
+    discarded_count = 0
+    for entry in raw_entries:
+        parsed_row = _parse_single_log_entry(entry)
+        if parsed_row:
+            extracted_rows.append(parsed_row)
+        else:
+            discarded_count += 1
+
+    if not extracted_rows:
+        raise ValueError(
+            "Nessuna chiamata PCP riconoscibile estratta dal file di log. "
+            "Verificare che il file contenga colonne/campi per scheda (o endpoint), timestamp, idAppalto ed esito/status HTTP."
+        )
+
+    validation = validate_pcp_tests(extracted_rows, rules_version=rules_version)
+    return {
+        "source_format": source_format,
+        "imported_count": len(extracted_rows),
+        "discarded_entries": discarded_count,
+        "rows": extracted_rows,
+        "validation": validation,
+    }
 ============================================================
 FILE: requirements.txt
 ============================================================
@@ -4328,6 +4858,9 @@ FILE: storage/artifacts/be4cd37b-e7b0-4c74-ab4e-6840a0127acb.json
 ============================================================
 FILE: templates/index.html
 ============================================================
+<!-- Version: 2.7.0 | Date: 2026-12-02 | File: templates/index.html -->
+<!-- Description: Interfaccia web Portale Checklist PAD 1.0/2.0 con importazione diretta Excel ANAC (.xlsx), -->
+<!--              log PDND-PCP (.csv/.json) e validazione real-time UUID v4 e Data-ora ISO-8601. -->
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -4540,7 +5073,7 @@ FILE: templates/index.html
         <!-- PULSANTE PASSAGGIO AL TAB 2 -->
         <div class="d-flex justify-content-between align-items-center bg-white p-3 rounded border shadow-sm">
           <span class="small text-muted">
-            Completata la revisione delle Classi 1–3, prosegui al <strong>Tab 2</strong> per compilare le schede di Test PCP ANAC e apporre la <strong>Firma Unica</strong>.
+            Completata la revisione delle Classi 1–3, prosegui al <strong>Tab 2</strong> per compilare o importare le schede di Test PCP ANAC e apporre la <strong>Firma Unica</strong>.
           </span>
           <button type="button" class="btn btn-primary" id="goToPcpTabBtn">
             Prosegui al Tab 2: Test PCP ANAC (Classe 3) &rarr;
@@ -4583,6 +5116,25 @@ FILE: templates/index.html
           </div>
 
           <div class="card-body">
+            <!-- Barra Importazione Diretta da Excel ANAC (.xlsx) e Log PDND-PCP (.csv / .json) -->
+            <div class="bg-light border rounded p-2 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="small fw-bold text-primary">Importazione rapida:</span>
+                <label class="btn btn-outline-success btn-sm mb-0" id="importPcpExcelBtnLabel">
+                  Importa da Excel PCP ANAC (.xlsx)
+                  <input type="file" id="importPcpExcelInput" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onchange="importaPCPExcel(this)" />
+                </label>
+                <label class="btn btn-outline-dark btn-sm mb-0" id="importPcpLogBtnLabel">
+                  Importa Log PDND-PCP (.csv / .json)
+                  <input type="file" id="importPcpLogInput" accept=".csv,.json,.ndjson,.log,.txt,text/csv,application/json" hidden onchange="importaPCPLog(this)" />
+                </label>
+              </div>
+              <div class="form-check form-switch mb-0 small">
+                <input class="form-check-input" type="checkbox" id="importAppendMode" />
+                <label class="form-check-label text-muted" for="importAppendMode">Accoda alle righe esistenti</label>
+              </div>
+            </div>
+
             <!-- Nota metodologica dinamica per versione RT -->
             <div class="alert alert-light border small py-2 mb-3" id="pcpRegimeNotice"></div>
 
@@ -4594,13 +5146,13 @@ FILE: templates/index.html
               <table class="table table-sm table-hover align-middle mb-0" id="pcp-test-table">
                 <thead class="table-light">
                   <tr>
-                    <th style="width: 22%;">Area - Famiglia (A - F)</th>
-                    <th style="width: 14%;">Scheda (S)</th>
-                    <th style="width: 19%;">ID Requisito generato</th>
-                    <th style="width: 9%;">Esito</th>
-                    <th style="width: 10%;">Versione</th>
-                    <th style="width: 13%;">Data-ora</th>
-                    <th style="width: 10%;">idAppalto</th>
+                    <th style="width: 20%;">Area - Famiglia (A - F)</th>
+                    <th style="width: 13%;">Scheda (S)</th>
+                    <th style="width: 18%;">ID Requisito generato</th>
+                    <th style="width: 8%;">Esito</th>
+                    <th style="width: 8%;">Versione</th>
+                    <th style="width: 14%;">Data-ora (ISO / AAAA-MM-GG hh:mm)</th>
+                    <th style="width: 16%;">idAppalto (UUID v4)</th>
                     <th style="width: 3%;"></th>
                   </tr>
                 </thead>
@@ -4867,7 +5419,20 @@ FILE: templates/index.html
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
   const JUSTIFICATION_REGEX = /^[A-Za-z0-9À-ÖØ-öø-ÿ\s.,;:()'\-\/]+$/;
+  const UUID_V4_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const DATETIME_PCP_REGEX = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})?$/;
   const CLASS_ORDER = ["CLASSE_1", "CLASSE_2", "CLASSE_3"];
+
+  function isValidUuidV4(val) {
+    return UUID_V4_REGEX.test(String(val || "").trim());
+  }
+
+  function isValidPcpDateTime(val) {
+    const raw = String(val || "").trim();
+    if (!DATETIME_PCP_REGEX.test(raw)) return false;
+    const parsed = Date.parse(raw.replace(" ", "T"));
+    return !Number.isNaN(parsed);
+  }
 
   function makeReq(cls, id, section, description, defaultStatus = "SI", defaultJust = "") {
     return {
@@ -5054,7 +5619,7 @@ FILE: templates/index.html
           makeReq("CLASSE_2", "[3.3.2.5-4]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma deve consentire la generazione, la visualizzazione e l'esportazione del Fascicolo e dei relativi metadati in qualunque momento del ciclo di vita del contratto, con le limitazioni indicate in riferimento al requisito [3.3.2.2]."),
           makeReq("CLASSE_2", "[3.3.2.5-5]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma deve consentire l'inserimento e l'estrazione nel fascicolo di documenti o insiemi di documenti che sono stati formati esternamente alla piattaforma (vedere anche [3.3.2.1-1.1] e [3.3.2.1-1.2])."),
           makeReq("CLASSE_2", "[3.3.2.5-6]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma può rendere disponibili interfacce API per le funzioni previste ai requisiti [3.3.2.5-4], ferme restando le limitazioni ivi indicate e il rispetto dei requisiti di accesso [3.3.1.1] e profilazione [3.3.1.2]."),
-          makeReq("CLASSE_2", "[3.3.2.5-7]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma deve consentire la cancellazione del fascicolo di gara a seguito di richiesta del RUP. Tale funzione deve prevedere un meccanismo di controllo forte (esempio: conferma sia da parte del RUP che dell'ADS)."),
+          makeReq("CLASSE_2", "[3.3.2.5-7]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "La piattaforma deve consentire la cancellazione del fascicolo di gara a seguito di richiesta del RUP. Tale funzione deve prevedere un meccanismo di controllo forte (esempio: la conferma sia da parte del RUP che dell'ADS)."),
           makeReq("CLASSE_2", "[3.3.2.5-8]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "Gli eventi di cui ai punti [3.3.2.5-3], [3.3.2.5-4], [3.3.2.5-5], [3.3.2.5-6] e [3.3.2.5-7] devono essere tracciati nel Registro di sistema includendo l'impronta del documento (come presente nell'elemento IdDoc) e il CIG."),
           makeReq("CLASSE_2", "[3.3.2.5-9]", "[3.3.2.5] Apertura e conservazione fascicolo di gara digitale", "Il Registro di sistema deve essere conservato a norma almeno ogni 24 ore anche al fine di garantire l'opponibilità verso terzi."),
           makeReq("CLASSE_2", "[3.3.2.6-1]", "[3.3.2.6] Rispetto del principio del once only", "La piattaforma non può chiedere all'utente l'inserimento manuale di dati e informazioni ricavabili in modalità automatica da atti acquisiti in formato nativo digitale."),
@@ -5607,11 +6172,17 @@ FILE: templates/index.html
       if (!r.area_famiglia || !r.scheda) {
         return { valid: false, reason: `Riga PCP #${i + 1}: selezionare sia Area-Famiglia che Scheda.` };
       }
-      if (!r.id_appalto) {
-        return { valid: false, reason: `Riga PCP #${i + 1} (${r.scheda}): campo idAppalto obbligatorio.` };
+      if (!r.id_appalto || !isValidUuidV4(r.id_appalto)) {
+        return {
+          valid: false,
+          reason: `Riga PCP #${i + 1} (${r.scheda}): idAppalto mancante o non conforme al formato UUID v4 standard ANAC.`
+        };
       }
-      if (!r.data_ora) {
-        return { valid: false, reason: `Riga PCP #${i + 1} (${r.scheda}): campo Data-ora obbligatorio.` };
+      if (!r.data_ora || !isValidPcpDateTime(r.data_ora)) {
+        return {
+          valid: false,
+          reason: `Riga PCP #${i + 1} (${r.scheda}): Data-ora mancante o non conforme (atteso ISO-8601 o AAAA-MM-GG hh:mm).`
+        };
       }
       const areaCode = r.area_famiglia.split(" - ")[0];
       declaredAreas.add(areaCode);
@@ -5652,6 +6223,8 @@ FILE: templates/index.html
     const schede = getSchedeForFamiglia(afVal);
     const schedaOptions = schede.map(s => `<option value="${escapeHtml(s)}" ${s === preset.scheda ? "selected" : ""}>${escapeHtml(s)}</option>`).join("");
     const defaultDt = new Date().toISOString().slice(0, 16).replace("T", " ");
+    const dtVal = preset.data_ora !== undefined ? preset.data_ora : defaultDt;
+    const appaltoVal = preset.id_appalto || "";
 
     tr.innerHTML = `
       <td>
@@ -5673,8 +6246,8 @@ FILE: templates/index.html
         </select>
       </td>
       <td><input type="text" class="form-control form-control-sm pcp-ver" placeholder="v. 1.0" value="${escapeHtml(preset.versione || "v. 1.0")}" oninput="aggiornaStatoPCP()"></td>
-      <td><input type="text" class="form-control form-control-sm pcp-dt" placeholder="AAAA-MM-GG hh:mm" value="${escapeHtml(preset.data_ora || defaultDt)}" oninput="aggiornaStatoPCP()"></td>
-      <td><input type="text" class="form-control form-control-sm pcp-appalto" placeholder="UUID idAppalto" value="${escapeHtml(preset.id_appalto || "")}" oninput="aggiornaStatoPCP()"></td>
+      <td><input type="text" class="form-control form-control-sm mono pcp-dt" placeholder="AAAA-MM-GG hh:mm" value="${escapeHtml(dtVal)}" oninput="aggiornaStatoPCP()"></td>
+      <td><input type="text" class="form-control form-control-sm mono pcp-appalto" placeholder="UUID v4 idAppalto" value="${escapeHtml(appaltoVal)}" oninput="aggiornaStatoPCP()"></td>
       <td class="text-end">
         <button type="button" class="btn btn-link text-danger p-0" title="Elimina riga" onclick="this.closest('tr').remove(); aggiornaStatoPCP();">&times;</button>
       </td>
@@ -5701,7 +6274,7 @@ FILE: templates/index.html
       const firstAf = tbody.children[0].querySelector(".pcp-af").value;
       if (!firstAf) tbody.innerHTML = "";
     }
-    const batchAppaltoId = crypto.randomUUID ? crypto.randomUUID() : `pcp-${Date.now()}`;
+    const batchAppaltoId = crypto.randomUUID ? crypto.randomUUID() : "00000000-0000-4000-8000-000000000000";
     rows.forEach(([af, scheda]) => {
       aggiungiRigaPCP({
         area_famiglia: af,
@@ -5719,6 +6292,114 @@ FILE: templates/index.html
     aggiungiRigaPCP();
   };
 
+  function populateTableFromImportedPcp(importResult, sourceLabel) {
+    const tbody = document.getElementById("pcp-test-tbody");
+    const appendMode = document.getElementById("importAppendMode")?.checked;
+    const alertBox = document.getElementById("pcp-validation-alerts");
+
+    if (!appendMode) {
+      tbody.innerHTML = "";
+    } else if (tbody.children.length === 1) {
+      const firstAf = tbody.children[0].querySelector(".pcp-af").value;
+      const firstAppalto = tbody.children[0].querySelector(".pcp-appalto").value;
+      if (!firstAf && !firstAppalto) tbody.innerHTML = "";
+    }
+
+    (importResult.rows || []).forEach(r => {
+      aggiungiRigaPCP(r, true);
+    });
+    aggiornaStatoPCP(false);
+
+    const val = importResult.validation || {};
+    const errorsHtml = (val.row_errors && val.row_errors.length)
+      ? `<div class="mt-2 fw-bold text-danger">Segnalazione righe non conformi rilevate durante l'importazione:</div>
+         <ul class="mb-0 mt-1">${val.row_errors.map(e => `<li>${escapeHtml(e)}</li>`).join("")}</ul>`
+      : `<div class="mt-1 text-success fw-semibold">Tutte le righe importate rispettano la sintassi ANAC (catalogo schede, UUID v4 e timestamp).</div>`;
+
+    const areasSummary = val.aree
+      ? Object.entries(val.aree).map(([code, st]) => `
+          <li><strong>${escapeHtml(code)}</strong>: ${st.certificabile ? "✅" : "⚠️"} ${escapeHtml(st.dettaglio)}</li>
+        `).join("")
+      : "";
+
+    const boxClass = (val.valid_syntax && val.all_areas_certifiable)
+      ? "alert-success"
+      : val.valid_syntax
+        ? "alert-warning"
+        : "alert-danger";
+
+    alertBox.innerHTML = `
+      <div class="alert ${boxClass} small mb-0">
+        <strong>Importazione completata da ${escapeHtml(sourceLabel)} (${escapeHtml(importResult.source_format || "")}):</strong>
+        caricate <strong>${importResult.imported_count}</strong> righe di test PCP (${val.totale_test_ok ?? 0} con esito OK).
+        ${errorsHtml}
+        ${areasSummary ? `<ul class="mb-0 mt-2">${areasSummary}</ul>` : ""}
+      </div>
+    `;
+  }
+
+  window.importaPCPExcel = async (inputEl) => {
+    const file = inputEl.files?.[0];
+    if (!file) return;
+    const alertBox = document.getElementById("pcp-validation-alerts");
+    const labelBtn = document.getElementById("importPcpExcelBtnLabel");
+    labelBtn.classList.add("disabled");
+
+    try {
+      const formData = new FormData();
+      formData.append("excel_file", file);
+      formData.append("rules_version", activeVersion);
+
+      const resp = await fetch("/api/pcp/import-excel", {
+        method: "POST",
+        body: formData
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.detail || "Errore durante l'importazione del file Excel PCP ANAC.");
+      }
+
+      populateTableFromImportedPcp(data, file.name);
+      logClientEvent("PCP_EXCEL_IMPORTED", `Importate ${data.imported_count} righe PCP da Excel '${file.name}'`);
+    } catch (err) {
+      alertBox.innerHTML = `<div class="alert alert-danger small mb-0">${escapeHtml(err.message)}</div>`;
+    } finally {
+      inputEl.value = "";
+      labelBtn.classList.remove("disabled");
+    }
+  };
+
+  window.importaPCPLog = async (inputEl) => {
+    const file = inputEl.files?.[0];
+    if (!file) return;
+    const alertBox = document.getElementById("pcp-validation-alerts");
+    const labelBtn = document.getElementById("importPcpLogBtnLabel");
+    labelBtn.classList.add("disabled");
+
+    try {
+      const formData = new FormData();
+      formData.append("log_file", file);
+      formData.append("rules_version", activeVersion);
+
+      const resp = await fetch("/api/pcp/import-log", {
+        method: "POST",
+        body: formData
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.detail || "Errore durante l'importazione del log PDND-PCP.");
+      }
+
+      populateTableFromImportedPcp(data, file.name);
+      logClientEvent("PCP_LOG_IMPORTED", `Importate ${data.imported_count} chiamate PCP da log '${file.name}'`);
+    } catch (err) {
+      alertBox.innerHTML = `<div class="alert alert-danger small mb-0">${escapeHtml(err.message)}</div>`;
+    } finally {
+      inputEl.value = "";
+      labelBtn.classList.remove("disabled");
+    }
+  };
+
   window.aggiornaStatoPCP = (skipSave = false) => {
     updatePcpHeaderForVersion();
     const isV1 = isRT10Active();
@@ -5728,17 +6409,42 @@ FILE: templates/index.html
     let validCount = 0;
 
     rows.forEach(tr => {
-      const af = tr.querySelector(".pcp-af").value;
-      const sc = tr.querySelector(".pcp-scheda").value;
-      const esito = tr.querySelector(".pcp-esito").value;
+      const afEl = tr.querySelector(".pcp-af");
+      const scEl = tr.querySelector(".pcp-scheda");
+      const esitoEl = tr.querySelector(".pcp-esito");
+      const dtEl = tr.querySelector(".pcp-dt");
+      const appaltoEl = tr.querySelector(".pcp-appalto");
+
+      const af = afEl.value.trim();
+      const sc = scEl.value.trim();
+      const esito = esitoEl.value.trim();
+      const dtVal = dtEl.value.trim();
+      const appaltoVal = appaltoEl.value.trim();
+
       tr.querySelector(".pcp-req-id").textContent = `[PCP- ${af || "A - F"} - ${sc || "S"} ]`;
+
+      // Validazione visiva in tempo reale su UUID v4, Data-ora e selezione catalogo
+      const hasAnyContent = Boolean(af || sc || appaltoVal);
+      const dtValid = isValidPcpDateTime(dtVal);
+      const uuidValid = isValidUuidV4(appaltoVal);
+
+      dtEl.classList.toggle("is-invalid", hasAnyContent && !dtValid);
+      dtEl.classList.toggle("is-valid", hasAnyContent && dtValid);
+      dtEl.title = dtValid ? "Formato data-ora conforme" : "Formato richiesto: ISO-8601 o AAAA-MM-GG hh:mm";
+
+      appaltoEl.classList.toggle("is-invalid", hasAnyContent && !uuidValid);
+      appaltoEl.classList.toggle("is-valid", hasAnyContent && uuidValid);
+      appaltoEl.title = uuidValid ? "UUID v4 valido" : "Richiesto UUID v4 standard ANAC (es. xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx)";
+
+      afEl.classList.toggle("is-invalid", hasAnyContent && !af);
+      scEl.classList.toggle("is-invalid", hasAnyContent && !sc);
 
       if (af) {
         declaredAreas.add(af.split(" - ")[0]);
       }
       if (af && sc) {
         validCount++;
-        if (esito === "OK") {
+        if (esito === "OK" && dtValid && uuidValid) {
           if (!okMap[af]) okMap[af] = new Set();
           okMap[af].add(sc);
         }
@@ -5830,7 +6536,7 @@ FILE: templates/index.html
       alertBox.innerHTML = `
         <div class="alert ${boxClass} small mb-0">
           <strong>Esito validazione server-side PCP ANAC (${escapeHtml(activeVersion)}):</strong>
-          ${data.totale_righe} righe analizzate (${data.totale_test_ok} test con esito OK).
+          ${data.totale_righe} righe analizzate (${data.totale_test_ok} test validi con esito OK).
           ${errorsHtml}
           <ul class="mb-0 mt-2">${areasSummary}</ul>
         </div>
@@ -5997,37 +6703,41 @@ FILE: templates/index.html
       if (draft.vat_or_tax_code) document.getElementById("vat_or_tax_code").value = draft.vat_or_tax_code;
       if (draft.pec) document.getElementById("pec").value = draft.pec;
 
-      if (draft.states) {
-        for (const ver of Object.keys(catalogsByVersion)) {
-          if (!draft.states[ver]) continue;
-          for (const cls of CLASS_ORDER) {
-            const savedList = draft.states[ver][cls];
-            if (!Array.isArray(savedList)) continue;
-            const mapById = new Map(savedList.map(s => [s.requirement_id, s]));
-            catalogsByVersion[ver].classes[cls].forEach(item => {
-              const saved = mapById.get(item.requirement_id);
-              if (saved) {
-                item.compliance_status = saved.compliance_status || "SI";
-                item.justification = saved.justification || "";
-                item.evidence_references = Array.isArray(saved.evidence_references) ? saved.evidence_references : [];
-              }
-            });
-          }
-        }
-      }
-      if (Array.isArray(draft.pcp_tests) && draft.pcp_tests.length > 0) {
-        draft.pcp_tests.forEach(row => aggiungiRigaPCP(row, true));
-      } else {
-        aggiungiRigaPCP({}, true);
-      }
+      applyDefaultPlatformForCurrentEnv(false);
 
       if (draft.activeVersion && catalogsByVersion[draft.activeVersion]) {
         activeVersion = draft.activeVersion;
       }
       if (draft.activeClass && CLASS_ORDER.includes(draft.activeClass)) {
         activeClass = draft.activeClass;
+        visitedByVersion[activeVersion].add(activeClass);
       }
-      applyDefaultPlatformForCurrentEnv(false);
+
+      if (draft.states) {
+        for (const ver of Object.keys(catalogsByVersion)) {
+          if (!draft.states[ver]) continue;
+          for (const cls of CLASS_ORDER) {
+            const savedList = draft.states[ver][cls] || [];
+            const map = new Map(savedList.map(s => [s.requirement_id, s]));
+            catalogsByVersion[ver].classes[cls].forEach(item => {
+              const s = map.get(item.requirement_id);
+              if (s) {
+                item.compliance_status = s.compliance_status || "SI";
+                item.justification = s.justification || "";
+                item.evidence_references = Array.isArray(s.evidence_references) ? s.evidence_references : [];
+              }
+            });
+          }
+        }
+      }
+
+      const tbody = document.getElementById("pcp-test-tbody");
+      tbody.innerHTML = "";
+      if (Array.isArray(draft.pcp_tests) && draft.pcp_tests.length > 0) {
+        draft.pcp_tests.forEach(r => aggiungiRigaPCP(r, true));
+      } else {
+        aggiungiRigaPCP({}, true);
+      }
     } catch (_) {
       applyDefaultPlatformForCurrentEnv(false);
       aggiungiRigaPCP({}, true);
@@ -6035,414 +6745,412 @@ FILE: templates/index.html
   }
 
   ["platform_name", "platform_version", "declarant_role", "legal_name", "vat_or_tax_code", "pec"].forEach(id => {
-    document.getElementById(id).addEventListener("input", saveDraftToLocalStorage);
+    document.getElementById(id).addEventListener("input", () => {
+      saveDraftToLocalStorage();
+      renderClassSelectorAndSummary();
+    });
+  });
+
+  document.getElementById("fillDemoPlatformBtn").addEventListener("click", () => {
+    applyDefaultPlatformForCurrentEnv(true);
+    saveDraftToLocalStorage();
+    renderClassSelectorAndSummary();
   });
 
   document.getElementById("resetDraftBtn").addEventListener("click", () => {
-    const env = getCurrentEnvKey();
-    if (!confirm(`Azzerare tutti i dati inseriti nell'ambiente ${env} e ripristinare i requisiti allo stato iniziale?`)) return;
     localStorage.removeItem(getDraftStorageKey());
     resetInMemoryWorkspaceForEnv();
     applyDefaultPlatformForCurrentEnv(true);
     aggiungiRigaPCP({}, true);
-    saveDraftToLocalStorage();
     renderAll();
   });
 
   // ============================================================================
-  // LOGICA CHECKLIST
+  // RENDERING SELETTORE VERSIONE, CLASSI E REQUISITI
   // ============================================================================
-  async function sha256File(file) {
-    const buffer = await file.arrayBuffer();
-    const hashBuffer = await crypto.subtle.digest("SHA-256", buffer);
-    return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+  function selectVersion(ver) {
+    if (!catalogsByVersion[ver]) return;
+    activeVersion = ver;
+    visitedByVersion[activeVersion].add(activeClass);
+    document.getElementById("pcp-validation-alerts").innerHTML = "";
+    saveDraftToLocalStorage();
+    renderAll();
   }
 
-  function validateJustificationText(text) {
-    const trimmed = (text || "").trim();
-    if (trimmed.length < 15) {
-      return { valid: false, error: "Inserire almeno 15 caratteri." };
-    }
-    if (!JUSTIFICATION_REGEX.test(trimmed)) {
-      return {
-        valid: false,
-        error: "Caratteri speciali non consentiti. Usare solo lettere, numeri, spazi e punteggiatura base (.,;:()'-/)."
-      };
-    }
-    return { valid: true, error: null };
+  document.querySelectorAll(".version-pill").forEach(el => {
+    el.addEventListener("click", () => selectVersion(el.dataset.version));
+  });
+
+  function selectClass(cls) {
+    activeClass = cls;
+    visitedByVersion[activeVersion].add(cls);
+    saveDraftToLocalStorage();
+    renderAll();
   }
 
-  function validateClassStatus(cls) {
+  function validateClassCompleteness(cls) {
     const list = catalogsByVersion[activeVersion].classes[cls];
-    if (!list || list.length === 0) return { valid: false, reason: "Nessun requisito" };
-    for (const r of list) {
-      if (r.compliance_status === "NO" || r.compliance_status === "NON_APPLICABILE") {
-        const jCheck = validateJustificationText(r.justification);
-        if (!jCheck.valid) {
-          return { valid: false, reason: `${r.requirement_id}: ${jCheck.error}` };
+    for (const item of list) {
+      if (item.compliance_status === "NO" || item.compliance_status === "NON_APPLICABILE") {
+        const j = (item.justification || "").trim();
+        if (j.length < 15 || !JUSTIFICATION_REGEX.test(j)) {
+          return { valid: false, reason: `Requisito ${item.requirement_id}: giustificazione mancante, < 15 caratteri o con caratteri non ammessi.` };
         }
       }
     }
-    return { valid: true, reason: `${list.length} requisiti validi` };
+    return { valid: true };
   }
 
-  function selectRulesVersion(ver) {
-    if (!catalogsByVersion[ver]) return;
-    activeVersion = ver;
+  function renderVersionPills() {
     document.querySelectorAll(".version-pill").forEach(el => {
-      el.classList.toggle("active", el.getAttribute("data-version") === ver);
+      el.classList.toggle("active", el.dataset.version === activeVersion);
     });
-    document.getElementById("pcp-validation-alerts").innerHTML = "";
-    logClientEvent("CHECKLIST_SAVED_DRAFT", `Selezionata versione Regole Tecniche: ${ver}`);
-    aggiornaStatoPCP(true);
-    saveDraftToLocalStorage();
-    renderAll();
   }
-
-  document.querySelectorAll(".version-pill").forEach(pill => {
-    pill.addEventListener("click", () => {
-      selectRulesVersion(pill.getAttribute("data-version"));
-    });
-  });
 
   function renderClassSelectorAndSummary() {
-    const currentCatalog = catalogsByVersion[activeVersion];
-    const labels = currentCatalog.labels;
+    const cat = catalogsByVersion[activeVersion];
+    document.getElementById("checklistBoxTitle").textContent = cat.labels.boxTitle;
+
     const grid = document.getElementById("classSelectorGrid");
     grid.innerHTML = "";
-
-    document.getElementById("checklistBoxTitle").textContent = labels.boxTitle;
 
     let totalReqs = 0;
     let totalSi = 0;
     let totalNo = 0;
     let totalNa = 0;
+    let allClassesValid = true;
 
-    CLASS_ORDER.forEach((cls) => {
-      const status = validateClassStatus(cls);
-      const isVisited = visitedByVersion[activeVersion].has(cls);
-      const isActive = (cls === activeClass);
-      const list = currentCatalog.classes[cls];
+    CLASS_ORDER.forEach(cls => {
+      const items = cat.classes[cls];
+      const check = validateClassCompleteness(cls);
+      if (!check.valid) allClassesValid = false;
 
-      totalReqs += list.length;
-      list.forEach(item => {
-        if (item.compliance_status === "SI") totalSi++;
-        else if (item.compliance_status === "NO") totalNo++;
-        else totalNa++;
-      });
+      const si = items.filter(i => i.compliance_status === "SI").length;
+      const no = items.filter(i => i.compliance_status === "NO").length;
+      const na = items.filter(i => i.compliance_status === "NON_APPLICABILE").length;
+      totalReqs += items.length;
+      totalSi += si;
+      totalNo += no;
+      totalNa += na;
 
-      const badgeHtml = !status.valid
-        ? `<span class="badge bg-danger">Da completare</span>`
-        : isVisited
-          ? `<span class="badge bg-success">Verificata (${list.length})</span>`
-          : `<span class="badge bg-warning text-dark">Da revisionare (${list.length})</span>`;
+      const isActive = cls === activeClass;
+      const badgeClass = check.valid ? "bg-success" : "bg-danger";
+      const badgeText = check.valid ? "Pronta" : "Incompleta";
 
       const col = document.createElement("div");
       col.className = "col-md-4";
       col.innerHTML = `
-        <div class="p-2 rounded class-pill ${isActive ? "active" : ""}" onclick="switchClass('${cls}')">
-          <div class="d-flex justify-content-between align-items-center">
-            <strong class="text-primary">${labels[cls].short}</strong>
-            ${badgeHtml}
+        <div class="p-3 rounded class-pill ${isActive ? "active" : ""}" data-cls="${cls}">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <strong class="text-primary">${cat.labels[cls].short}</strong>
+            <span class="badge ${badgeClass}">${badgeText}</span>
           </div>
-          <div class="small text-muted text-truncate mt-1">${labels[cls].title}</div>
+          <div class="small text-muted mb-2" style="min-height: 36px;">${cat.labels[cls].title}</div>
+          <div class="d-flex gap-2 small">
+            <span class="badge bg-success-subtle text-success border border-success-subtle">SI: ${si}</span>
+            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">NO: ${no}</span>
+            <span class="badge bg-warning-subtle text-dark border border-warning-subtle">N/A: ${na}</span>
+          </div>
         </div>
       `;
+      col.querySelector(".class-pill").addEventListener("click", () => selectClass(cls));
       grid.appendChild(col);
     });
 
-    document.getElementById("currentClassHeading").textContent = labels[activeClass].title;
-    const idx = CLASS_ORDER.indexOf(activeClass);
-    document.getElementById("prevClassBtn").disabled = (idx === 0);
-    document.getElementById("nextClassBtn").disabled = (idx === CLASS_ORDER.length - 1);
-
-    const isV1 = isRT10Active();
-    const pcpRows = collectPcpRows().filter(r => r.area_famiglia && r.scheda);
     const pcpEval = evaluatePcpCompletenessClient();
-    const pcpBadge = pcpEval.valid
-      ? `<span class="badge bg-success ms-1">${isV1 ? "Aree dichiarate RT 1.0 conformi" : "Aree A_1–A_5 RT 2.0 complete"}</span>`
-      : `<span class="badge bg-warning text-dark ms-1">${isV1 ? "Aree dichiarate RT 1.0 incomplete" : "Aree A_1–A_5 RT 2.0 incomplete"}</span>`;
+    const pcpRowsCount = collectPcpRows().length;
 
-    document.getElementById("globalSummaryBar").innerHTML = `
-      <strong>Riepilogo unificato (${labels.summaryName} — Ambiente ${escapeHtml(getCurrentEnvKey())}) pronto per firma unica:</strong>
-      Requisiti Classi 1–3: <strong>${totalReqs}</strong>
-      (<span class="text-success fw-bold">${totalSi} SI</span>,
-       <span class="text-danger fw-bold">${totalNo} NO</span>,
-       <span class="text-warning-emphasis fw-bold">${totalNa} NON APPLICABILI</span>)
-      &bull; Schede Test PCP ANAC incluse nella firma: <strong>${pcpRows.length}</strong> ${pcpBadge}.
+    const currentIdx = CLASS_ORDER.indexOf(activeClass);
+    document.getElementById("currentClassHeading").textContent = cat.labels[activeClass].title;
+    document.getElementById("prevClassBtn").disabled = currentIdx === 0;
+    document.getElementById("nextClassBtn").disabled = currentIdx === CLASS_ORDER.length - 1;
+
+    const summaryBar = document.getElementById("globalSummaryBar");
+    summaryBar.className = (allClassesValid && pcpEval.valid)
+      ? "alert alert-success py-2 small mb-3"
+      : "alert alert-warning py-2 small mb-3";
+    summaryBar.innerHTML = `
+      <strong>Riepilogo Firma Unica — Ambiente ${escapeHtml(getCurrentEnvKey())} — ${cat.labels.summaryName}:</strong>
+      Classi 1–3: <strong>${totalReqs}</strong> requisiti (SI: ${totalSi}, NO: ${totalNo}, N/A: ${totalNa})
+      &bull; Test PCP ANAC (Classe 3): <strong>${pcpRowsCount}</strong> schede inserite
+      (${pcpEval.valid ? '<span class="text-success fw-bold">Criteri minimi rispettati</span>' : '<span class="text-danger fw-bold">Incompleti</span>'}).
     `;
   }
 
-  window.switchClass = (cls) => {
-    activeClass = cls;
-    visitedByVersion[activeVersion].add(cls);
-    saveDraftToLocalStorage();
-    renderAll();
-  };
-
-  document.getElementById("prevClassBtn").addEventListener("click", () => {
-    const idx = CLASS_ORDER.indexOf(activeClass);
-    if (idx > 0) switchClass(CLASS_ORDER[idx - 1]);
-  });
-
-  document.getElementById("nextClassBtn").addEventListener("click", () => {
-    const idx = CLASS_ORDER.indexOf(activeClass);
-    if (idx < CLASS_ORDER.length - 1) switchClass(CLASS_ORDER[idx + 1]);
-  });
-
-  document.getElementById("searchInput").addEventListener("input", renderRequirements);
-  document.getElementById("statusFilter").addEventListener("change", renderRequirements);
+  async function computeFileSha256(file) {
+    const buffer = await file.arrayBuffer();
+    const hashBuffer = await crypto.subtle.digest("SHA-256", buffer);
+    return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+  }
 
   function renderRequirements() {
     const container = document.getElementById("requirementsContainer");
-    container.innerHTML = "";
+    const searchTerm = document.getElementById("searchInput").value.trim().toLowerCase();
+    const statusFilter = document.getElementById("statusFilter").value;
     const list = catalogsByVersion[activeVersion].classes[activeClass];
-    const query = document.getElementById("searchInput").value.trim().toLowerCase();
-    const filterStatus = document.getElementById("statusFilter").value;
 
-    list.forEach((req, idx) => {
-      if (filterStatus !== "ALL" && req.compliance_status !== filterStatus) return;
-      if (query && !(
-        req.requirement_id.toLowerCase().includes(query) ||
-        req.section.toLowerCase().includes(query) ||
-        req.description.toLowerCase().includes(query)
-      )) return;
+    container.innerHTML = "";
+    let visibleCount = 0;
 
-      const needsJustification = req.compliance_status === "NO" || req.compliance_status === "NON_APPLICABILE";
-      const jCheck = needsJustification ? validateJustificationText(req.justification) : { valid: true, error: null };
+    list.forEach((item, idx) => {
+      if (statusFilter !== "ALL" && item.compliance_status !== statusFilter) return;
+      if (searchTerm) {
+        const hay = `${item.requirement_id} ${item.section} ${item.description}`.toLowerCase();
+        if (!hay.includes(searchTerm)) return;
+      }
+      visibleCount++;
+
+      const requiresJust = item.compliance_status === "NO" || item.compliance_status === "NON_APPLICABILE";
+      const justTrim = (item.justification || "").trim();
+      const isJustInvalid = requiresJust && (justTrim.length < 15 || !JUSTIFICATION_REGEX.test(justTrim));
 
       const card = document.createElement("div");
-      card.className = `card mb-3 req-card status-${req.compliance_status}`;
+      card.className = `card mb-3 req-card status-${item.compliance_status}`;
 
-      const evidenceBadges = req.evidence_references.map((ev, evIdx) => `
-        <span class="badge bg-secondary me-1 mb-1">
-          ${escapeHtml(ev.file_name)} (sha256: ${ev.file_sha256.slice(0, 10)}...)
-          <button type="button" class="btn-close btn-close-white ms-1" style="font-size:0.6rem" onclick="removeEvidence(${idx}, ${evIdx})"></button>
+      const evidenceHtml = item.evidence_references.map((ev, evIdx) => `
+        <span class="badge bg-light text-dark border me-2 mb-1">
+          ${escapeHtml(ev.file_name)} <span class="mono text-muted">(${ev.file_sha256.slice(0, 12)}...)</span>
+          <button type="button" class="btn-close ms-1" style="font-size: 0.6rem;" data-ev-idx="${evIdx}"></button>
         </span>
       `).join("");
 
       card.innerHTML = `
-        <div class="card-body py-2 px-3">
-          <div class="row g-2 align-items-center">
-            <div class="col-md-2">
-              <span class="mono fw-bold text-primary">${escapeHtml(req.requirement_id)}</span>
+        <div class="card-body">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+            <div>
+              <span class="badge bg-secondary mono me-1">${escapeHtml(item.requirement_id)}</span>
+              <span class="text-muted small fw-semibold">${escapeHtml(item.section)}</span>
             </div>
-            <div class="col-md-5">
-              <span class="small fw-semibold text-secondary">${escapeHtml(req.section)}</span>
-            </div>
-            <div class="col-md-3">
-              <select class="form-select form-select-sm fw-bold" onchange="updateStatus(${idx}, this.value)">
-                <option value="SI" ${req.compliance_status === "SI" ? "selected" : ""}>SI (Rispettato)</option>
-                <option value="NO" ${req.compliance_status === "NO" ? "selected" : ""}>NO (Non Rispettato)</option>
-                <option value="NON_APPLICABILE" ${req.compliance_status === "NON_APPLICABILE" ? "selected" : ""}>NON APPLICABILE</option>
+            <div style="min-width: 210px;">
+              <select class="form-select form-select-sm status-select">
+                <option value="SI" ${item.compliance_status === "SI" ? "selected" : ""}>SI (Conforme)</option>
+                <option value="NO" ${item.compliance_status === "NO" ? "selected" : ""}>NO (Non Conforme)</option>
+                <option value="NON_APPLICABILE" ${item.compliance_status === "NON_APPLICABILE" ? "selected" : ""}>NON APPLICABILE</option>
               </select>
             </div>
-            <div class="col-md-2 text-md-end">
-              <label class="btn btn-sm btn-outline-secondary mb-0 w-100">
-                + Evidenza
-                <input type="file" hidden onchange="attachEvidence(${idx}, this.files[0])" />
+          </div>
+
+          <p class="mb-3 small">${escapeHtml(item.description)}</p>
+
+          <div class="mb-2">
+            <label class="form-label small fw-bold mb-1">
+              ${requiresJust ? 'Giustificazione / Motivazione tecnica obbligatoria (min. 15 caratteri) *' : 'Note / Osservazioni tecniche (facoltative)'}
+            </label>
+            <textarea class="form-control form-control-sm justification-input ${isJustInvalid ? "is-invalid" : ""}" rows="2"
+              placeholder="${requiresJust ? "Inserire motivazione dettagliata (solo lettere, numeri, spazi e punteggiatura di base)..." : "Eventuali note tecniche di implementazione..."}">${escapeHtml(item.justification || "")}</textarea>
+            <div class="invalid-feedback">
+              Obbligatoria per esito NO o NON APPLICABILE (minimo 15 caratteri, senza simboli speciali non ammessi).
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top">
+            <div class="evidence-list">${evidenceHtml || '<span class="text-muted small">Nessuna evidenza allegata</span>'}</div>
+            <div>
+              <label class="btn btn-outline-secondary btn-sm mb-0">
+                + Allega Evidenza (SHA-256)
+                <input type="file" class="evidence-file-input" hidden />
               </label>
             </div>
-            <div class="col-12">
-              <p class="small mb-1 text-dark">${escapeHtml(req.description)}</p>
-            </div>
-            ${needsJustification ? `
-              <div class="col-12 mt-1">
-                <label class="form-label small fw-bold text-danger mb-1">
-                  Giustificazione formale obbligatoria (min 15 car., vietati caratteri speciali) *
-                </label>
-                <textarea class="form-control form-control-sm ${jCheck.valid ? "border-success" : "border-danger"}" rows="2"
-                  placeholder="Inserire motivazione tecnica o normativa usando solo lettere, numeri e punteggiatura di base..."
-                  oninput="onJustificationInput(${idx}, this)">${escapeHtml(req.justification || "")}</textarea>
-                <div class="small text-danger mt-1 ${jCheck.valid ? "d-none" : ""}" id="justErr_${activeVersion}_${activeClass}_${idx}">
-                  ${escapeHtml(jCheck.error || "")}
-                </div>
-              </div>
-            ` : ""}
-            ${evidenceBadges ? `<div class="col-12 mt-1">${evidenceBadges}</div>` : ""}
           </div>
         </div>
       `;
+
+      card.querySelector(".status-select").addEventListener("change", (e) => {
+        item.compliance_status = e.target.value;
+        saveDraftToLocalStorage();
+        renderAll();
+      });
+
+      card.querySelector(".justification-input").addEventListener("input", (e) => {
+        item.justification = e.target.value;
+        const t = item.justification.trim();
+        const req = item.compliance_status === "NO" || item.compliance_status === "NON_APPLICABILE";
+        const bad = (req && (t.length < 15 || !JUSTIFICATION_REGEX.test(t))) || (!req && t.length > 0 && !JUSTIFICATION_REGEX.test(t));
+        e.target.classList.toggle("is-invalid", bad);
+        saveDraftToLocalStorage();
+        renderClassSelectorAndSummary();
+      });
+
+      card.querySelector(".evidence-file-input").addEventListener("change", async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const sha256 = await computeFileSha256(file);
+        item.evidence_references.push({ file_name: file.name, file_sha256: sha256 });
+        logClientEvent("EVIDENCE_HASH_ATTACHED", `Allegato '${file.name}' (${sha256.slice(0, 12)}...) a ${activeVersion} ${activeClass} ${item.requirement_id}`);
+        saveDraftToLocalStorage();
+        renderRequirements();
+      });
+
+      card.querySelectorAll("[data-ev-idx]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          item.evidence_references.splice(Number(btn.dataset.evIdx), 1);
+          saveDraftToLocalStorage();
+          renderRequirements();
+        });
+      });
+
       container.appendChild(card);
     });
+
+    if (visibleCount === 0) {
+      container.innerHTML = `<div class="alert alert-light border text-center text-muted">Nessun requisito corrisponde ai filtri selezionati in ${activeClass}.</div>`;
+    }
   }
 
   function renderAll() {
-    document.querySelectorAll(".version-pill").forEach(el => {
-      el.classList.toggle("active", el.getAttribute("data-version") === activeVersion);
-    });
-    updatePcpHeaderForVersion();
+    renderVersionPills();
     renderClassSelectorAndSummary();
     renderRequirements();
+    aggiornaStatoPCP(true);
   }
 
-  window.onJustificationInput = (idx, textareaEl) => {
-    const val = textareaEl.value;
-    catalogsByVersion[activeVersion].classes[activeClass][idx].justification = val;
-    const check = validateJustificationText(val);
-    const errEl = document.getElementById(`justErr_${activeVersion}_${activeClass}_${idx}`);
-    if (check.valid) {
-      textareaEl.classList.remove("border-danger");
-      textareaEl.classList.add("border-success");
-      if (errEl) errEl.classList.add("d-none");
-    } else {
-      textareaEl.classList.remove("border-success");
-      textareaEl.classList.add("border-danger");
-      if (errEl) {
-        errEl.textContent = check.error;
-        errEl.classList.remove("d-none");
-      }
-    }
-    saveDraftToLocalStorage();
-    renderClassSelectorAndSummary();
-  };
+  document.getElementById("prevClassBtn").addEventListener("click", () => {
+    const idx = CLASS_ORDER.indexOf(activeClass);
+    if (idx > 0) selectClass(CLASS_ORDER[idx - 1]);
+  });
+  document.getElementById("nextClassBtn").addEventListener("click", () => {
+    const idx = CLASS_ORDER.indexOf(activeClass);
+    if (idx < CLASS_ORDER.length - 1) selectClass(CLASS_ORDER[idx + 1]);
+  });
+  document.getElementById("searchInput").addEventListener("input", renderRequirements);
+  document.getElementById("statusFilter").addEventListener("change", renderRequirements);
 
-  window.updateStatus = (idx, val) => {
-    catalogsByVersion[activeVersion].classes[activeClass][idx].compliance_status = val;
-    if (val === "SI") catalogsByVersion[activeVersion].classes[activeClass][idx].justification = null;
-    saveDraftToLocalStorage();
-    renderAll();
-  };
-
-  window.attachEvidence = async (idx, file) => {
-    if (!file) return;
-    const hash = await sha256File(file);
-    const reqObj = catalogsByVersion[activeVersion].classes[activeClass][idx];
-    reqObj.evidence_references.push({ file_name: file.name, file_sha256: hash });
-    logClientEvent("CHECKLIST_SAVED_DRAFT", `Allegata evidenza ${file.name} (${activeVersion} ${activeClass} ${reqObj.requirement_id})`);
-    saveDraftToLocalStorage();
-    renderAll();
-  };
-
-  window.removeEvidence = (idx, evIdx) => {
-    catalogsByVersion[activeVersion].classes[activeClass][idx].evidence_references.splice(evIdx, 1);
-    saveDraftToLocalStorage();
-    renderAll();
-  };
-
-  // --- SUBMIT UNIFICATO (TAB 1 CLASSI 1-3 + TAB 2 TUTTE LE SCHEDE TEST PCP ANAC) ---
+  // ============================================================================
+  // SOTTOMISSIONE UNIFICATA (CLASSI 1-3 + TUTTE LE SCHEDE PCP ANAC) EX ART. 65 CAD
+  // ============================================================================
   document.getElementById("checklistForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const errorAlert = document.getElementById("errorAlert");
-    errorAlert.classList.add("d-none");
+    const errBox = document.getElementById("errorAlert");
+    errBox.classList.add("d-none");
 
     if (!authState.authenticated) {
-      errorAlert.textContent = "Autenticazione tramite AgID Login (SPID / CIE / eIDAS) richiesta prima di apporre la firma unica ex art. 65 CAD.";
-      errorAlert.classList.remove("d-none");
-      triggerAgidLogin();
+      errBox.textContent = "Autenticazione SPID / CIE (AgID Login) obbligatoria prima di apporre la firma unica.";
+      errBox.classList.remove("d-none");
+      triggerAgidLogin("SPID");
       return;
     }
-
-    const platformName = document.getElementById("platform_name").value.trim();
-    const platformVersion = document.getElementById("platform_version").value.trim();
-    const legalName = document.getElementById("legal_name").value.trim();
-    const vatOrTax = document.getElementById("vat_or_tax_code").value.trim().toUpperCase();
-    const pecVal = document.getElementById("pec").value.trim().toLowerCase();
-
-    if (!platformName || !platformVersion || !legalName || !vatOrTax || !pecVal) {
-      bootstrap.Tab.getOrCreateInstance(document.getElementById("compile-tab")).show();
-      errorAlert.textContent = "Compilare tutti i campi obbligatori della Sezione 1 (Dati Piattaforma e Titolare/Gestore) nel Tab 1.";
-      errorAlert.classList.remove("d-none");
-      return;
-    }
-
-    const currentCatalog = catalogsByVersion[activeVersion];
 
     for (const cls of CLASS_ORDER) {
-      const check = validateClassStatus(cls);
+      const check = validateClassCompleteness(cls);
       if (!check.valid) {
-        bootstrap.Tab.getOrCreateInstance(document.getElementById("compile-tab")).show();
-        switchClass(cls);
-        errorAlert.textContent = `Impossibile apporre la firma unica: verificare nel Tab 1 ${currentCatalog.labels[cls].short} — ${check.reason}`;
-        errorAlert.classList.remove("d-none");
+        selectClass(cls);
+        const tabTrigger = bootstrap.Tab.getOrCreateInstance(document.getElementById("compile-tab"));
+        tabTrigger.show();
+        errBox.textContent = `Impossibile procedere con la firma unica: ${cls} non è completa. ${check.reason}`;
+        errBox.classList.remove("d-none");
         return;
       }
     }
 
-    const pcpEval = evaluatePcpCompletenessClient();
-    if (!pcpEval.valid) {
-      errorAlert.textContent = `Impossibile apporre la firma unica: ${pcpEval.reason}`;
-      errorAlert.classList.remove("d-none");
+    const pcpCheck = evaluatePcpCompletenessClient();
+    if (!pcpCheck.valid) {
+      const tabTrigger = bootstrap.Tab.getOrCreateInstance(document.getElementById("pcp-anac-tab"));
+      tabTrigger.show();
+      errBox.textContent = `Impossibile procedere con la firma unica: ${pcpCheck.reason}`;
+      errBox.classList.remove("d-none");
       return;
     }
 
     if (!document.getElementById("declaration_accepted").checked) {
-      errorAlert.textContent = "È necessario spuntare la dichiarazione unica di responsabilità ex art. 65 CAD.";
-      errorAlert.classList.remove("d-none");
+      errBox.textContent = "È necessario spuntare la dichiarazione di responsabilità unica ex D.P.R. 445/2000 e art. 65 CAD.";
+      errBox.classList.remove("d-none");
       return;
     }
 
-    const pcpTestsValid = collectPcpRows().filter(r => r.area_famiglia && r.scheda);
+    const pcpTests = collectPcpRows();
 
     logClientEvent(
       "SUMMARY_PREVIEW_VIEWED",
-      `Riepilogo unificato ${activeVersion} (Classi 1–3 + ${pcpTestsValid.length} schede PCP ANAC) verificato prima della firma unica`
+      `Riepilogo unificato ${activeVersion} (Classi 1, 2, 3 e ${pcpTests.length} schede PCP ANAC) verificato prima della firma unica`
     );
 
+    const cat = catalogsByVersion[activeVersion];
     const unifiedItems = [
-      ...currentCatalog.classes.CLASSE_1,
-      ...currentCatalog.classes.CLASSE_2,
-      ...currentCatalog.classes.CLASSE_3
+      ...cat.classes.CLASSE_1,
+      ...cat.classes.CLASSE_2,
+      ...cat.classes.CLASSE_3
     ];
 
     const payload = {
       rules_version: activeVersion,
-      platform_name: platformName,
-      platform_version: platformVersion,
+      platform_name: document.getElementById("platform_name").value.trim(),
+      platform_version: document.getElementById("platform_version").value.trim(),
       included_classes: ["CLASSE_1", "CLASSE_2", "CLASSE_3"],
-      legal_name: legalName,
-      vat_or_tax_code: vatOrTax,
-      pec: pecVal,
+      legal_name: document.getElementById("legal_name").value.trim(),
+      vat_or_tax_code: document.getElementById("vat_or_tax_code").value.trim().toUpperCase(),
+      pec: document.getElementById("pec").value.trim().toLowerCase(),
       declarant_role: document.getElementById("declarant_role").value,
       declaration_statement_accepted: true,
       items: unifiedItems,
-      pcp_tests: pcpTestsValid,
+      pcp_tests: pcpTests,
       client_events: clientEvents
     };
 
-    const btn = document.getElementById("submitBtn");
-    btn.disabled = true;
-    btn.textContent = "Protocollazione e consolidamento in corso...";
+    const submitBtn = document.getElementById("submitBtn");
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Protocollazione Unica e Generazione PDF/A-2b in corso...";
 
     try {
-      const resp = await fetch("/api/submit", {
+      const response = await fetch("/api/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
-      const result = await resp.json();
-      if (!resp.ok) {
-        const msg = Array.isArray(result.detail) ? result.detail.map(d => d.msg).join(" | ") : (result.detail || "Errore durante la validazione.");
+
+      const data = await response.json();
+      if (!response.ok) {
+        let msg = "Errore di validazione.";
+        if (Array.isArray(data.detail)) {
+          msg = data.detail.map(d => `${d.loc.slice(-1)[0]}: ${d.msg}`).join(" | ");
+        } else if (typeof data.detail === "string") {
+          msg = data.detail;
+        }
         throw new Error(msg);
       }
 
-      lastSubmissionResult = result;
-      document.getElementById("resProtocol").textContent = result.record.submission_metadata.protocol_number;
-      document.getElementById("resRulesVer").textContent = result.record.submission_metadata.rules_version;
-      document.getElementById("resSubId").textContent = result.record.submission_metadata.submission_id;
-      document.getElementById("resTimestamp").textContent = result.record.integrity_and_audit.submitted_at;
-      document.getElementById("resPayloadHash").textContent = result.record.integrity_and_audit.payload_sha256;
-      document.getElementById("resPdfHash").textContent = result.record.integrity_and_audit.generated_pdfa_sha256;
-      document.getElementById("jsonPreview").textContent = JSON.stringify(result.record, null, 2);
+      lastSubmissionResult = data;
+      const meta = data.record.submission_metadata;
+      const audit = data.record.integrity_and_audit;
 
-      const panel = document.getElementById("resultPanel");
-      panel.classList.remove("d-none");
-      panel.scrollIntoView({ behavior: "smooth" });
+      document.getElementById("resProtocol").textContent = meta.protocol_number;
+      document.getElementById("resRulesVer").textContent = meta.rules_version;
+      document.getElementById("resSubId").textContent = meta.submission_id;
+      document.getElementById("resTimestamp").textContent = audit.submitted_at;
+      document.getElementById("resPayloadHash").textContent = audit.payload_sha256;
+      document.getElementById("resPdfHash").textContent = audit.generated_pdfa_sha256;
+      document.getElementById("jsonPreview").textContent = JSON.stringify(data.record, null, 2);
+
+      const resPanel = document.getElementById("resultPanel");
+      resPanel.classList.remove("d-none");
+      resPanel.scrollIntoView({ behavior: "smooth" });
       loadArchiveTable();
     } catch (err) {
-      errorAlert.textContent = err.message;
-      errorAlert.classList.remove("d-none");
+      errBox.textContent = err.message;
+      errBox.classList.remove("d-none");
     } finally {
-      btn.disabled = false;
-      btn.textContent = "Apponi Firma Unica (Art. 65 CAD) su Classi 1–3 e Schede PCP, Protocolla e Genera PDF/A-2b";
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Apponi Firma Unica (Art. 65 CAD) su Classi 1–3 e Schede PCP, Protocolla e Genera PDF/A-2b";
     }
+  });
+
+  document.getElementById("downloadJsonBtn").addEventListener("click", () => {
+    if (!lastSubmissionResult) return;
+    const blob = new Blob([JSON.stringify(lastSubmissionResult.record, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${lastSubmissionResult.filename_prefix}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
   });
 
   document.getElementById("downloadPdfBtn").addEventListener("click", () => {
     if (!lastSubmissionResult) return;
     const byteChars = atob(lastSubmissionResult.pdfa_base64);
     const byteNumbers = new Array(byteChars.length);
-    for (let i = 0; i < byteChars.length; i++) byteNumbers[i] = byteChars.charCodeAt(i);
+    for (let i = 0; i < byteChars.length; i++) {
+      byteNumbers[i] = byteChars.charCodeAt(i);
+    }
     const blob = new Blob([new Uint8Array(byteNumbers)], { type: "application/pdf" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -6452,183 +7160,158 @@ FILE: templates/index.html
     URL.revokeObjectURL(url);
   });
 
-  document.getElementById("downloadJsonBtn").addEventListener("click", () => {
-    if (!lastSubmissionResult) return;
-    const blob = new Blob([JSON.stringify(lastSubmissionResult.record, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${lastSubmissionResult.filename_prefix}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  });
-
-  // --- VERIFICA INTEGRITÀ (TAB 3) ---
+  // ============================================================================
+  // TAB 3: VERIFICA INTEGRITÀ JSON E PDF/A-2b
+  // ============================================================================
   document.getElementById("verifyBtn").addEventListener("click", async () => {
-    const errBox = document.getElementById("verifyErrorAlert");
+    const jsonFile = document.getElementById("verifyJsonInput").files[0];
+    const pdfFile = document.getElementById("verifyPdfInput").files[0];
+    const errEl = document.getElementById("verifyErrorAlert");
     const resPanel = document.getElementById("verifyResultPanel");
-    errBox.classList.add("d-none");
+
+    errEl.classList.add("d-none");
     resPanel.classList.add("d-none");
 
-    const jsonInput = document.getElementById("verifyJsonInput");
-    const pdfInput = document.getElementById("verifyPdfInput");
-
-    if (!jsonInput.files.length) {
-      errBox.textContent = "Seleziona un file JSON da verificare.";
-      errBox.classList.remove("d-none");
+    if (!jsonFile) {
+      errEl.textContent = "Selezionare almeno il file JSON della checklist da verificare.";
+      errEl.classList.remove("d-none");
       return;
-    }
-
-    const formData = new FormData();
-    formData.append("json_file", jsonInput.files[0]);
-    if (pdfInput.files.length) {
-      formData.append("pdf_file", pdfInput.files[0]);
     }
 
     const btn = document.getElementById("verifyBtn");
     btn.disabled = true;
-    btn.textContent = "Verifica in corso...";
+    btn.textContent = "Verifica crittografica in corso...";
 
     try {
+      const formData = new FormData();
+      formData.append("json_file", jsonFile);
+      if (pdfFile) {
+        formData.append("pdf_file", pdfFile);
+      }
+
       const resp = await fetch("/api/verify", {
         method: "POST",
         body: formData
       });
       const data = await resp.json();
-      if (!resp.ok) throw new Error(data.detail || "Errore durante la verifica.");
+      if (!resp.ok) {
+        throw new Error(data.detail || "Errore durante la verifica.");
+      }
 
       const header = document.getElementById("verifyResultHeader");
       const body = document.getElementById("verifyResultBody");
 
-      resPanel.className = `card shadow ${data.overall_valid ? "border-success" : "border-danger"}`;
-      header.className = `card-header text-white fw-bold ${data.overall_valid ? "bg-success" : "bg-danger"}`;
-      header.textContent = data.overall_valid
-        ? "ESITO POSITIVO — Integrità Crittografica Verificata (Classi 1–3 e Schede PCP Intatte)"
-        : "ESITO NEGATIVO — Rilevata Alterazione o Incoerenza nei File";
+      if (data.overall_valid) {
+        header.className = "card-header bg-success text-white fw-bold";
+        header.textContent = "ESITO POSITIVO — Integrità Crittografica RFC 8785 e Conformità Verificate";
+      } else {
+        header.className = "card-header bg-danger text-white fw-bold";
+        header.textContent = "ESITO NEGATIVO — Rilevata Alterazione o Difformità Crittografica";
+      }
 
+      const meta = data.submission_metadata || {};
       const jv = data.json_verification;
-      const pv = data.pdf_verification;
       const av = data.archive_verification;
+      const pv = data.pdf_verification;
 
       let html = `
-        <h6 class="fw-bold text-primary">1. Controllo Canonicalizzazione RFC 8785 (JCS) sul JSON Unificato (${escapeHtml(data.submission_metadata.rules_version || "")})</h6>
-        <table class="table table-sm table-bordered mb-4">
-          <tr>
-            <th class="bg-light" style="width: 30%">Stato Verifica Payload</th>
-            <td>${jv.payload_hash_match
-              ? '<span class="badge bg-success">CORRISPONDENTE</span>'
-              : '<span class="badge bg-danger">ALTERATO / NON CORRISPONDENTE</span>'}</td>
-          </tr>
-          <tr>
-            <th class="bg-light">SHA-256 Dichiarato nel JSON</th>
-            <td class="mono text-break">${escapeHtml(jv.declared_payload_sha256)}</td>
-          </tr>
-          <tr>
-            <th class="bg-light">SHA-256 Ricalcolato (RFC 8785)</th>
-            <td class="mono text-break ${jv.payload_hash_match ? "text-success" : "text-danger fw-bold"}">${escapeHtml(jv.recomputed_payload_sha256)}</td>
-          </tr>
-          ${av ? `
-          <tr>
-            <th class="bg-light">Riscontro Registro Centrale</th>
-            <td>${av.registry_hash_match
-              ? `<span class="badge bg-success">PROTOCOLLO ${escapeHtml(av.protocol_number)} CONFERMATO (${escapeHtml(av.registered_at)})</span>`
-              : `<span class="badge bg-danger">DIFFORME DAL REGISTRO (${escapeHtml(av.protocol_number)})</span>`}</td>
-          </tr>` : ""}
-        </table>
+        <div class="mb-3">
+          <strong>Protocollo:</strong> <span class="mono">${escapeHtml(meta.protocol_number || "N/D")}</span> |
+          <strong>Regime:</strong> <span class="mono">${escapeHtml(meta.rules_version || "N/D")}</span> |
+          <strong>Piattaforma:</strong> ${escapeHtml(meta.platform_name || "N/D")} v.${escapeHtml(meta.platform_version || "")}
+        </div>
+        <ul class="list-group mb-3">
+          <li class="list-group-item">
+            <div class="fw-bold">1. Verifica Canonicalizzazione RFC 8785 (JCS) sul Payload Unificato: ${jv.payload_hash_match ? '<span class="badge bg-success">VALIDO</span>' : '<span class="badge bg-danger">ALTERATO</span>'}</div>
+            <div class="small mono mt-1">Dichiarato:  ${escapeHtml(jv.declared_payload_sha256)}</div>
+            <div class="small mono">Ricalcolato: ${escapeHtml(jv.recomputed_payload_sha256)}</div>
+          </li>
       `;
+
+      if (av) {
+        html += `
+          <li class="list-group-item">
+            <div class="fw-bold">2. Riscontro Registro Centrale Protocollo: ${av.registry_hash_match ? '<span class="badge bg-success">CONFERMATO</span>' : '<span class="badge bg-danger">DIFFORME</span>'}</div>
+            <div class="small text-muted">Protocollato il ${escapeHtml(av.registered_at)} con numero ${escapeHtml(av.protocol_number)}</div>
+          </li>
+        `;
+      }
 
       if (pv) {
         html += `
-          <h6 class="fw-bold text-primary">2. Controllo Documento Riepilogativo Unico PDF/A-2b</h6>
-          <table class="table table-sm table-bordered mb-0">
-            <tr>
-              <th class="bg-light" style="width: 30%">Integrità Binaria PDF</th>
-              <td>${pv.binary_hash_match
-                ? '<span class="badge bg-success">INTEGRO (SHA-256 CORRISPONDENTE)</span>'
-                : '<span class="badge bg-danger">FILE MODIFICATO / NON CORRISPONDENTE</span>'}</td>
-            </tr>
-            <tr>
-              <th class="bg-light">SHA-256 Atteso (dal JSON)</th>
-              <td class="mono text-break">${escapeHtml(pv.declared_pdfa_sha256)}</td>
-            </tr>
-            <tr>
-              <th class="bg-light">SHA-256 Calcolato sul PDF</th>
-              <td class="mono text-break ${pv.binary_hash_match ? "text-success" : "text-danger fw-bold"}">${escapeHtml(pv.recomputed_pdfa_sha256)}</td>
-            </tr>
-            <tr>
-              <th class="bg-light">Metadati XMP PDF/A</th>
-              <td>Part: <b>${escapeHtml(pv.pdfa_part || "Assente")}</b> | Conformance: <b>${escapeHtml(pv.pdfa_conformance || "Assente")}</b></td>
-            </tr>
-            <tr>
-              <th class="bg-light">Ancoraggio Hash in XMP</th>
-              <td>${pv.xmp_payload_hash_match
-                ? '<span class="badge bg-success">PRESENTE E COERENTE</span>'
-                : '<span class="badge bg-danger">NON TROVATO / INCOERENTE</span>'}
-                <div class="mono small text-muted mt-1">${escapeHtml(pv.xmp_description)}</div>
-              </td>
-            </tr>
-          </table>
+          <li class="list-group-item">
+            <div class="fw-bold">3. Verifica Binaria e Metadati XMP PDF/A-2b: ${pv.overall_pdf_valid ? '<span class="badge bg-success">CONFORME PDF/A-2b</span>' : '<span class="badge bg-danger">NON CONFORME</span>'}</div>
+            <div class="small mt-1">
+              Hash binario PDF: <strong>${pv.binary_hash_match ? "OK" : "ALTERATO"}</strong> |
+              Marcatura XMP PDF/A: <strong>Part ${escapeHtml(pv.pdfa_part || "?")} Conformance ${escapeHtml(pv.pdfa_conformance || "?")}</strong> |
+              Impronta Payload in XMP: <strong>${pv.xmp_payload_hash_match ? "PRESENTE E CORRISPONDENTE" : "ASSENTE/DIFFORME"}</strong>
+            </div>
+          </li>
         `;
-      } else {
-        html += `<div class="alert alert-secondary mb-0 small">Nessun file PDF/A allegato per il controllo incrociato.</div>`;
       }
 
+      html += `</ul>`;
       body.innerHTML = html;
       resPanel.classList.remove("d-none");
-      resPanel.scrollIntoView({ behavior: "smooth" });
     } catch (err) {
-      errBox.textContent = err.message;
-      errBox.classList.remove("d-none");
+      errEl.textContent = err.message;
+      errEl.classList.remove("d-none");
     } finally {
       btn.disabled = false;
       btn.textContent = "Esegui Verifica Crittografica";
     }
   });
 
-  // --- ARCHIVIO ISTANZE PROTOCOLLATE (SEPARATO PER AMBIENTE SPID / CIE) ---
+  // ============================================================================
+  // TAB 4: ARCHIVIO ISTANZE PROTOCOLLATE (FILTRATO PER AMBIENTE SPID / CIE)
+  // ============================================================================
   async function loadArchiveTable() {
     const tbody = document.getElementById("archiveTableBody");
+    const archiveTitle = document.getElementById("archiveTitle");
     const env = getCurrentEnvKey();
-    const titleEl = document.getElementById("archiveTitle");
-    if (titleEl) {
-      titleEl.textContent = env !== "ANON"
+    const envQuery = (env === "SPID" || env === "CIE" || env === "EIDAS") ? `&env=${env}` : "";
+
+    if (archiveTitle) {
+      archiveTitle.textContent = (env === "SPID" || env === "CIE" || env === "EIDAS")
         ? `Registro Istanze PAD Consolidate — Ambiente ${env}`
-        : "Registro Istanze PAD Consolidate";
+        : "Registro Istanze PAD Consolidate (Tutti gli ambienti)";
     }
-    const query = env !== "ANON" ? `?env=${encodeURIComponent(env)}` : "";
+
     try {
-      const resp = await fetch(`/api/submissions${query}`);
+      const resp = await fetch(`/api/submissions?limit=50${envQuery}`);
+      if (!resp.ok) throw new Error("Impossibile caricare l'archivio.");
       const data = await resp.json();
-      if (!data.items || data.items.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-3">Nessuna istanza consolidata presente per l'ambiente ${escapeHtml(env)}.</td></tr>`;
+      const items = data.items || [];
+
+      if (items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-3">Nessuna istanza protocollata presente per l'ambiente ${escapeHtml(env)}.</td></tr>`;
         return;
       }
-      tbody.innerHTML = data.items.map(row => `
+
+      tbody.innerHTML = items.map(row => `
         <tr>
           <td class="mono fw-bold text-primary">${escapeHtml(row.protocol_number)}</td>
           <td class="mono small">${escapeHtml(row.submitted_at)}</td>
-          <td><span class="badge ${row.rules_version === "PAD_1.0_CAP_3" ? "bg-secondary" : "bg-primary"}">${escapeHtml(row.rules_version)}</span></td>
-          <td>${escapeHtml(row.platform_name)} <small class="text-muted">v.${escapeHtml(row.platform_version)}</small></td>
-          <td>${escapeHtml(row.legal_name)}<br/><small class="mono text-muted">${escapeHtml(row.vat_or_tax_code)}</small></td>
-          <td>${escapeHtml(row.declarant_full_name)}<br/><small class="mono text-muted">${escapeHtml(row.declarant_cf)}</small></td>
-          <td class="small">${escapeHtml(row.auth_provider)}</td>
+          <td><span class="badge ${row.rules_version === "PAD_1.0_CAP_3" ? "bg-secondary" : "bg-primary"}">${row.rules_version === "PAD_1.0_CAP_3" ? "RT 1.0" : "RT 2.0"}</span></td>
+          <td>${escapeHtml(row.platform_name)} <span class="text-muted small">v.${escapeHtml(row.platform_version)}</span></td>
+          <td>${escapeHtml(row.legal_name)}<br/><span class="mono small text-muted">${escapeHtml(row.vat_or_tax_code)}</span></td>
+          <td>${escapeHtml(row.declarant_full_name)}<br/><span class="mono small text-muted">${escapeHtml(row.declarant_cf)}</span></td>
+          <td><span class="badge bg-info text-dark">${escapeHtml(row.auth_provider)}</span></td>
           <td>
-            <a class="btn btn-sm btn-outline-danger" href="/api/submissions/${encodeURIComponent(row.submission_id)}/download/pdf">PDF/A</a>
-            <a class="btn btn-sm btn-outline-dark" href="/api/submissions/${encodeURIComponent(row.submission_id)}/download/json">JSON</a>
+            <div class="btn-group btn-group-sm">
+              <a class="btn btn-outline-danger" href="/api/submissions/${encodeURIComponent(row.submission_id)}/download/pdf">PDF/A</a>
+              <a class="btn btn-outline-dark" href="/api/submissions/${encodeURIComponent(row.submission_id)}/download/json">JSON</a>
+            </div>
           </td>
         </tr>
       `).join("");
     } catch (err) {
-      tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-3">Errore caricamento archivio: ${escapeHtml(err.message)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-3">${escapeHtml(err.message)}</td></tr>`;
     }
   }
 
   document.getElementById("refreshArchiveBtn").addEventListener("click", loadArchiveTable);
   document.getElementById("archive-tab").addEventListener("shown.bs.tab", loadArchiveTable);
-  document.getElementById("compile-tab").addEventListener("shown.bs.tab", renderClassSelectorAndSummary);
-  document.getElementById("pcp-anac-tab").addEventListener("shown.bs.tab", () => {
-    aggiornaStatoPCP(true);
-  });
 
   window.fillDemoUser = (scheme, idp, name, surname, cf) => {
     document.getElementById("demo_eid_scheme").value = scheme;
@@ -6638,14 +7321,8 @@ FILE: templates/index.html
     document.getElementById("demo_fiscal_code").value = cf;
   };
 
-  document.getElementById("fillDemoPlatformBtn").addEventListener("click", () => {
-    applyDefaultPlatformForCurrentEnv(true);
-    saveDraftToLocalStorage();
-  });
-
-  // Avvio
-  (async () => {
-    applyAgidAuthUI();
+  // Inizializzazione applicazione
+  (async function init() {
     await refreshAgidAuthState();
     restoreDraftFromLocalStorage();
     renderAll();
