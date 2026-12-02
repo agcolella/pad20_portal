@@ -393,16 +393,47 @@ def export_pcp_to_excel(
     wb.save(output_path)
 
 
+# File: pcp_anac.py | Versione: 1.3.0 | Data: 2026-12-02
+# Descrizione: Selezione automatica del foglio PCP ANAC, parsing intestazione multi-riga e gestione non bloccante se vuoto
+
 def import_pcp_from_excel(
     file_bytes: bytes,
     rules_version: Literal["PAD_1.0_CAP_3", "PAD_2.0_ALLEGATO_2"] = "PAD_2.0_ALLEGATO_2",
 ) -> Dict[str, Any]:
     """
-    Legge un file Excel (.xlsx) PCP ANAC (sia export ufficiale ANAC che tracciato del portale),
-    estrae le righe compilate, normalizza i campi e restituisce righe + esito validazione immediata.
+    Legge un file Excel (.xlsx) PCP ANAC (sia checklist ufficiale AgID/ANAC che tracciato del portale),
+    seleziona il foglio corretto dei test PCP, estrae le righe compilate, normalizza i campi
+    e restituisce righe + esito validazione immediata.
     """
     wb = openpyxl.load_workbook(io.BytesIO(file_bytes), data_only=True)
-    ws = wb.active
+
+    # 1. Selezione mirata del foglio dei test PCP (evita di leggere 'Intestazione' se è il foglio attivo)
+    ws = None
+    pcp_sheet_candidates = [
+        "Req. di Classe 3 test PCP ANAC",
+        "Test PCP ANAC",
+        "PCP ANAC",
+    ]
+    for candidate in pcp_sheet_candidates:
+        if candidate in wb.sheetnames:
+            ws = wb[candidate]
+            break
+
+    if ws is None:
+        for name in wb.sheetnames:
+            name_low = name.lower()
+            if "pcp" in name_low or ("test" in name_low and "classe 3" in name_low):
+                ws = wb[name]
+                break
+
+    if ws is None:
+        ws = wb.active
+
+    # Se il file contiene i fogli tipici PAD 1.0 (es. 'Requisiti di Classe 2-a') e rules_version non è forzato,
+    # mantiene compatibilità con la struttura PAD 1.0 se presente
+    effective_rules_version = rules_version
+    if "Requisiti di Classe 2-a" in wb.sheetnames and rules_version == "PAD_2.0_ALLEGATO_2":
+        effective_rules_version = "PAD_1.0_CAP_3"
 
     rows_iter = list(ws.iter_rows(values_only=True))
     if not rows_iter:
@@ -413,11 +444,11 @@ def import_pcp_from_excel(
 
     header_aliases = {
         "area_famiglia": {"area - famiglia", "area-famiglia", "area famiglia", "area_famiglia", "a - f"},
-        "scheda": {"scheda", "scheda (s)", "codice scheda", "tipologia scheda"},
+        "scheda": {"scheda", "scheda (s)", "s", "codice scheda", "tipologia scheda"},
         "req_id": {"id requisito", "requisito", "id_requisito"},
         "esito": {"esito", "stato", "risultato", "esito test"},
-        "versione": {"versione", "ver", "versione scheda"},
-        "data_ora": {"data-ora", "data ora", "data_ora", "timestamp", "data e ora"},
+        "versione": {"versione", "ver", "versione scheda", "versione schede testate"},
+        "data_ora": {"data-ora", "data ora", "data_ora", "timestamp", "data e ora", "data-ora esecuzione"},
         "id_appalto": {"idappalto", "id_appalto", "id appalto", "uuid", "uuid appalto"},
     }
 
@@ -428,11 +459,33 @@ def import_pcp_from_excel(
                 continue
             cell_norm = re.sub(r"\s+", " ", str(cell_val).strip().lower())
             for field_key, aliases in header_aliases.items():
-                if any(cell_norm == a or cell_norm.startswith(a + " ") or f"({a})" in cell_norm for a in aliases):
+                if any(
+                    cell_norm == a
+                    or cell_norm.startswith(a + " ")
+                    or cell_norm.startswith(a + "(")
+                    or f"({a})" in cell_norm
+                    for a in aliases
+                ):
                     matched.setdefault(field_key, c_idx)
+
         if len(matched) >= 3:
             header_row_idx = r_idx
             col_map = matched
+            # Nel template ufficiale ANAC/AgID l'intestazione è su 2 righe:
+            # Riga 1: ID requisito (A1:E1), Esito (F1), Versione (G1), Data-ora (H1), idAppalto (I1)
+            # Riga 2: '[PCP-' (A2), 'A - F' (B2), '-' (C2), 'S' (D2), ']' (E2)
+            if r_idx + 1 < len(rows_iter):
+                next_row = rows_iter[r_idx + 1]
+                for c_idx, cell_val in enumerate(next_row):
+                    if cell_val is None:
+                        continue
+                    cell_norm = re.sub(r"\s+", " ", str(cell_val).strip().lower())
+                    if cell_norm == "a - f":
+                        col_map["area_famiglia"] = c_idx
+                        header_row_idx = r_idx + 1
+                    elif cell_norm == "s":
+                        col_map["scheda"] = c_idx
+                        header_row_idx = r_idx + 1
             break
 
     # Fallback posizionale sul tracciato standard esportato dal portale
@@ -470,6 +523,10 @@ def import_pcp_from_excel(
         raw_dt = _get_col("data_ora")
         raw_appalto = str(_get_col("id_appalto") or "").strip()
 
+        # Ignora il segnaposto statico '[PCP-' se la colonna req_id punta alla colonna A del template ANAC
+        if raw_req_id in {"[PCP-", "-", "]"}:
+            raw_req_id = ""
+
         if (not raw_af or not raw_sc) and raw_req_id:
             m_req = REQ_ID_EXTRACT_REGEX.search(raw_req_id)
             if m_req:
@@ -481,8 +538,8 @@ def import_pcp_from_excel(
         esito = _map_outcome_or_http(raw_esito)
         data_ora = _normalize_datetime_value(raw_dt)
 
-        # Se nell'Excel ufficiale l'esito non è ancora compilato ma mancano sia esito che idAppalto, ignora le righe vuote di template
-        if not esito and not raw_appalto and not data_ora:
+        # Ignora le righe vuote di template (nel modulo ANAC hanno solo '[PCP-', '-', ']' e tabelle lookup a destra)
+        if not area_famiglia and not scheda and not esito and not raw_appalto and not data_ora:
             skipped_empty += 1
             continue
 
@@ -495,18 +552,24 @@ def import_pcp_from_excel(
             "id_appalto": raw_appalto,
         })
 
+    validation = validate_pcp_tests(extracted_rows, rules_version=effective_rules_version)
+    warning_msg = None
     if not extracted_rows:
-        raise ValueError("Nessuna riga di test PCP compilata trovata nel foglio Excel selezionato.")
+        warning_msg = (
+            f"Il foglio '{ws.title}' non contiene righe di test PCP compilate "
+            "(presenti solo le righe modello)."
+        )
 
-    validation = validate_pcp_tests(extracted_rows, rules_version=rules_version)
     return {
         "source_format": "XLSX",
+        "sheet_name": ws.title,
+        "rules_version": effective_rules_version,
         "imported_count": len(extracted_rows),
         "skipped_empty_rows": skipped_empty,
         "rows": extracted_rows,
         "validation": validation,
+        "warning": warning_msg,
     }
-
 
 def _extract_first_key(obj: Dict[str, Any], candidate_keys: Tuple[str, ...]) -> Any:
     lower_map = {str(k).lower(): v for k, v in obj.items()}
