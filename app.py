@@ -18,6 +18,7 @@ from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
+from db.models import Base
 
 import httpx
 import jwt
@@ -149,9 +150,11 @@ def get_legacy_db():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_legacy_storage()
+    # Crea automaticamente le tabelle su PostgreSQL se non esistono ancora
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
     yield
     await engine.dispose()
-
 
 # ==============================================================================
 # GESTIONE SESSIONE FIRMATA (HMAC-SHA256)
