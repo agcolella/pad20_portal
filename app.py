@@ -1,6 +1,5 @@
-# Version: 2.7.0 | Date: 2026-12-02 | File: app.py
-# Description: Backend FastAPI Portale Checklist PAD 1.0/2.0 con importazione diretta Excel ANAC (.xlsx),
-#              log PDND-PCP (.csv/.json) e validazione rigorosa UUID v4 e timestamp ISO-8601.
+# Version: 3.0.0 | Date: 2026-12-15 | File: app.py
+# Description: Piattaforma Unica End-to-End Certificazione PAD 1.0 / 2.0 (Portale Dichiarante & Back-Office AgID).
 
 import base64
 import hashlib
@@ -15,7 +14,7 @@ import tempfile
 import time
 import urllib.parse
 import uuid
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
@@ -23,9 +22,11 @@ from typing import Any, Dict, List, Literal, Optional
 import httpx
 import jwt
 import pikepdf
-from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel, Field, model_validator
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -34,7 +35,12 @@ from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from config import get_settings
+from db.models import IstanzaCertificazione, Organizzazione
+from db.session import engine, get_db
 from pcp_anac import (
     export_pcp_to_excel,
     import_pcp_from_excel,
@@ -52,53 +58,33 @@ except ImportError:
 
 
 # ==============================================================================
-# CARICAMENTO AUTOMATICO .env (SE PRESENTE)
-# ==============================================================================
-
-_env_file = Path(".env")
-if _env_file.exists():
-    for _line in _env_file.read_text(encoding="utf-8").splitlines():
-        _line = _line.strip()
-        if _line and not _line.startswith("#") and "=" in _line:
-            _k, _v = _line.split("=", 1)
-            os.environ.setdefault(_k.strip(), _v.strip())
-
-
-# ==============================================================================
 # CONFIGURAZIONE AMBIENTE & AGID LOGIN (OIDC / DEMO PUBBLICA)
 # ==============================================================================
 
+settings = get_settings()
+
 STORAGE_DIR = Path(os.getenv("PAD_STORAGE_DIR", "./storage")).resolve()
 ARTIFACTS_DIR = STORAGE_DIR / "artifacts"
-DB_PATH = STORAGE_DIR / "pad_registry.db"
+LEGACY_DB_PATH = STORAGE_DIR / "pad_registry.db"
 PCP_TEMPLATE_PATH = os.getenv("PCP_TEMPLATE_PATH", "templates/Checklist_PAD_Allegato2_PCP.xlsx")
 
-SESSION_SECRET = os.getenv("PAD_SESSION_SECRET", "").encode("utf-8")
-if not SESSION_SECRET:
-    SESSION_SECRET = secrets.token_bytes(32)
-
-SESSION_TTL_SECONDS = int(os.getenv("PAD_SESSION_TTL", "7200"))
+SESSION_SECRET = settings.session_secret.encode("utf-8") if settings.session_secret else secrets.token_bytes(32)
+SESSION_TTL_SECONDS = settings.session_ttl_seconds
 SESSION_COOKIE_NAME = "pad_agid_session"
 OIDC_STATE_COOKIE_NAME = "pad_agid_oidc_tx"
-COOKIE_SECURE = os.getenv("PAD_COOKIE_SECURE", "false").lower() == "true"
-MAX_DEMO_SUBMISSIONS = int(os.getenv("PAD_MAX_DEMO_SUBMISSIONS", "200"))
+COOKIE_SECURE = settings.cookie_secure
 
-AGID_LOGIN_ISSUER = os.getenv("AGID_LOGIN_ISSUER", "https://login.agid.gov.it").rstrip("/")
-AGID_LOGIN_CLIENT_ID = os.getenv("AGID_LOGIN_CLIENT_ID", "").strip()
-AGID_LOGIN_CLIENT_SECRET = os.getenv("AGID_LOGIN_CLIENT_SECRET", "").strip()
-AGID_LOGIN_REDIRECT_URI = os.getenv("AGID_LOGIN_REDIRECT_URI", "").strip()
-AGID_LOGIN_SCOPES = os.getenv("AGID_LOGIN_SCOPES", "openid profile fiscal_number").strip()
+AGID_LOGIN_ISSUER = settings.agid_login_issuer.rstrip("/")
+AGID_LOGIN_CLIENT_ID = settings.agid_login_client_id.strip()
+AGID_LOGIN_CLIENT_SECRET = settings.agid_login_client_secret.strip()
+AGID_LOGIN_REDIRECT_URI = settings.agid_login_redirect_uri.strip()
+AGID_LOGIN_SCOPES = settings.agid_login_scopes.strip()
 AGID_LOGIN_ACR_VALUES = os.getenv(
     "AGID_LOGIN_ACR_VALUES",
     "https://www.spid.gov.it/SpidL2 https://www.spid.gov.it/SpidL3 https://www.eid.gov.it/CieL2 https://www.eid.gov.it/CieL3",
 ).strip()
 
-_demo_env = os.getenv("AGID_LOGIN_DEMO_MODE", "true").lower() == "true"
-AGID_LOGIN_DEMO_MODE = _demo_env or (not bool(AGID_LOGIN_CLIENT_ID))
-
-ALLOWED_ORIGINS = [
-    o.strip() for o in os.getenv("PAD_ALLOWED_ORIGINS", "*").split(",") if o.strip()
-]
+AGID_LOGIN_DEMO_MODE = settings.agid_login_demo_mode or (not bool(AGID_LOGIN_CLIENT_ID))
 
 JUSTIFICATION_ALLOWED_REGEX = re.compile(r"^[A-Za-z0-9À-ÖØ-öø-ÿ\s.,;:()'\-\/]+$")
 CF_REGEX = re.compile(r"^[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]$")
@@ -115,15 +101,14 @@ _jwks_clients: Dict[str, jwt.PyJWKClient] = {}
 
 
 # ==============================================================================
-# INIZIALIZZAZIONE DATABASE SQLITE (REGISTRO PROTOCOLLO E ARCHIVIO)
+# LIFESPAN & COMPATIBILITÀ STORAGE LEGACY
 # ==============================================================================
 
-def init_storage() -> None:
+def init_legacy_storage() -> None:
     STORAGE_DIR.mkdir(parents=True, exist_ok=True)
     ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(DB_PATH) as conn:
+    with sqlite3.connect(LEGACY_DB_PATH) as conn:
         conn.execute("PRAGMA journal_mode=WAL;")
-        conn.execute("PRAGMA synchronous=NORMAL;")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS submissions (
@@ -148,15 +133,12 @@ def init_storage() -> None:
             );
             """
         )
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_submissions_submitted_at ON submissions(submitted_at DESC);"
-        )
         conn.commit()
 
 
 @contextmanager
-def get_db():
-    conn = sqlite3.connect(DB_PATH)
+def get_legacy_db():
+    conn = sqlite3.connect(LEGACY_DB_PATH)
     conn.row_factory = sqlite3.Row
     try:
         yield conn
@@ -164,32 +146,15 @@ def get_db():
         conn.close()
 
 
-init_storage()
-
-
-def prune_old_demo_records() -> None:
-    """In modalità demo mantiene al massimo MAX_DEMO_SUBMISSIONS istanze su disco e DB."""
-    if not AGID_LOGIN_DEMO_MODE:
-        return
-    with get_db() as conn:
-        rows = conn.execute(
-            "SELECT id, json_path, pdf_path FROM submissions ORDER BY id DESC LIMIT -1 OFFSET ?",
-            (MAX_DEMO_SUBMISSIONS,),
-        ).fetchall()
-        for r in rows:
-            for p_str in (r["json_path"], r["pdf_path"]):
-                try:
-                    p = Path(p_str)
-                    if p.exists():
-                        p.unlink()
-                except Exception:
-                    pass
-            conn.execute("DELETE FROM submissions WHERE id = ?", (r["id"],))
-        conn.commit()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_legacy_storage()
+    yield
+    await engine.dispose()
 
 
 # ==============================================================================
-# FUNZIONI TOKEN FIRMATI (COOKIE SESSIONE E TRANSAZIONE OIDC PKCE)
+# GESTIONE SESSIONE FIRMATA (HMAC-SHA256)
 # ==============================================================================
 
 def _b64url_encode(raw: bytes) -> str:
@@ -362,8 +327,7 @@ class ChecklistItem(BaseModel):
                 )
             if not JUSTIFICATION_ALLOWED_REGEX.match(self.justification.strip()):
                 raise ValueError(
-                    f"[{self.certification_class} {self.requirement_id}] La giustificazione contiene caratteri speciali non ammessi. "
-                    f"Sono consentiti solo lettere, numeri, spazi e punteggiatura di base (.,;:()'-/)."
+                    f"[{self.certification_class} {self.requirement_id}] La giustificazione contiene caratteri speciali non ammessi."
                 )
         elif self.justification and self.justification.strip():
             if not JUSTIFICATION_ALLOWED_REGEX.match(self.justification.strip()):
@@ -564,25 +528,24 @@ def build_pdfa(
     story = [
         Paragraph(f"{demo_prefix}CHECKLIST UNIFICATA DI CONFORMITÀ PAD — {_escape_xml(rules_label.upper())}", s_title),
         Paragraph(
-            f"Protocollo: <b>{_escape_xml(meta['protocol_number'])}</b> | Firma unica su Classi 1–3 e Test PCP ANAC ex art. 65, c. 1, lett. b) CAD | ID: {meta['submission_id']}",
+            f"Protocollo: <b>{_escape_xml(meta['protocol_number'])}</b> | Acquisizione documentale esclusiva su Portale PAD | ID: {meta['submission_id']}",
             s_sub,
         ),
         Paragraph("1. Identificazione Piattaforma, Titolare e Sessione AgID Login (SPID / CIE)", s_sec),
     ]
 
-    subj = declarant["subject"]
-    org = declarant["organization"]
-    auth = declarant["auth_session"]
+    subj = declarant.get("subject", {})
+    org = declarant.get("organization", {})
+    auth = declarant.get("auth_session", {})
 
     info_rows = [
         [Paragraph("<b>Protocollo / Stato:</b>", s_cell), Paragraph(f"<b>{_escape_xml(meta['protocol_number'])}</b> — {meta['status']}", s_cell)],
         [Paragraph("<b>Regime Tecnico:</b>", s_cell), Paragraph(f"<b>{_escape_xml(rules_label)}</b>", s_cell)],
         [Paragraph("<b>Piattaforma:</b>", s_cell), Paragraph(f"{_escape_xml(meta['platform_name'])} v.{_escape_xml(meta['platform_version'])} — Ambito: <b>{classes_label} + Schede PCP ANAC</b>", s_cell)],
-        [Paragraph("<b>Titolare / Gestore:</b>", s_cell), Paragraph(f"{_escape_xml(org['legal_name'])} — P.IVA/CF: {_escape_xml(org['vat_or_tax_code'])} — PEC: {_escape_xml(org['pec'])}", s_cell)],
-        [Paragraph("<b>Dichiarante:</b>", s_cell), Paragraph(f"{_escape_xml(subj['given_name'])} {_escape_xml(subj['family_name'])} (CF: {subj['fiscal_code']}) — {subj['role']}", s_cell)],
-        [Paragraph("<b>Identity Provider:</b>", s_cell), Paragraph(f"AgID Login ({_escape_xml(auth['issuer'])}) — Schema: {_escape_xml(auth['eid_scheme'])} | IdP: {_escape_xml(auth['origin_idp'])}", s_mono)],
-        [Paragraph("<b>Asserzione / ACR:</b>", s_cell), Paragraph(f"ACR: {_escape_xml(auth['acr'])} | Assertion: {_escape_xml(auth['assertion_id'])}", s_mono)],
-        [Paragraph("<b>Timestamp (UTC):</b>", s_cell), Paragraph(f"Login: {auth['auth_instant']} | Firma Unica Art. 65 CAD: {submitted_at}", s_mono)],
+        [Paragraph("<b>Titolare / Gestore:</b>", s_cell), Paragraph(f"{_escape_xml(org.get('legal_name', ''))} — P.IVA/CF: {_escape_xml(org.get('vat_or_tax_code', ''))} — PEC: {_escape_xml(org.get('pec', ''))}", s_cell)],
+        [Paragraph("<b>Dichiarante:</b>", s_cell), Paragraph(f"{_escape_xml(subj.get('given_name', ''))} {_escape_xml(subj.get('family_name', ''))} (CF: {subj.get('fiscal_code', '')}) — {subj.get('role', '')}", s_cell)],
+        [Paragraph("<b>Identity Provider:</b>", s_cell), Paragraph(f"AgID Login ({_escape_xml(auth.get('issuer', AGID_LOGIN_ISSUER))}) — Schema: {_escape_xml(auth.get('eid_scheme', 'SPID'))}", s_mono)],
+        [Paragraph("<b>Timestamp (UTC):</b>", s_cell), Paragraph(f"Sottomissione Unica Art. 65 CAD: {submitted_at}", s_mono)],
     ]
     t_info = Table(info_rows, colWidths=[38 * mm, 148 * mm])
     t_info.setStyle(TableStyle([
@@ -599,7 +562,7 @@ def build_pdfa(
         Paragraph("<b>Giustificazione / Evidenze</b>", s_bold),
     ]]
 
-    for it in payload["items"]:
+    for it in payload.get("items", []):
         evs = it.get("evidence_references") or []
         ev_str = ""
         if evs:
@@ -657,15 +620,41 @@ def build_pdfa(
         ]))
         story.extend([t_pcp, Spacer(1, 5 * mm)])
 
+    # Sezione dedicata agli allegati acquisiti esclusivamente sul portale
+    allegati_portale = payload.get("allegati_portale") or []
+    if allegati_portale:
+        story.append(Paragraph(f"{next_sec_num}. Allegati Acquisiti e Validati sul Portale (Zero Allegati PEC)", s_sec))
+        next_sec_num += 1
+        all_rows = [[
+            Paragraph("<b>Categoria</b>", s_bold),
+            Paragraph("<b>Nome File</b>", s_bold),
+            Paragraph("<b>Firma / Firmatario</b>", s_bold),
+            Paragraph("<b>Impronta SHA-256</b>", s_bold),
+        ]]
+        for a in allegati_portale:
+            all_rows.append([
+                Paragraph(_escape_xml(a.get("categoria", "")), s_mono),
+                Paragraph(_escape_xml(a.get("filename", "")), s_cell),
+                Paragraph(f"{_escape_xml(a.get('signature_format', 'NONE'))}<br/>CF: {_escape_xml(a.get('signer_cf') or 'N/A')}", s_mono),
+                Paragraph(_escape_xml(a.get("sha256", "")), s_mono),
+            ])
+        t_all = Table(all_rows, colWidths=[34 * mm, 52 * mm, 36 * mm, 64 * mm], repeatRows=1)
+        t_all.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E2E8F0")),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("PADDING", (0, 0), (-1, -1), 3.5),
+        ]))
+        story.extend([t_all, Spacer(1, 5 * mm)])
+
     story.append(Paragraph(f"{next_sec_num}. Sottoscrizione Unica e Impronta Crittografica RFC 8785 (JCS)", s_sec))
 
     seal_rows = [[
         Paragraph(
-            f"{demo_prefix}Documento riepilogativo unico comprensivo dei {len(payload['items'])} requisiti delle Classi 1, 2 e 3 "
-            f"({_escape_xml(rules_label)}) e di tutte le {len(pcp_tests)} schede di test PCP ANAC, protocollato con n. "
-            f"<b>{_escape_xml(meta['protocol_number'])}</b> a seguito di autenticazione federata AgID Login ({_escape_xml(auth['eid_scheme'])}) "
-            f"e conferma esplicita unica ex art. 65, comma 1, lett. b) D.Lgs. 82/2005.<br/>"
-            f"<b>SHA-256 Payload Unificato (RFC 8785):</b> <font name='{font_mono}'>{payload_sha256}</font>",
+            f"{demo_prefix}Documento riepilogativo unico comprensivo dei {len(payload.get('items', []))} requisiti delle Classi 1, 2 e 3 "
+            f"({_escape_xml(rules_label)}), di {len(pcp_tests)} schede PCP ANAC e di {len(allegati_portale)} allegati acquisiti sul portale, "
+            f"identificato con n. <b>{_escape_xml(meta['protocol_number'])}</b>.<br/>"
+            f"<b>SHA-256 Manifest Unificato (RFC 8785):</b> <font name='{font_mono}'>{payload_sha256}</font>",
             s_cell,
         )
     ]]
@@ -707,27 +696,41 @@ def build_pdfa(
 
 
 # ==============================================================================
-# APPLICAZIONE FASTAPI
+# APPLICAZIONE FASTAPI UNIFICATA
 # ==============================================================================
 
 app = FastAPI(
-    title="Portale Validazione Checklist PAD 1.0 / 2.0 (SPID / CIE AgID Login & Art. 65 CAD)",
-    version="2.7.0",
+    title="Piattaforma Unica Certificazione PAD 1.0 / 2.0 (Portale Dichiarante & Back-Office AgID)",
+    version="3.0.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=ALLOWED_ORIGINS,
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["*"],
 )
+
+# Mount dei Router Modulari (Portale Dichiarante + Back-Office Istruttoria AgID)
+from routers.dichiarante import router as dichiarante_router
+from routers.istruttoria import router as istruttoria_router
+
+app.include_router(dichiarante_router)
+app.include_router(istruttoria_router)
+
+# Strumentazione Prometheus (/metrics) e OpenTelemetry
+Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
+FastAPIInstrumentor.instrument_app(app)
 
 
 @app.get("/health")
 async def health():
     return {
         "status": "ok",
+        "version": "3.0.0",
+        "architecture": "Unified Portal (Portal-Only Attachments + Back-Office AgID)",
         "identity_provider": "AgID Login (SPID / CIE / eIDAS OIDC)",
         "issuer": AGID_LOGIN_ISSUER,
         "demo_mode": AGID_LOGIN_DEMO_MODE,
@@ -738,6 +741,14 @@ async def health():
 
 @app.get("/", response_class=HTMLResponse)
 async def index():
+    return FileResponse("templates/index.html")
+
+
+@app.get("/backoffice", response_class=HTMLResponse)
+async def backoffice_ui():
+    bo_path = Path("templates/backoffice.html")
+    if bo_path.exists():
+        return FileResponse(bo_path)
     return FileResponse("templates/index.html")
 
 
@@ -810,12 +821,15 @@ async def api_export_pcp_excel(body: PcpValidationRequest, background_tasks: Bac
 
 
 # ------------------------------------------------------------------------------
-# ENDPOINT AUTENTICAZIONE AGID LOGIN (SPID / CIE / eIDAS OIDC + PKCE + DEMO)
+# ENDPOINT AUTENTICAZIONE AGID LOGIN (SPID / CIE / eIDAS OIDC + PKCE + RBAC)
 # ------------------------------------------------------------------------------
 
 @app.get("/api/auth/me")
-async def auth_me(request: Request):
+async def auth_me(request: Request, db: AsyncSession = Depends(get_db)):
     session = get_current_agid_session(request)
+    if session:
+        from auth.rbac import resolve_user_context
+        session = await resolve_user_context(session, db)
     return {
         "authenticated": session is not None,
         "demo_mode": AGID_LOGIN_DEMO_MODE,
@@ -1041,250 +1055,53 @@ async def agid_logout():
 
 
 # ------------------------------------------------------------------------------
-# SOTTOMISSIONE UNICA (CLASSI 1-3 + TUTTE LE SCHEDE PCP ANAC) CON PROTOCOLLAZIONE
+# OPENDATA REGISTRO PUBBLICO & METRICHE KPI (SOSTITUISCE REPORT EXCEL MANUALI)
 # ------------------------------------------------------------------------------
 
-@app.post("/api/submit")
-async def submit_checklist(data: SubmissionRequest, request: Request):
-    session = require_agid_session(request)
-
-    try:
-        now_utc = datetime.now(timezone.utc)
-        submitted_at = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
-        submission_id = str(uuid.uuid4())
-
-        client_ip = request.client.host if request.client else "127.0.0.1"
-        ua_raw = request.headers.get("user-agent", "unknown")
-        ua_hash = compute_sha256(ua_raw.encode("utf-8"))
-
-        with get_db() as conn:
-            cur = conn.execute("SELECT COALESCE(MAX(id), 0) + 1 AS next_seq FROM submissions")
-            next_seq = cur.fetchone()["next_seq"]
-
-        scheme_upper = session["eid_scheme"].upper()
-        scheme_tag = "CIE" if "CIE" in scheme_upper else ("EIDAS" if "EIDAS" in scheme_upper else "SPID")
-        prefix = f"DEMO-{scheme_tag}" if AGID_LOGIN_DEMO_MODE else f"PAD-{scheme_tag}"
-        protocol_number = f"{prefix}-{now_utc.year}-{next_seq:06d}"
-
-        submission_metadata = {
-            "submission_id": submission_id,
-            "protocol_number": protocol_number,
-            "rules_version": data.rules_version,
-            "platform_name": data.platform_name,
-            "platform_version": data.platform_version,
-            "included_classes": ["CLASSE_1", "CLASSE_2", "CLASSE_3"],
-            "pcp_sheets_count": len(data.pcp_tests),
-            "status": "DEMO_SUBMITTED_ART65_CAD" if AGID_LOGIN_DEMO_MODE else "SUBMITTED_ART65_CAD",
-            "demo_mode": AGID_LOGIN_DEMO_MODE,
-        }
-
-        declarant_context = {
-            "identity_provider": "AgID Login",
-            "auth_session": {
-                "protocol": "OIDC",
-                "issuer": session["issuer"],
-                "eid_scheme": session["eid_scheme"],
-                "origin_idp": session["origin_idp"],
-                "assertion_id": session["assertion_id"],
-                "acr": session["acr"],
-                "auth_instant": session["auth_instant"],
-            },
-            "subject": {
-                "fiscal_code": session["fiscal_code"],
-                "given_name": session["given_name"],
-                "family_name": session["family_name"],
-                "role": data.declarant_role,
-            },
-            "organization": {
-                "legal_name": data.legal_name,
-                "vat_or_tax_code": data.vat_or_tax_code,
-                "pec": data.pec,
-            },
-        }
-
-        pcp_dump = [r.model_dump() for r in data.pcp_tests]
-        checklist_payload: Dict[str, Any] = {
-            "rules_version": data.rules_version,
-            "declaration_statement_accepted": True,
-            "included_classes": ["CLASSE_1", "CLASSE_2", "CLASSE_3"],
-            "items": [item.model_dump() for item in data.items],
-            "pcp_tests": pcp_dump,
-            "pcp_validation_summary": validate_pcp_tests(pcp_dump, rules_version=data.rules_version),
-        }
-
-        canonical_bytes = canonicalize_jcs(checklist_payload)
-        payload_sha256 = compute_sha256(canonical_bytes)
-
-        pdfa_bytes = build_pdfa(
-            meta=submission_metadata,
-            declarant=declarant_context,
-            payload=checklist_payload,
-            payload_sha256=payload_sha256,
-            submitted_at=submitted_at,
+@app.get("/api/opendata/registro")
+async def opendata_registro_pubblico(db: AsyncSession = Depends(get_db)):
+    """Esposizione pubblica OpenData delle piattaforme e dei componenti certificati attivi."""
+    now = datetime.now(timezone.utc)
+    stmt = (
+        select(IstanzaCertificazione, Organizzazione)
+        .join(Organizzazione, IstanzaCertificazione.organizzazione_id == Organizzazione.id)
+        .where(
+            IstanzaCertificazione.stato == "OK_REQ3",
+            IstanzaCertificazione.data_scadenza_certificazione > now,
         )
-        pdfa_sha256 = compute_sha256(pdfa_bytes)
-
-        audit_trail = [
-            {
-                "event_timestamp": session["auth_instant"],
-                "event_type": "AGID_LOGIN_OIDC_SUCCESS",
-                "actor_ip": client_ip,
-                "user_agent_hash": ua_hash,
-                "details": f"Autenticazione federata AgID Login ({session['eid_scheme']} - {session['origin_idp']})",
-            },
-            *data.client_events,
-            {
-                "event_timestamp": submitted_at,
-                "event_type": "ART65_SINGLE_SIGNATURE_CONFIRMATION",
-                "actor_ip": client_ip,
-                "user_agent_hash": ua_hash,
-                "details": (
-                    f"Protocollazione {protocol_number} e conferma esplicita unica per "
-                    f"{data.rules_version} (Classi 1, 2, 3 e {len(pcp_dump)} schede PCP ANAC) ex art. 65 c. 1 lett. b) CAD"
-                ),
-            },
-        ]
-
-        final_record = {
-            "submission_metadata": submission_metadata,
-            "declarant_context": declarant_context,
-            "checklist_payload": checklist_payload,
-            "integrity_and_audit": {
-                "canonicalization_alg": "RFC8785-JCS",
-                "payload_sha256": payload_sha256,
-                "generated_pdfa_sha256": pdfa_sha256,
-                "submitted_at": submitted_at,
-                "audit_trail": audit_trail,
-            },
-        }
-
-        short_ver = "RT10" if data.rules_version == "PAD_1.0_CAP_3" else "RT20"
-        filename_prefix = f"{protocol_number}_{short_ver}_C1_C3_PCP"
-        json_file_path = ARTIFACTS_DIR / f"{submission_id}.json"
-        pdf_file_path = ARTIFACTS_DIR / f"{submission_id}.pdf"
-
-        json_file_path.write_text(json.dumps(final_record, indent=2, ensure_ascii=False), encoding="utf-8")
-        pdf_file_path.write_bytes(pdfa_bytes)
-
-        with get_db() as conn:
-            conn.execute(
-                """
-                INSERT INTO submissions (
-                    submission_id, protocol_number, rules_version, platform_name, platform_version,
-                    legal_name, vat_or_tax_code, pec, declarant_cf, declarant_full_name,
-                    declarant_role, auth_provider, payload_sha256, pdfa_sha256,
-                    submitted_at, json_path, pdf_path
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    submission_id,
-                    protocol_number,
-                    data.rules_version,
-                    data.platform_name,
-                    data.platform_version,
-                    data.legal_name,
-                    data.vat_or_tax_code,
-                    data.pec,
-                    session["fiscal_code"],
-                    f"{session['given_name']} {session['family_name']}",
-                    data.declarant_role,
-                    f"AgID Login ({session['eid_scheme']})",
-                    payload_sha256,
-                    pdfa_sha256,
-                    submitted_at,
-                    str(json_file_path),
-                    str(pdf_file_path),
-                ),
-            )
-            conn.commit()
-
-        prune_old_demo_records()
-
-        return {
-            "record": final_record,
-            "pdfa_base64": base64.b64encode(pdfa_bytes).decode("ascii"),
-            "filename_prefix": filename_prefix,
-        }
-
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        .order_by(IstanzaCertificazione.data_inizio_certificazione.desc())
+    )
+    res = await db.execute(stmt)
+    items = []
+    for ist, org in res.all():
+        items.append({
+            "uuid_componente_anac": ist.component_uuid_anac,
+            "tipologia": ist.tipologia,
+            "regime_tecnico": ist.rules_version,
+            "piattaforma": ist.platform_name,
+            "versione": ist.platform_version,
+            "ente_denominazione": org.denominazione,
+            "codice_fiscale_piva": org.codice_fiscale_piva,
+            "codice_ipa": org.codice_ipa,
+            "data_inizio_certificazione": ist.data_inizio_certificazione.isoformat() if ist.data_inizio_certificazione else None,
+            "data_scadenza_certificazione": ist.data_scadenza_certificazione.isoformat() if ist.data_scadenza_certificazione else None,
+        })
+    return {"updated_at": now.isoformat(), "count": len(items), "items": items}
 
 
-# ------------------------------------------------------------------------------
-# ARCHIVIO ISTANZE PROTOCOLLATE (SEPARATO PER AMBIENTE SPID / CIE) & DOWNLOAD
-# ------------------------------------------------------------------------------
-
-@app.get("/api/submissions")
-async def list_submissions(
-    request: Request,
-    limit: int = 50,
-    env: Optional[Literal["SPID", "CIE", "EIDAS"]] = None,
-):
-    safe_limit = max(1, min(limit, 200))
-    session = get_current_agid_session(request)
-
-    active_env = env
-    if not active_env and session:
-        sch = str(session.get("eid_scheme", "")).upper()
-        if "CIE" in sch:
-            active_env = "CIE"
-        elif "EIDAS" in sch:
-            active_env = "EIDAS"
-        else:
-            active_env = "SPID"
-
-    with get_db() as conn:
-        if active_env:
-            rows = conn.execute(
-                """
-                SELECT submission_id, protocol_number, rules_version, platform_name, platform_version,
-                       legal_name, vat_or_tax_code, declarant_cf, declarant_full_name,
-                       auth_provider, payload_sha256, pdfa_sha256, submitted_at
-                FROM submissions
-                WHERE UPPER(auth_provider) LIKE ?
-                ORDER BY id DESC
-                LIMIT ?
-                """,
-                (f"%{active_env}%", safe_limit),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                """
-                SELECT submission_id, protocol_number, rules_version, platform_name, platform_version,
-                       legal_name, vat_or_tax_code, declarant_cf, declarant_full_name,
-                       auth_provider, payload_sha256, pdfa_sha256, submitted_at
-                FROM submissions
-                ORDER BY id DESC
-                LIMIT ?
-                """,
-                (safe_limit,),
-            ).fetchall()
-    return {"items": [dict(r) for r in rows]}
-
-
-@app.get("/api/submissions/{submission_id}/download/{artifact_type}")
-async def download_submission_artifact(submission_id: str, artifact_type: Literal["pdf", "json"]):
-    with get_db() as conn:
-        row = conn.execute(
-            "SELECT protocol_number, rules_version, json_path, pdf_path FROM submissions WHERE submission_id = ?",
-            (submission_id,),
-        ).fetchone()
-    if not row:
-        raise HTTPException(status_code=404, detail="Istanza non trovata nel registro.")
-
-    short_ver = "RT10" if row["rules_version"] == "PAD_1.0_CAP_3" else "RT20"
-    if artifact_type == "pdf":
-        p = Path(row["pdf_path"])
-        if not p.exists():
-            raise HTTPException(status_code=404, detail="File PDF/A-2b non disponibile su disco.")
-        return FileResponse(p, media_type="application/pdf", filename=f"{row['protocol_number']}_{short_ver}.pdf")
-
-    p = Path(row["json_path"])
-    if not p.exists():
-        raise HTTPException(status_code=404, detail="File JSON non disponibile su disco.")
-    return FileResponse(p, media_type="application/json", filename=f"{row['protocol_number']}_{short_ver}.json")
+@app.get("/api/metrics/registro")
+async def metrics_dashboard_registro(db: AsyncSession = Depends(get_db)):
+    """Metriche aggregate per dashboard Grafana / Superset."""
+    res_stati = await db.execute(
+        select(IstanzaCertificazione.stato, func.count(IstanzaCertificazione.id)).group_by(IstanzaCertificazione.stato)
+    )
+    res_regimi = await db.execute(
+        select(IstanzaCertificazione.rules_version, func.count(IstanzaCertificazione.id)).group_by(IstanzaCertificazione.rules_version)
+    )
+    return {
+        "istanze_per_stato": {row[0]: row[1] for row in res_stati.all()},
+        "istanze_per_regime": {row[0]: row[1] for row in res_regimi.all()},
+    }
 
 
 # ------------------------------------------------------------------------------
@@ -1295,6 +1112,7 @@ async def download_submission_artifact(submission_id: str, artifact_type: Litera
 async def verify_artifacts(
     json_file: UploadFile = File(...),
     pdf_file: Optional[UploadFile] = File(None),
+    db: AsyncSession = Depends(get_db),
 ):
     try:
         raw_json = await json_file.read()
@@ -1317,18 +1135,21 @@ async def verify_artifacts(
     archive_check = None
     sub_id = meta_block.get("submission_id")
     if sub_id:
-        with get_db() as conn:
-            row = conn.execute(
-                "SELECT protocol_number, payload_sha256, pdfa_sha256, submitted_at FROM submissions WHERE submission_id = ?",
-                (sub_id,),
-            ).fetchone()
-        if row:
-            archive_check = {
-                "found_in_registry": True,
-                "protocol_number": row["protocol_number"],
-                "registered_at": row["submitted_at"],
-                "registry_hash_match": (row["payload_sha256"] == recomputed_payload_hash),
-            }
+        try:
+            res = await db.execute(
+                select(IstanzaCertificazione).where(IstanzaCertificazione.id == uuid.UUID(str(sub_id)))
+            )
+            ist_row = res.scalar_one_or_none()
+            if ist_row:
+                archive_check = {
+                    "found_in_registry": True,
+                    "protocol_number": ist_row.protocol_number,
+                    "josh_protocol_number": ist_row.josh_numero_protocollo,
+                    "registered_at": ist_row.submitted_at.isoformat() if ist_row.submitted_at else None,
+                    "registry_hash_match": (ist_row.payload_sha256 == recomputed_payload_hash),
+                }
+        except Exception:
+            pass
 
     pdf_check = None
     if pdf_file is not None and pdf_file.filename:

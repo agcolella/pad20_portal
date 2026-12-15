@@ -1,4 +1,38 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pad-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pad_registry
+      POSTGRES_USER: pad_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_pg}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pad_user -d pad_registry"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    container_name: pad-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-pad_minio_admin}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-changeme_minio_secret}
+    ports:
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: pad-redis
+    restart: unless-stopped
+
   pad-portal:
     build: .
     container_name: pad-checklist-portal
@@ -7,5 +41,37 @@ services:
       - "8000:8000"
     env_file:
       - .env
-    volumes:
-      - ./storage:/data/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+      redis:
+        condition: service_started
+
+  pad-worker:
+    build: .
+    container_name: pad-worker
+    restart: unless-stopped
+    command: ["taskiq", "worker", "workers.broker:broker"]
+    env_file:
+      - .env
+    depends_on:
+      - postgres
+      - minio
+      - redis
+
+  pad-scheduler:
+    build: .
+    container_name: pad-scheduler
+    restart: unless-stopped
+    command: ["taskiq", "scheduler", "workers.broker:scheduler"]
+    env_file:
+      - .env
+    depends_on:
+      - postgres
+      - redis
+
+volumes:
+  pg_data:
+  minio_data:

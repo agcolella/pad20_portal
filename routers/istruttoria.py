@@ -1,0 +1,120 @@
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Literal, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from auth.rbac import require_roles
+from db.models import IstanzaAllegato, IstanzaCertificazione, Organizzazione, OutboxEvent
+from db.session import get_db
+from services.pcp_verifier import verifica_schede_pcp_su_pdnd
+from services.storage_s3 import storage_service
+
+router = APIRouter(prefix="/api/istruttoria", tags=["Back-Office Istruttoria AgID"])
+
+
+class EsitoIstruttoriaRequest(BaseModel):
+    esito: Literal["OK_REQ2", "OK_REQ3", "RIFIUTATA"]
+    note: str
+    durata_mesi_certificazione: int = 12
+
+
+@router.get("/istanze")
+async def lista_istanze_istruttoria(
+    stato: Optional[str] = None,
+    session: dict = Depends(require_roles("ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO")),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = select(IstanzaCertificazione).order_by(IstanzaCertificazione.created_at.desc())
+    if stato:
+        stmt = stmt.where(IstanzaCertificazione.stato == stato)
+    res = await db.execute(stmt)
+    return [
+        {
+            "id": str(i.id),
+            "protocol_number": i.protocol_number,
+            "josh_numero_protocollo": i.josh_numero_protocollo,
+            "tipologia": i.tipologia,
+            "rules_version": i.rules_version,
+            "platform_name": i.platform_name,
+            "stato": i.stato,
+            "submitted_at": i.submitted_at.isoformat() if i.submitted_at else None,
+        }
+        for i in res.scalars().all()
+    ]
+
+
+@router.get("/istanze/{istanza_id}/allegati/{allegato_id}/download")
+async def download_allegato_portale(
+    istanza_id: uuid.UUID,
+    allegato_id: uuid.UUID,
+    plain: bool = False,
+    session: dict = Depends(require_roles("ISTRUTTORE_TECNICO", "DIRIGENTE_FIRMATARIO")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Scarica direttamente dall'Object Storage del portale (mai dal protocollo/PEC)."""
+    res = await db.execute(
+        select(IstanzaAllegato).where(
+            IstanzaAllegato.id == allegato_id,
+            IstanzaAllegato.istanza_id == istanza_id,
+        )
+    )
+    all_obj = res.scalar_one_or_none()
+    if not all_obj:
+        raise HTTPException(status_code=404, detail="Allegato non trovato.")
+
+    key = all_obj.plain_s3_key if (plain and all_obj.plain_s3_key) else all_obj.s3_key
+    data = await storage_service.get_bytes(key)
+    filename = f"plain_{all_obj.original_filename}" if plain else all_obj.original_filename
+
+    return Response(
+        content=data,
+        media_type=all_obj.detected_mime,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/istanze/{istanza_id}/esito")
+async def registra_esito_istruttoria(
+    istanza_id: uuid.UUID,
+    body: EsitoIstruttoriaRequest,
+    session: dict = Depends(require_roles("ISTRUTTORE_TECNICO", "DIRIGENTE_FIRMATARIO")),
+    db: AsyncSession = Depends(get_db),
+):
+    if body.esito in {"OK_REQ3", "RIFIUTATA"} and "DIRIGENTE_FIRMATARIO" not in session["roles"] and "ADMIN_SISTEMA" not in session["roles"]:
+        raise HTTPException(status_code=403, detail="Solo un Dirigente Firmatario può emettere il provvedimento finale OK_REQ3 o RIFIUTATA.")
+
+    res = await db.execute(select(IstanzaCertificazione).where(IstanzaCertificazione.id == istanza_id))
+    istanza = res.scalar_one_or_none()
+    if not istanza:
+        raise HTTPException(status_code=404, detail="Istanza non trovata.")
+
+    now = datetime.now(timezone.utc)
+    istanza.stato = body.esito
+    istanza.note_istruttoria = body.note
+
+    if body.esito == "OK_REQ3":
+        istanza.data_inizio_certificazione = now
+        istanza.data_scadenza_certificazione = now + timedelta(days=30 * body.durata_mesi_certificazione)
+
+    # Accoda evento Outbox per Sync ANAC real-time su PDND + Invio PEC certificata via Josh
+    db.add(
+        OutboxEvent(
+            aggregate_id=istanza.id,
+            event_type="ANAC_SYNC",
+            payload={"istanza_id": str(istanza.id), "esito": body.esito},
+        )
+    )
+    db.add(
+        OutboxEvent(
+            aggregate_id=istanza.id,
+            event_type="PEC_NOTIFY",
+            payload={"istanza_id": str(istanza.id), "esito": body.esito, "note": body.note},
+        )
+    )
+
+    await db.commit()
+    return {"istanza_id": str(istanza.id), "nuovo_stato": istanza.stato, "outbox_queued": True}

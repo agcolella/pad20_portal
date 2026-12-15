@@ -1,0 +1,309 @@
+import hashlib
+import uuid
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Literal
+
+import magic
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app import build_pdfa, canonicalize_jcs
+from auth.rbac import require_roles
+from config import get_settings
+from db.models import IstanzaAllegato, IstanzaCertificazione, Organizzazione, OutboxEvent
+from db.session import get_db
+from pcp_anac import validate_pcp_tests
+from services.anagrafica_lookup import lookup_organizzazione
+from services.firma_digitale import verify_digital_signature
+from services.pcp_verifier import verifica_schede_pcp_su_pdnd
+from services.protocollo_josh import josh_service
+from services.storage_s3 import storage_service
+
+router = APIRouter(prefix="/api/dichiarante", tags=["Portale Dichiarante"])
+settings = get_settings()
+
+ALLOWED_MIMES_BY_CATEGORY = {
+    "LOG_PCP": {"application/json", "text/csv", "text/plain", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
+    "EVIDENZA_REQUISITO": {"application/pdf", "application/pkcs7-mime", "application/octet-stream", "application/zip"},
+    "ISTANZA_FIRMATA": {"application/pdf", "application/pkcs7-mime", "application/octet-stream"},
+    "DELEGA_FIRMA": {"application/pdf", "application/pkcs7-mime", "application/octet-stream"},
+}
+
+SIGNATURE_REQUIRED_CATEGORIES = {"ISTANZA_FIRMATA", "DELEGA_FIRMA"}
+
+
+class CreateBozzaRequest(BaseModel):
+    organizzazione_id: uuid.UUID
+    tipologia: Literal["DICHIARAZIONE_PIATTAFORMA", "NUOVO_COMPONENTE", "AGGIORNAMENTO_COMPONENTE", "RINNOVO"]
+    rules_version: Literal["PAD_1.0_CAP_3", "PAD_2.0_ALLEGATO_2"] = "PAD_2.0_ALLEGATO_2"
+    platform_name: str
+    platform_version: str
+    declarant_role: str
+    checklist_items: List[Dict[str, Any]] = []
+    pcp_tests: List[Dict[str, Any]] = []
+
+
+@router.get("/anagrafica/lookup")
+async def api_lookup_anagrafica(
+    cf_piva: str,
+    session: dict = Depends(require_roles("DICHIARANTE", "ISTRUTTORE_TECNICO")),
+):
+    return await lookup_organizzazione(cf_piva)
+
+
+@router.post("/istanze")
+async def crea_bozza_istanza(
+    body: CreateBozzaRequest,
+    session: dict = Depends(require_roles("DICHIARANTE")),
+    db: AsyncSession = Depends(get_db),
+):
+    if str(body.organizzazione_id) not in session.get("organizzazione_ids", []) and "ADMIN_SISTEMA" not in session["roles"]:
+        raise HTTPException(status_code=403, detail="Organizzazione non associata all'utente autenticato.")
+
+    now = datetime.now(timezone.utc)
+    proto = f"PAD-{now.year}-{uuid.uuid4().hex[:6].upper()}"
+    summary = validate_pcp_tests(body.pcp_tests, rules_version=body.rules_version) if body.pcp_tests else {}
+
+    istanza = IstanzaCertificazione(
+        protocol_number=proto,
+        tipologia=body.tipologia,
+        rules_version=body.rules_version,
+        stato="BOZZA",
+        organizzazione_id=body.organizzazione_id,
+        platform_name=body.platform_name,
+        platform_version=body.platform_version,
+        declarant_cf=session["fiscal_code"],
+        declarant_full_name=f"{session.get('given_name', '')} {session.get('family_name', '')}".strip(),
+        declarant_role=body.declarant_role,
+        checklist_items=body.checklist_items,
+        pcp_tests=body.pcp_tests,
+        pcp_validation_summary=summary,
+    )
+    db.add(istanza)
+    await db.commit()
+    await db.refresh(istanza)
+    return {"istanza_id": str(istanza.id), "protocol_number": istanza.protocol_number, "stato": istanza.stato}
+
+
+@router.post("/istanze/{istanza_id}/allegati")
+async def upload_allegato_su_portale(
+    istanza_id: uuid.UUID,
+    categoria: Literal["LOG_PCP", "EVIDENZA_REQUISITO", "ISTANZA_FIRMATA", "DELEGA_FIRMA"] = Form(...),
+    file: UploadFile = File(...),
+    session: dict = Depends(require_roles("DICHIARANTE")),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    UNICO punto di acquisizione dei file.
+    Valida MIME reale, calcola SHA-256, verifica firma CAdES/PAdES e CF firmatario,
+    salva su Object Storage S3/MinIO. Nessun allegato verrà letto da PEC/protocollo.
+    """
+    res = await db.execute(select(IstanzaCertificazione).where(IstanzaCertificazione.id == istanza_id))
+    istanza = res.scalar_one_or_none()
+    if not istanza:
+        raise HTTPException(status_code=404, detail="Istanza non trovata.")
+    if str(istanza.organizzazione_id) not in session.get("organizzazione_ids", []):
+        raise HTTPException(status_code=403, detail="Accesso negato all'istanza.")
+    if istanza.stato != "BOZZA":
+        raise HTTPException(status_code=409, detail="L'istanza è già stata sottomessa; non è più possibile modificare gli allegati.")
+
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Il file caricato è vuoto.")
+
+    detected_mime = magic.from_buffer(raw_bytes[:2048], mime=True)
+    if detected_mime not in ALLOWED_MIMES_BY_CATEGORY[categoria]:
+        raise HTTPException(status_code=422, detail=f"Tipo file reale ({detected_mime}) non consentito per {categoria}.")
+
+    file_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+    sig_required = categoria in SIGNATURE_REQUIRED_CATEGORIES
+
+    sig_res = await verify_digital_signature(raw_bytes, file.filename or "documento", detected_mime)
+    if sig_required and not sig_res.valid:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Firma digitale obbligatoria non valida per {categoria}: {sig_res.error}",
+        )
+
+    # Verifica che il firmatario coincida con l'utente SPID/CIE o con il Legale Rappresentante dell'ente
+    if sig_res.valid and sig_res.signer_cf:
+        org_res = await db.execute(select(Organizzazione).where(Organizzazione.id == istanza.organizzazione_id))
+        org = org_res.scalar_one()
+        allowed_signers = {session["fiscal_code"].upper(), org.cf_rappresentante_legale.upper()}
+        if sig_res.signer_cf.upper() not in allowed_signers:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Il Codice Fiscale del firmatario ({sig_res.signer_cf}) non corrisponde al dichiarante o al legale rappresentante.",
+            )
+
+    s3_key = f"{istanza.id}/{file_sha256}_{file.filename}"
+    await storage_service.put_bytes(s3_key, raw_bytes, detected_mime)
+
+    plain_s3_key = None
+    if sig_res.plain_bytes and sig_res.plain_bytes != raw_bytes:
+        plain_s3_key = f"{istanza.id}/plain_{file_sha256}.pdf"
+        await storage_service.put_bytes(plain_s3_key, sig_res.plain_bytes, "application/pdf")
+
+    allegato = IstanzaAllegato(
+        istanza_id=istanza.id,
+        categoria=categoria,
+        original_filename=file.filename or "allegato",
+        detected_mime=detected_mime,
+        size_bytes=len(raw_bytes),
+        sha256=file_sha256,
+        s3_key=s3_key,
+        plain_s3_key=plain_s3_key,
+        signature_required=sig_required,
+        signature_format=sig_res.signature_format,
+        signature_valid=sig_res.valid,
+        signer_cf=sig_res.signer_cf,
+        signer_cn=sig_res.signer_cn,
+        signature_details=sig_res.raw_details,
+        uploaded_by_cf=session["fiscal_code"],
+    )
+    db.add(allegato)
+    await db.commit()
+    await db.refresh(allegato)
+
+    return {
+        "allegato_id": str(allegato.id),
+        "categoria": allegato.categoria,
+        "filename": allegato.original_filename,
+        "sha256": allegato.sha256,
+        "signature_format": allegato.signature_format,
+        "signature_valid": allegato.signature_valid,
+        "signer_cf": allegato.signer_cf,
+    }
+
+
+@router.post("/istanze/{istanza_id}/verifica-pdnd")
+async def precheck_pdnd_dichiarante(
+    istanza_id: uuid.UUID,
+    session: dict = Depends(require_roles("DICHIARANTE", "ISTRUTTORE_TECNICO")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Permette al Dichiarante di verificare in anticipo l'esito dei test su PDND-ANAC."""
+    res = await db.execute(select(IstanzaCertificazione).where(IstanzaCertificazione.id == istanza_id))
+    istanza = res.scalar_one_or_none()
+    if not istanza:
+        raise HTTPException(status_code=404, detail="Istanza non trovata.")
+
+    esito_live = await verifica_schede_pcp_su_pdnd(istanza.pcp_tests, session["fiscal_code"])
+    istanza.pdnd_live_verification = esito_live
+    await db.commit()
+    return esito_live
+
+
+@router.post("/istanze/{istanza_id}/sottometti")
+async def sottometti_istanza_definitiva(
+    istanza_id: uuid.UUID,
+    session: dict = Depends(require_roles("DICHIARANTE")),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Consolida l'istanza, genera il PDF/A-2b riepilogativo con gli hash di tutti gli allegati
+    caricati sul portale e protocolla direttamente su Josh (senza allegati PEC).
+    """
+    res = await db.execute(select(IstanzaCertificazione).where(IstanzaCertificazione.id == istanza_id))
+    istanza = res.scalar_one_or_none()
+    if not istanza:
+        raise HTTPException(status_code=404, detail="Istanza non trovata.")
+
+    pcp_summary = validate_pcp_tests(istanza.pcp_tests, rules_version=istanza.rules_version)
+    if not pcp_summary.get("overall_passed"):
+        raise HTTPException(status_code=422, detail={"message": "Validazione regole PCP ANAC non superata.", "summary": pcp_summary})
+
+    res_all = await db.execute(select(IstanzaAllegato).where(IstanzaAllegato.istanza_id == istanza.id))
+    allegati = res_all.scalars().all()
+    if not any(a.categoria == "ISTANZA_FIRMATA" and a.signature_valid for a in allegati):
+        raise HTTPException(status_code=422, detail="Caricare sul portale l'istanza firmata digitalmente (CAdES o PAdES) prima dell'invio.")
+
+    org_res = await db.execute(select(Organizzazione).where(Organizzazione.id == istanza.organizzazione_id))
+    org = org_res.scalar_one()
+
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    manifest = {
+        "protocol_number": istanza.protocol_number,
+        "rules_version": istanza.rules_version,
+        "platform_name": istanza.platform_name,
+        "platform_version": istanza.platform_version,
+        "items": istanza.checklist_items,
+        "pcp_tests": istanza.pcp_tests,
+        "allegati_portale": [
+            {
+                "categoria": a.categoria,
+                "filename": a.original_filename,
+                "sha256": a.sha256,
+                "signature_format": a.signature_format,
+                "signer_cf": a.signer_cf,
+            }
+            for a in allegati
+        ],
+    }
+    payload_sha256 = hashlib.sha256(canonicalize_jcs(manifest)).hexdigest()
+
+    pdfa_bytes = build_pdfa(
+        meta={
+            "submission_id": str(istanza.id),
+            "protocol_number": istanza.protocol_number,
+            "rules_version": istanza.rules_version,
+            "platform_name": istanza.platform_name,
+            "platform_version": istanza.platform_version,
+            "included_classes": ["CLASSE_1", "CLASSE_2", "CLASSE_3"],
+            "pcp_sheets_count": len(istanza.pcp_tests),
+            "status": "SUBMITTED_PORTAL_ONLY_FILES",
+        },
+        declarant={
+            "subject": {"fiscal_code": istanza.declarant_cf, "role": istanza.declarant_role},
+            "organization": {"legal_name": org.denominazione, "vat_or_tax_code": org.codice_fiscale_piva, "pec": org.pec},
+        },
+        payload=manifest,
+        payload_sha256=payload_sha256,
+        submitted_at=now_iso,
+    )
+    pdfa_sha256 = hashlib.sha256(pdfa_bytes).hexdigest()
+    pdfa_s3_key = f"{istanza.id}/manifest_{pdfa_sha256}.pdf"
+    await storage_service.put_bytes(pdfa_s3_key, pdfa_bytes, "application/pdf")
+
+    # Versamento diretto su Protocollo Josh (Modalità A: zero allegati PEC richiesti all'utente)
+    if settings.josh_direct_registration:
+        allegati_con_bytes = []
+        for a in allegati:
+            b = await storage_service.get_bytes(a.s3_key)
+            allegati_con_bytes.append({"original_filename": a.original_filename, "bytes": b})
+
+        josh_res = await josh_service.registra_istanza_da_portale(
+            istanza_meta={
+                "protocol_number": istanza.protocol_number,
+                "platform_name": istanza.platform_name,
+                "legal_name": org.denominazione,
+                "pec": org.pec,
+            },
+            pdfa_bytes=pdfa_bytes,
+            allegati_portale=allegati_con_bytes,
+        )
+        istanza.josh_id_documento = josh_res["id_documento"]
+        istanza.josh_numero_protocollo = josh_res["numero_protocollo"]
+        istanza.josh_data_protocollo = datetime.now(timezone.utc)
+        istanza.stato = "PROTOCOLLATA"
+    else:
+        istanza.stato = "SOTTOMESSA"
+
+    istanza.payload_sha256 = payload_sha256
+    istanza.pdfa_sha256 = pdfa_sha256
+    istanza.pdfa_s3_key = pdfa_s3_key
+    istanza.pcp_validation_summary = pcp_summary
+    istanza.submitted_at = datetime.now(timezone.utc)
+
+    await db.commit()
+    return {
+        "istanza_id": str(istanza.id),
+        "protocol_number": istanza.protocol_number,
+        "stato": istanza.stato,
+        "josh_numero_protocollo": istanza.josh_numero_protocollo,
+        "payload_sha256": payload_sha256,
+        "pdfa_sha256": pdfa_sha256,
+        "note": "Tutti gli allegati sono stati acquisiti e sigillati sul portale. Non inviare file via PEC.",
+    }
