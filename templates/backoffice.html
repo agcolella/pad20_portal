@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Back-Office Istruttoria PAD — AgID</title>
+  <style>
+    :root {
+      --agid-dark: #00264d;
+      --agid-blue: #0066cc;
+      --bg: #f1f5f9;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --ok: #047857;
+      --warn: #b45309;
+      --err: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Titillium Web", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    header { background: var(--agid-dark); color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    .container { max-width: 1280px; margin: 20px auto; padding: 0 16px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .kpi-card { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 14px; }
+    .kpi-card .num { font-size: 1.6rem; font-weight: 700; color: var(--agid-blue); }
+    .kpi-card .lbl { font-size: 0.8rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .card { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 18px; margin-bottom: 18px; }
+    .card h2 { margin-top: 0; font-size: 1.05rem; color: var(--agid-dark); border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+    th { background: #f8fafc; color: var(--agid-dark); }
+    tr:hover { background: #f8fafc; }
+    .btn { background: var(--agid-blue); color: #fff; border: none; padding: 8px 14px; border-radius: 4px; font-weight: 600; cursor: pointer; font-size: 0.85rem; }
+    .btn-secondary { background: #e2e8f0; color: var(--text); text-decoration: none; }
+    .btn-success { background: var(--ok); }
+    .btn-danger { background: var(--err); }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: 700; }
+    .badge-ok { background: #d1fae5; color: #065f46; }
+    .badge-warn { background: #fef3c7; color: #92400e; }
+    .badge-err { background: #fee2e2; color: #991b1b; }
+    .badge-info { background: #e0f2fe; color: #075985; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; }
+    input, select, textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 4px; font-size: 0.9rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .alert { padding: 12px; border-radius: 4px; margin-bottom: 14px; font-size: 0.88rem; }
+    .alert-ok { background: #d1fae5; border-left: 4px solid var(--ok); color: #065f46; }
+    .alert-err { background: #fee2e2; border-left: 4px solid var(--err); color: #991b1b; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>AgID — Back-Office Istruttoria & Registro Certificazioni PAD</h1>
+    <div style="font-size:0.8rem; opacity:0.85;">Gestione istanze protocollate, provvedimenti e sincronizzazione real-time PDND-ANAC</div>
+  </div>
+  <div style="display:flex; align-items:center; gap:10px;">
+    <span id="operatorBadge" class="badge badge-warn">Verifica sessione...</span>
+    <a href="/" class="btn btn-secondary btn-sm">Torna al Portale Dichiarante</a>
+  </div>
+</header>
+
+<div class="container">
+  <div id="boAlert"></div>
+
+  <!-- KPI DASHBOARD -->
+  <div class="kpi-grid" id="kpiContainer"></div>
+
+  <!-- ELENCO ISTANZE IN CARICO -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+      <h2 style="margin:0; border:none;">Coda Istanze di Certificazione</h2>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <label style="margin:0;">Filtra Stato:</label>
+        <select id="statoFilter" style="width:auto;" onchange="loadIstanze()">
+          <option value="">Tutti gli stati</option>
+          <option value="PROTOCOLLATA" selected>PROTOCOLLATA (Da istruire)</option>
+          <option value="OK_REQ2">OK_REQ2 (Parere Tecnico Favorevole)</option>
+          <option value="OK_REQ3">OK_REQ3 (Certificata Attiva)</option>
+          <option value="RIFIUTATA">RIFIUTATA</option>
+          <option value="BOZZA">BOZZA</option>
+        </select>
+        <button class="btn btn-sm" onclick="loadIstanze()">Aggiorna</button>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Protocollo Portale</th>
+          <th>Protocollo Josh</th>
+          <th>Tipologia</th>
+          <th>Piattaforma</th>
+          <th>Regime</th>
+          <th>Stato</th>
+          <th>Data Invio</th>
+          <th>Azione</th>
+        </tr>
+      </thead>
+      <tbody id="istanzeTableBody">
+        <tr><td colspan="8" style="color:var(--muted);">Caricamento istanze...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- PANNELLO EMISSIONE ESITO ISTRUTTORIA -->
+  <div class="card" id="istruttoriaPanel" style="display:none;">
+    <h2>Emissione Esito Istruttoria / Provvedimento Finale — <span id="selectedProtoLabel" class="mono"></span></h2>
+    <div class="grid-3">
+      <div>
+        <label>Esito Istruttorio</label>
+        <select id="esitoSelect">
+          <option value="OK_REQ2">OK_REQ2 — Parere Tecnico Favorevole (Istruttore)</option>
+          <option value="OK_REQ3">OK_REQ3 — Certificazione Approvata (Dirigente Firmatario)</option>
+          <option value="RIFIUTATA">RIFIUTATA — Rigetto Istanza (Dirigente Firmatario)</option>
+        </select>
+      </div>
+      <div>
+        <label>Durata Certificazione (Mesi, per OK_REQ3)</label>
+        <input type="number" id="durataMesiInput" value="12" min="1" max="36" />
+      </div>
+      <div>
+        <label>Download Allegato Portale (opzionale, inserisci UUID Allegato)</label>
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="downloadAllegatoId" placeholder="UUID Allegato" />
+          <button class="btn btn-secondary btn-sm" onclick="scaricaAllegato()">Scarica</button>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:12px;">
+      <label>Motivazione / Note Istruttorie (incluse nella PEC di notifica)</label>
+      <textarea id="noteIstruttoriaInput" rows="3" placeholder="Es. Verifiche documentali e interoperabilità PCP ANAC superate con esito positivo."></textarea>
+    </div>
+    <div style="margin-top:14px; display:flex; gap:10px;">
+      <button class="btn btn-success" onclick="salvaEsitoIstruttoria()">Registra Esito, Sincronizza ANAC e Invia PEC</button>
+      <button class="btn btn-secondary" onclick="document.getElementById('istruttoriaPanel').style.display='none'">Chiudi</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let selectedIstanzaId = null;
+
+  function showBoAlert(msg, type = "ok") {
+    document.getElementById("boAlert").innerHTML = `<div class="alert ${type === "err" ? "alert-err" : "alert-ok"}">${msg}</div>`;
+  }
+
+  async function checkOperator() {
+    const res = await fetch("/api/auth/me");
+    const data = await res.json();
+    const badge = document.getElementById("operatorBadge");
+    if (!data.authenticated || !data.session) {
+      badge.className = "badge badge-err";
+      badge.textContent = "Non autenticato — Accedi dal Portale Dichiarante";
+      return;
+    }
+    const roles = data.session.roles || [];
+    badge.className = "badge badge-ok";
+    badge.textContent = `${data.session.given_name} ${data.session.family_name} [${roles.join(", ")}]`;
+  }
+
+  async function loadKpi() {
+    const res = await fetch("/api/metrics/registro");
+    if (!res.ok) return;
+    const data = await res.json();
+    const stati = data.istanze_per_stato || {};
+    const keys = ["PROTOCOLLATA", "OK_REQ2", "OK_REQ3", "RIFIUTATA", "BOZZA"];
+    document.getElementById("kpiContainer").innerHTML = keys.map(k => `
+      <div class="kpi-card">
+        <div class="num">${stati[k] || 0}</div>
+        <div class="lbl">${k}</div>
+      </div>
+    `).join("");
+  }
+
+  function badgeForStato(stato) {
+    if (stato === "OK_REQ3") return `<span class="badge badge-ok">${stato}</span>`;
+    if (stato === "RIFIUTATA") return `<span class="badge badge-err">${stato}</span>`;
+    if (stato === "PROTOCOLLATA" || stato === "OK_REQ2") return `<span class="badge badge-info">${stato}</span>`;
+    return `<span class="badge badge-warn">${stato}</span>`;
+  }
+
+  async function loadIstanze() {
+    const stato = document.getElementById("statoFilter").value;
+    const url = stato ? `/api/istruttoria/istanze?stato=${encodeURIComponent(stato)}` : "/api/istruttoria/istanze";
+    const res = await fetch(url);
+    const tbody = document.getElementById("istanzeTableBody");
+
+    if (!res.ok) {
+      const err = await res.json();
+      tbody.innerHTML = `<tr><td colspan="8" style="color:var(--err);">${err.detail || "Accesso non autorizzato al Back-Office."}</td></tr>`;
+      return;
+    }
+
+    const items = await res.json();
+    if (!items.length) {
+      tbody.innerHTML = `<tr><td colspan="8" style="color:var(--muted);">Nessuna istanza trovata per il filtro selezionato.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = items.map(i => `
+      <tr>
+        <td class="mono"><b>${i.protocol_number}</b></td>
+        <td class="mono">${i.josh_numero_protocollo || "-"}</td>
+        <td>${i.tipologia}</td>
+        <td>${i.platform_name}</td>
+        <td>${i.rules_version}</td>
+        <td>${badgeForStato(i.stato)}</td>
+        <td>${i.submitted_at ? i.submitted_at.slice(0, 16).replace("T", " ") : "-"}</td>
+        <td><button class="btn btn-sm" onclick="apriIstruttoria('${i.id}', '${i.protocol_number}')">Istruisci</button></td>
+      </tr>
+    `).join("");
+  }
+
+  function apriIstruttoria(id, proto) {
+    selectedIstanzaId = id;
+    document.getElementById("selectedProtoLabel").textContent = `${proto} (${id})`;
+    document.getElementById("istruttoriaPanel").style.display = "block";
+    document.getElementById("istruttoriaPanel").scrollIntoView({ behavior: "smooth" });
+  }
+
+  function scaricaAllegato() {
+    const allId = document.getElementById("downloadAllegatoId").value.trim();
+    if (!selectedIstanzaId || !allId) return;
+    window.open(`/api/istruttoria/istanze/${selectedIstanzaId}/allegati/${allId}/download`, "_blank");
+  }
+
+  async function salvaEsitoIstruttoria() {
+    if (!selectedIstanzaId) return;
+    const payload = {
+      esito: document.getElementById("esitoSelect").value,
+      note: document.getElementById("noteIstruttoriaInput").value.trim() || "Esito positivo verifiche istruttorie.",
+      durata_mesi_certificazione: parseInt(document.getElementById("durataMesiInput").value || "12", 10)
+    };
+
+    const res = await fetch(`/api/istruttoria/istanze/${selectedIstanzaId}/esito`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) return showBoAlert(data.detail || "Errore registrazione esito", "err");
+
+    showBoAlert(`Esito '${data.nuovo_stato}' registrato con successo. Eventi Outbox (ANAC_SYNC + PEC_NOTIFY) accodati.`, "ok");
+    document.getElementById("istruttoriaPanel").style.display = "none";
+    await loadKpi();
+    await loadIstanze();
+  }
+
+  checkOperator();
+  loadKpi();
+  loadIstanze();
+</script>
+</body>
+</html>
