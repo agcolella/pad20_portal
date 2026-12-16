@@ -466,36 +466,53 @@
     );
   }
 
-  function popolaDatiEsempioRT20() {
+function popolaDatiEsempioRT20() {
+    const rulesVersion = document.getElementById("rulesVersionInput").value;
+    const versioneStr = rulesVersion === "PAD_1.0_CAP_3" ? "v. 1.0" : "v. 2.0";
+
     const checklist = [
       { certification_class: "CLASSE_1", requirement_id: "C1.1", section: "Identità Digitale", description: "Autenticazione SPID/CIE", compliance_status: "SI" },
       { certification_class: "CLASSE_2", requirement_id: "C2.1", section: "Sicurezza", description: "Integrità e crittografia", compliance_status: "SI" },
       { certification_class: "CLASSE_3", requirement_id: "C3.1", section: "Interoperabilità PCP", description: "Conformità BDNCP", compliance_status: "SI" }
     ];
+
     const schede = [
-      ["A_1 - PL1", "PL1_1"], ["A_2 - AD1", "AD1_25"], ["A_3 - P1", "P1_16"],
-      ["A_4 - S1", "S1"], ["A_4 - S2", "S2"], ["A_4 - S3", "S3"], ["A_4 - A1", "A1_29"],
-      ["A_5 - SC", "SC1"], ["A_5 - IN", "I1"],
-      ["A_5 - MO", "M1"], ["A_5 - MO", "M1_40"], ["A_5 - MO", "M2"], ["A_5 - MO", "M2_40"],
-      ["A_5 - SA", "S10"], ["A_5 - SA", "S11"], ["A_5 - SA", "S12"], ["A_5 - SA", "S13"], ["A_5 - SA", "S14"],
-      ["A_5 - RI", "RI1"], ["A_5 - SO", "SO1"], ["A_5 - CO", "CO1"], ["A_5 - CO", "CO2"],
-      ["A_5 - AC", "AC1"], ["A_5 - PR", "PR1"], ["A_5 - R", "R1"], ["A_5 - F", "F1"]
+      // A_1 - Pianificazione
+      ["A_1 - PL1", "PL1_1"],
+      // A_2 - Affidamento
+      ["A_2 - AD1", "AD1_25"],
+      // A_3 - Pubblicazione
+      ["A_3 - P1", "P1_16"],
+      // A_4 - Aggiudicazione (S1, S2, S3 + almeno 1 tra A1/A2/A3)
+      ["A_4 - S1", "S1"],
+      ["A_4 - S2", "S2"],
+      ["A_4 - S3", "S3"],
+      ["A_4 - A1", "A1_29"],
+      // A_5 - Esecuzione (tutte le 8 famiglie e le 19 schede del PCP_CATALOG)
+      ["A_5 - SC", "SC1"],
+      ["A_5 - I", "I1"],
+      ["A_5 - M", "M1"], ["A_5 - M", "M1_40"], ["A_5 - M", "M2"], ["A_5 - M", "M2_40"], ["A_5 - M", "S4"],
+      ["A_5 - SA", "SA1"],
+      ["A_5 - RS", "RSU1"], ["A_5 - RS", "ES1"], ["A_5 - RS", "CS1"],
+      ["A_5 - SO", "SO1"], ["A_5 - SO", "RI1"], ["A_5 - SO", "SQ1"],
+      ["A_5 - AC", "AC1"], ["A_5 - AC", "IR1"],
+      ["A_5 - CO", "CO1"], ["A_5 - CO", "CO2"], ["A_5 - CO", "CL1"]
     ];
+
     const nowIso = new Date().toISOString().slice(0, 19) + "Z";
     const pcp = schede.map(([area, scheda]) => ({
       area_famiglia: area,
       scheda: scheda,
       esito: "OK",
-      versione: "v. 2.0",
+      versione: versioneStr,
       data_ora: nowIso,
       id_appalto: uuidv4()
     }));
 
     document.getElementById("checklistJsonInput").value = JSON.stringify(checklist, null, 2);
     document.getElementById("pcpTestsJsonInput").value = JSON.stringify(pcp, null, 2);
-    showAlert("Precompilati i requisiti Classi 1–3 e le 26 schede PCP ANAC (RT 2.0).", "info");
+    showAlert(`Precompilati i requisiti Classi 1–3 e le 26 schede PCP ANAC (${versioneStr}).`, "info");
   }
-
   async function validaSchedePcp() {
     const pcp = JSON.parse(document.getElementById("pcpTestsJsonInput").value || "[]");
     const res = await fetch("/api/pcp/validate", {
