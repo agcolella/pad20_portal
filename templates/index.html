@@ -513,6 +513,7 @@ function popolaDatiEsempioRT20() {
     document.getElementById("pcpTestsJsonInput").value = JSON.stringify(pcp, null, 2);
     showAlert(`Precompilati i requisiti Classi 1–3 e le 26 schede PCP ANAC (${versioneStr}).`, "info");
   }
+
   async function validaSchedePcp() {
     const pcp = JSON.parse(document.getElementById("pcpTestsJsonInput").value || "[]");
     const res = await fetch("/api/pcp/validate", {
