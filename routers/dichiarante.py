@@ -367,6 +367,20 @@ async def download_manifest_json(
     payload_sha256 = istanza.payload_sha256 or hashlib.sha256(canonicalize_jcs(manifest)).hexdigest()
 
     verification_bundle = {
+        "submission_metadata": {
+            "submission_id": str(istanza.id),
+            "protocol_number": istanza.protocol_number,
+            "rules_version": istanza.rules_version,
+            "platform_name": istanza.platform_name,
+            "platform_version": istanza.platform_version,
+            "status": istanza.stato,
+        },
+        "declarant_context": {
+            "subject": {
+                "fiscal_code": istanza.declarant_cf,
+                "role": istanza.declarant_role,
+            },
+        },
         "checklist_payload": manifest,
         "integrity_and_audit": {
             "submission_id": str(istanza.id),
@@ -375,6 +389,8 @@ async def download_manifest_json(
             "canonicalization": "RFC8785-JCS",
             "payload_sha256": payload_sha256,
             "pdfa_sha256": istanza.pdfa_sha256,
+            "pdf_summary_sha256": istanza.pdfa_sha256,
+            "pdfa_summary_sha256": istanza.pdfa_sha256,
             "submitted_at": istanza.submitted_at.isoformat() if istanza.submitted_at else None,
         },
     }
