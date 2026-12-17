@@ -55,6 +55,10 @@
     th { background: #f8fafc; color: var(--agid-dark); font-weight: 700; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; }
     .step-pill { display: inline-block; background: var(--agid-blue); color: #fff; width: 22px; height: 22px; text-align: center; border-radius: 50%; font-size: 0.8rem; line-height: 22px; margin-right: 6px; }
+    .chat-box { max-height: 280px; overflow-y: auto; background: #f8fafc; border: 1px solid var(--border); border-radius: 4px; padding: 12px; margin-bottom: 12px; }
+    .chat-msg { margin-bottom: 8px; padding: 8px 10px; border-radius: 4px; }
+    .chat-msg-bo { background: #e0f2fe; border-left: 3px solid #0066cc; }
+    .chat-msg-user { background: #fff; border-left: 3px solid #94a3b8; }
   </style>
 </head>
 <body>
@@ -117,6 +121,7 @@
     <button class="tab-btn active" onclick="switchTab('tab-istanza', this)">1. Nuova Istanza & Upload Allegati</button>
     <button class="tab-btn" onclick="switchTab('tab-opendata', this)">2. Albo Pubblico OpenData PAD</button>
     <button class="tab-btn" onclick="switchTab('tab-verify', this)">3. Verifica Integrità JSON / PDF-A</button>
+    <button class="tab-btn" onclick="switchTab('tab-mie-istanze', this)">4. Le Mie Istanze & Messaggi</button>
   </div>
 
   <!-- TAB 1: WORKFLOW DICHIARANTE -->
@@ -294,97 +299,57 @@
       <pre id="verifyOutput" class="mono" style="background:#f8fafc; padding:12px; border:1px solid var(--border); margin-top:12px; overflow:auto;"></pre>
     </div>
   </div>
+
+  <!-- TAB 4: LE MIE ISTANZE & MESSAGGI -->
+  <div id="tab-mie-istanze" class="tab-panel">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 style="margin:0; border:none;">Stato delle Mie Istanze di Certificazione</h2>
+        <button class="btn btn-secondary btn-sm" onclick="loadMieIstanze()">Aggiorna</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Protocollo</th>
+            <th>Piattaforma</th>
+            <th>Regime</th>
+            <th>Stato</th>
+            <th>Data Invio</th>
+            <th>Azioni</th>
+          </tr>
+        </thead>
+        <tbody id="mieIstanzeTableBody">
+          <tr><td colspan="6" style="color:var(--muted);">Effettua il login per visualizzare le tue istanze.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- BACHECA MESSAGGI -->
+    <div class="card" id="chatPanel" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 style="margin:0; border:none;">Comunicazioni con il Back-Office AgID — <span id="chatProtoLabel" class="mono"></span></h2>
+        <button class="btn btn-secondary btn-sm" onclick="refreshChat()">Aggiorna Messaggi</button>
+      </div>
+      <div id="chatMessages" class="chat-box"></div>
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="chatInput" placeholder="Scrivi un messaggio o un chiarimento all'istruttore..." onkeydown="if(event.key==='Enter') inviaMessaggio('chatInput')" />
+        <button class="btn" onclick="inviaMessaggio('chatInput')">Invia</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>
   let currentSession = null;
   let currentIstanzaId = null;
+  let chatIstanzaId = null;
 
   function showAlert(msg, type = "info") {
     const cls = type === "ok" ? "alert-ok" : (type === "err" ? "alert-err" : "alert-info");
-    document.getElementById("globalAlert").innerHTML = `<div class="alert ${cls}">${msg}</div>`;
-  }
-
-  function switchTab(tabId, btn) {
-    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-    document.getElementById(tabId).classList.add("active");
-    btn.classList.add("active");
-    if (tabId === "tab-opendata") loadOpenData();
-  }
-
-  async function refreshAuth() {
-    const res = await fetch("/api/auth/me");
-    const data = await res.json();
-    document.getElementById("oidcDemoBox").style.display = data.demo_mode ? "block" : "none";
-    document.getElementById("oidcProdBox").style.display = data.demo_mode ? "none" : "block";
-
-    const badge = document.getElementById("authStatusBadge");
-    const logoutBtn = document.getElementById("logoutBtn");
-    const boLink = document.getElementById("backofficeLink");
-    const orgSel = document.getElementById("orgSelect");
-
-    if (data.authenticated && data.session) {
-      currentSession = data.session;
-      const roles = currentSession.roles || [];
-      badge.className = "badge badge-ok";
-      badge.textContent = `${currentSession.given_name} ${currentSession.family_name} (${currentSession.fiscal_code}) — Ruoli: ${roles.join(", ")}`;
-      logoutBtn.style.display = "inline-block";
-
-      if (roles.some(r => ["ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO", "ADMIN_SISTEMA"].includes(r))) {
-        boLink.style.display = "inline-block";
-      }
-
-      orgSel.innerHTML = "";
-      (currentSession.organizzazione_ids || []).forEach(oid => {
-        const opt = document.createElement("option");
-        opt.value = oid;
-        opt.textContent = oid;
-        orgSel.appendChild(opt);
-      });
-      if ((currentSession.organizzazione_ids || []).length > 0) {
-        document.getElementById("orgUuidInput").value = currentSession.organizzazione_ids[0];
-      }
-    } else {
-      currentSession = null;
-      badge.className = "badge badge-warn";
-      badge.textContent = "Non autenticato";
-      logoutBtn.style.display = "none";
-      boLink.style.display = "none";
-    }
-  }
-
-  async function loginDemoAgid() {
-    const payload = {
-      eid_scheme: document.getElementById("demoScheme").value,
-      given_name: document.getElementById("demoGivenName").value,
-      family_name: document.getElementById("demoFamilyName").value,
-      fiscal_code: document.getElementById("demoFiscalCode").value.toUpperCase()
-    };
-    const res = await fetch("/api/auth/demo-session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json();
-    if (!res.ok) return showAlert(data.detail || "Errore login", "err");
-    showAlert("Autenticazione AgID Login completata con successo.", "ok");
-    await refreshAuth();
-  }
-
-  async function logoutAgid() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    showAlert("Sessione terminata.", "info");
-    await refreshAuth();
-  }
-
-  async function lookupOrg() {
-    const val = document.getElementById("orgUuidInput").value.trim();
-    if (!val) return;
-    const res = await fetch(`/api/dichiarante/anagrafica/lookup?cf_piva=${encodeURIComponent(val)}`);
+    document.getElementById("globalAlert").innerHTML = `<div class="alert ${cls}">${msg}</div>`; }  function switchTab(tabId, btn) { document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active")); document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active")); document.getElementById(tabId).classList.add("active"); btn.classList.add("active"); if (tabId === "tab-opendata") loadOpenData(); if (tabId === "tab-mie-istanze") loadMieIstanze(); }  async function refreshAuth() { const res = await fetch("/api/auth/me", { cache: "no-store" }); const data = await res.json(); document.getElementById("oidcDemoBox").style.display = data.demo_mode ? "block" : "none"; document.getElementById("oidcProdBox").style.display = data.demo_mode ? "none" : "block";  const badge = document.getElementById("authStatusBadge"); const logoutBtn = document.getElementById("logoutBtn"); const boLink = document.getElementById("backofficeLink"); const orgSel = document.getElementById("orgSelect");  if (data.authenticated && data.session) { currentSession = data.session; const roles = currentSession.roles \vert{}\vert{} []; badge.className = "badge badge-ok"; badge.textContent = `${currentSession.given_name} ${currentSession.family_name} (${currentSession.fiscal_code}) — Ruoli: ${roles.join(", ")}`; logoutBtn.style.display = "inline-block";  if (roles.some(r => ["ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO", "ADMIN_SISTEMA"].includes(r))) { boLink.style.display = "inline-block"; }  orgSel.innerHTML = ""; (currentSession.organizzazione_ids \vert{}\vert{} []).forEach(oid => { const opt = document.createElement("option"); opt.value = oid; opt.textContent = oid; orgSel.appendChild(opt); }); if ((currentSession.organizzazione_ids \vert{}\vert{} []).length > 0) { document.getElementById("orgUuidInput").value = currentSession.organizzazione_ids[0]; } } else { currentSession = null; badge.className = "badge badge-warn"; badge.textContent = "Non autenticato"; logoutBtn.style.display = "none"; boLink.style.display = "none"; } }  async function loginDemoAgid() { const payload = { eid_scheme: document.getElementById("demoScheme").value, given_name: document.getElementById("demoGivenName").value, family_name: document.getElementById("demoFamilyName").value, fiscal_code: document.getElementById("demoFiscalCode").value.toUpperCase() }; const res = await fetch("/api/auth/demo-session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }); const data = await res.json(); if (!res.ok) return showAlert(data.detail \vert{}\vert{} "Errore login", "err"); showAlert("Autenticazione AgID Login completata con successo.", "ok"); await refreshAuth(); }  async function logoutAgid() { await fetch("/api/auth/logout", { method: "POST" }); showAlert("Sessione terminata.", "info"); await refreshAuth(); }  async function lookupOrg() { const val = document.getElementById("orgUuidInput").value.trim(); if (!val) return; const res = await fetch(`/api/dichiarante/anagrafica/lookup?cf_piva=${encodeURIComponent(val)}`);
     const data = await res.json();
     if (data.found) {
-      showAlert(`Ente trovato su ${data.fonte}: ${data.denominazione} (PEC: ${data.pec})`, "ok");
+      showAlert(`Ente trovato su ${data.fonte}: ${data.denominazione} (PEC:${data.pec})`, "ok");
     } else {
       showAlert("Nessun ente trovato su IPA/InfoCamere per il codice inserito.", "warn");
     }
@@ -425,7 +390,7 @@
     currentIstanzaId = data.istanza_id;
     const badge = document.getElementById("activeIstanzaBadge");
     badge.style.display = "inline-block";
-    badge.textContent = `Istanza attiva: ${data.protocol_number} (ID: ${currentIstanzaId})`;
+    badge.textContent = `Istanza attiva: ${data.protocol_number} (ID:${currentIstanzaId})`;
     document.getElementById("allegatiTableBody").innerHTML = "";
     showAlert(`Bozza istanza creata: ${data.protocol_number}. Ora carica gli allegati firmati al Punto 2.`, "ok");
   }
@@ -444,7 +409,10 @@
       body: formData
     });
     const data = await res.json();
-    if (!res.ok) return showAlert(data.detail || "Errore caricamento allegato", "err");
+    if (!res.ok) {
+      const errMsg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
+      return showAlert(`Errore caricamento allegato (${res.status}):${errMsg}`, "err");
+    }
 
     const tbody = document.getElementById("allegatiTableBody");
     if (tbody.innerHTML.includes("Nessun allegato")) tbody.innerHTML = "";
@@ -466,7 +434,7 @@
     );
   }
 
-function popolaDatiEsempioRT20() {
+  function popolaDatiEsempioRT20() {
     const rulesVersion = document.getElementById("rulesVersionInput").value;
     const versioneStr = rulesVersion === "PAD_1.0_CAP_3" ? "v. 1.0" : "v. 2.0";
 
@@ -522,28 +490,9 @@ function popolaDatiEsempioRT20() {
       body: JSON.stringify({ rules_version: document.getElementById("rulesVersionInput").value, test_rows: pcp })
     });
     const data = await res.json();
-    document.getElementById("pcpValidationResult").innerHTML = `<pre class="mono" style="background:#f8fafc; padding:10px; border:1px solid var(--border);">${JSON.stringify(data, null, 2)}</pre>`;
-  }
-
-  async function verificaLivePdnd() {
-    if (!currentIstanzaId) return showAlert("Crea prima una bozza di istanza.", "err");
-    const res = await fetch(`/api/dichiarante/istanze/${currentIstanzaId}/verifica-pdnd`, { method: "POST" });
+    document.getElementById("pcpValidationResult").innerHTML = `<pre class="mono" style="background:#f8fafc; padding:10px; border:1px solid var(--border);">${JSON.stringify(data, null, 2)}</pre>`; }  async function verificaLivePdnd() { if (!currentIstanzaId) return showAlert("Crea prima una bozza di istanza.", "err"); const res = await fetch(`/api/dichiarante/istanze/${currentIstanzaId}/verifica-pdnd`, { method: "POST" });
     const data = await res.json();
-    document.getElementById("pcpValidationResult").innerHTML = `<pre class="mono" style="background:#f8fafc; padding:10px; border:1px solid var(--border);">${JSON.stringify(data, null, 2)}</pre>`;
-  }
-
-async function sottomettiIstanza() {
-    if (!currentIstanzaId) return showAlert("Crea prima una bozza di istanza al Punto 1.", "err");
-
-    let checklist = [], pcp = [];
-    try {
-      checklist = JSON.parse(document.getElementById("checklistJsonInput").value || "[]");
-      pcp = JSON.parse(document.getElementById("pcpTestsJsonInput").value || "[]");
-    } catch (e) {
-      return showAlert("Errore di sintassi JSON nella checklist o nelle schede PCP.", "err");
-    }
-
-    const res = await fetch(`/api/dichiarante/istanze/${currentIstanzaId}/sottometti`, {
+    document.getElementById("pcpValidationResult").innerHTML = `<pre class="mono" style="background:#f8fafc; padding:10px; border:1px solid var(--border);">${JSON.stringify(data, null, 2)}</pre>`; }  async function sottomettiIstanza() { if (!currentIstanzaId) return showAlert("Crea prima una bozza di istanza al Punto 1.", "err");  let checklist = [], pcp = []; try { checklist = JSON.parse(document.getElementById("checklistJsonInput").value \vert{}\vert{} "[]"); pcp = JSON.parse(document.getElementById("pcpTestsJsonInput").value \vert{}\vert{} "[]"); } catch (e) { return showAlert("Errore di sintassi JSON nella checklist o nelle schede PCP.", "err"); }  const res = await fetch(`/api/dichiarante/istanze/${currentIstanzaId}/sottometti`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -557,16 +506,17 @@ async function sottomettiIstanza() {
     document.getElementById("submitResultBox").innerHTML = `
       <div class="alert alert-ok">
         <strong>Istanza Protocollata con successo!</strong><br/>
-        Protocollo Portale: <b>${data.protocol_number}</b> | Protocollo Josh: <b>${data.josh_numero_protocollo || "In attesa"}</b><br/>
+        Protocollo Portale: <b>${data.protocol_number}</b> \vert{} Protocollo Josh: <b>${data.josh_numero_protocollo || "In attesa"}</b><br/>
         Stato: <b>${data.stato}</b> | SHA-256 PDF/A-2b: <span class="mono">${data.pdfa_sha256}</span>
         <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
           <a href="/api/dichiarante/istanze/${data.istanza_id}/manifest.json" class="btn btn-sm" style="text-decoration:none;">Scarica Manifest JSON (RFC 8785)</a>
           <a href="/api/dichiarante/istanze/${data.istanza_id}/pdfa" class="btn btn-secondary btn-sm" style="text-decoration:none;">Scarica Riepilogo PDF/A-2b</a>
         </div>
       </div>`;
-    showAlert("Sottomissione completata. L'istanza è ora disponibile nel Back-Office AgID.", "ok");
+    showAlert("Sottomissione completata. L'istanza è ora disponibile nel Back-Office AgID e nella tab '4. Le Mie Istanze & Messaggi'.", "ok");
   }
-async function loadOpenData() {
+
+  async function loadOpenData() {
     const res = await fetch("/api/opendata/registro", { cache: "no-store" });
     const data = await res.json();
     const tbody = document.getElementById("opendataTableBody");
@@ -576,30 +526,4 @@ async function loadOpenData() {
     }
     tbody.innerHTML = data.items.map(i => `
       <tr>
-        <td><b>${i.ente_denominazione || "-"}</b></td>
-        <td class="mono">${i.codice_fiscale_piva || "-"}</td>
-        <td>${i.piattaforma || "<i>(Non specificata)</i>"} ${i.versione ? `<span class="badge badge-info">v.${i.versione}</span>` : ""}</td>
-        <td>${i.tipologia}</td>
-        <td>${i.regime_tecnico}</td>
-        <td class="mono">${i.uuid_componente_anac || "-"}</td>
-        <td>${(i.data_scadenza_certificazione || "").slice(0, 10)}</td>
-      </tr>
-    `).join("");
-  }
-  async function verificaArtefatti() {
-    const jf = document.getElementById("verifyJsonFile").files[0];
-    if (!jf) return showAlert("Seleziona almeno il file JSON.", "err");
-    const fd = new FormData();
-    fd.append("json_file", jf);
-    const pf = document.getElementById("verifyPdfFile").files[0];
-    if (pf) fd.append("pdf_file", pf);
-
-    const res = await fetch("/api/verify", { method: "POST", body: fd });
-    const data = await res.json();
-    document.getElementById("verifyOutput").textContent = JSON.stringify(data, null, 2);
-  }
-
-  refreshAuth();
-</script>
-</body>
-</html>
+        <td><b>${i.ente_denomin

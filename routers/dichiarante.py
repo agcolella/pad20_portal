@@ -417,3 +417,97 @@ async def download_pdfa_riepilogo(
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="riepilogo_{istanza.protocol_number}.pdf"'},
     )
+
+@router.get("/istanze")
+async def lista_mie_istanze(
+    session: dict = Depends(require_roles("DICHIARANTE")),
+    db: AsyncSession = Depends(get_db),
+):
+    org_ids = session.get("organizzazione_ids") or []
+    stmt = (
+        select(IstanzaCertificazione)
+        .where(
+            (IstanzaCertificazione.declarant_cf == session["fiscal_code"])
+            | (IstanzaCertificazione.organizzazione_id.in_([uuid.UUID(o) for o in org_ids]))
+        )
+        .order_by(IstanzaCertificazione.created_at.desc())
+    )
+    res = await db.execute(stmt)
+    istanze = res.scalars().all()
+    return [
+        {
+            "id": str(i.id),
+            "protocol_number": i.protocol_number,
+            "josh_numero_protocollo": i.josh_numero_protocollo,
+            "platform_name": i.platform_name,
+            "platform_version": i.platform_version,
+            "rules_version": i.rules_version,
+            "stato": i.stato,
+            "note_istruttoria": getattr(i, "note_istruttoria", None),
+            "submitted_at": i.submitted_at.isoformat() if i.submitted_at else None,
+            "updated_at": i.updated_at.isoformat() if getattr(i, "updated_at", None) else None,
+        }
+        for i in istanze
+    ]
+
+from pydantic import BaseModel
+from sqlalchemy import text
+
+class MessaggioPayload(BaseModel):
+    testo: str
+
+@router.get("/istanze/{istanza_id}/messaggi")
+async def lista_messaggi_istanza(
+    istanza_id: uuid.UUID,
+    session: dict = Depends(require_roles("DICHIARANTE", "ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO", "ADMIN_SISTEMA")),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(
+        text("""
+            SELECT id, mittente_cf, mittente_ruolo, testo, created_at
+            FROM istanze_messaggi
+            WHERE istanza_id = :iid
+            ORDER BY created_at ASC
+        """),
+        {"iid": str(istanza_id)},
+    )
+    return [
+        {
+            "id": str(r.id),
+            "mittente_cf": r.mittente_cf,
+            "mittente_ruolo": r.mittente_ruolo,
+            "testo": r.testo,
+            "created_at": r.created_at.isoformat(),
+        }
+        for r in res.fetchall()
+    ]
+
+@router.post("/istanze/{istanza_id}/messaggi")
+async def invia_messaggio_istanza(
+    istanza_id: uuid.UUID,
+    payload: MessaggioPayload,
+    session: dict = Depends(require_roles("DICHIARANTE", "ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO", "ADMIN_SISTEMA")),
+    db: AsyncSession = Depends(get_db),
+):
+    testo_pulito = (payload.testo or "").strip()
+    if not testo_pulito:
+        raise HTTPException(status_code=422, detail="Il messaggio non può essere vuoto.")
+
+    roles = session.get("roles") or []
+    is_bo = any(r in roles for r in ["ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO", "ADMIN_SISTEMA"])
+    mittente_ruolo = "BACKOFFICE_AGID" if is_bo else "DICHIARANTE"
+
+    await db.execute(
+        text("""
+            INSERT INTO istanze_messaggi (istanza_id, mittente_cf, mittente_ruolo, testo)
+            VALUES (:iid, :cf, :ruolo, :testo)
+        """),
+        {
+            "iid": str(istanza_id),
+            "cf": session["fiscal_code"],
+            "ruolo": mittente_ruolo,
+            "testo": testo_pulito,
+        },
+    )
+    await db.commit()
+    return {"status": "sent", "mittente_ruolo": mittente_ruolo}

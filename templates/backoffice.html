@@ -48,6 +48,10 @@
     .alert-ok { background: #d1fae5; border-left: 4px solid var(--ok); color: #065f46; }
     .alert-err { background: #fee2e2; border-left: 4px solid var(--err); color: #991b1b; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; }
+    .chat-box { max-height: 240px; overflow-y: auto; background: #f8fafc; border: 1px solid var(--border); border-radius: 4px; padding: 12px; margin-bottom: 10px; }
+    .chat-msg { margin-bottom: 8px; padding: 8px 10px; border-radius: 4px; }
+    .chat-msg-bo { background: #e0f2fe; border-left: 3px solid #0066cc; }
+    .chat-msg-user { background: #fff; border-left: 3px solid #94a3b8; }
   </style>
 </head>
 <body>
@@ -76,8 +80,9 @@
       <div style="display:flex; gap:8px; align-items:center;">
         <label style="margin:0;">Filtra Stato:</label>
         <select id="statoFilter" style="width:auto;" onchange="loadIstanze()">
-          <option value="">Tutti gli stati</option>
-          <option value="PROTOCOLLATA" selected>PROTOCOLLATA (Da istruire)</option>
+          <option value="" selected>Tutti gli stati</option>
+          <option value="SOTTOMESSA">SOTTOMESSA (In attesa protocollo)</option>
+          <option value="PROTOCOLLATA">PROTOCOLLATA (Da istruire)</option>
           <option value="OK_REQ2">OK_REQ2 (Parere Tecnico Favorevole)</option>
           <option value="OK_REQ3">OK_REQ3 (Certificata Attiva)</option>
           <option value="RIFIUTATA">RIFIUTATA</option>
@@ -106,7 +111,7 @@
     </table>
   </div>
 
-  <!-- PANNELLO EMISSIONE ESITO ISTRUTTORIA -->
+  <!-- PANNELLO EMISSIONE ESITO ISTRUTTORIA E MESSAGGI -->
   <div class="card" id="istruttoriaPanel" style="display:none;">
     <h2>Emissione Esito Istruttoria / Provvedimento Finale — <span id="selectedProtoLabel" class="mono"></span></h2>
     <div class="grid-3">
@@ -134,9 +139,22 @@
       <label>Motivazione / Note Istruttorie (incluse nella PEC di notifica)</label>
       <textarea id="noteIstruttoriaInput" rows="3" placeholder="Es. Verifiche documentali e interoperabilità PCP ANAC superate con esito positivo."></textarea>
     </div>
-    <div style="margin-top:14px; display:flex; gap:10px;">
+    <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
       <button class="btn btn-success" onclick="salvaEsitoIstruttoria()">Registra Esito, Sincronizza ANAC e Invia PEC</button>
       <button class="btn btn-secondary" onclick="document.getElementById('istruttoriaPanel').style.display='none'">Chiudi</button>
+    </div>
+
+    <!-- SEZIONE COMUNICAZIONI CON IL DICHIARANTE -->
+    <div style="margin-top:20px; border-top:1px solid var(--border); padding-top:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 style="margin:0; border:none; font-size:0.98rem;">Comunicazioni con il Dichiarante</h2>
+        <button class="btn btn-secondary btn-sm" onclick="refreshBoChat()">Aggiorna Messaggi</button>
+      </div>
+      <div id="boChatMessages" class="chat-box"></div>
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="boChatInput" placeholder="Scrivi un messaggio o una richiesta di integrazione al dichiarante..." onkeydown="if(event.key==='Enter') inviaBoMessaggio()" />
+        <button class="btn" onclick="inviaBoMessaggio()">Invia Messaggio</button>
+      </div>
     </div>
   </div>
 </div>
@@ -149,7 +167,7 @@
   }
 
   async function checkOperator() {
-    const res = await fetch("/api/auth/me");
+    const res = await fetch("/api/auth/me", { cache: "no-store" });
     const data = await res.json();
     const badge = document.getElementById("operatorBadge");
     if (!data.authenticated || !data.session) {
@@ -163,11 +181,11 @@
   }
 
   async function loadKpi() {
-    const res = await fetch("/api/metrics/registro");
+    const res = await fetch("/api/metrics/registro", { cache: "no-store" });
     if (!res.ok) return;
     const data = await res.json();
     const stati = data.istanze_per_stato || {};
-    const keys = ["PROTOCOLLATA", "OK_REQ2", "OK_REQ3", "RIFIUTATA", "BOZZA"];
+    const keys = ["SOTTOMESSA", "PROTOCOLLATA", "OK_REQ2", "OK_REQ3", "RIFIUTATA", "BOZZA"];
     document.getElementById("kpiContainer").innerHTML = keys.map(k => `
       <div class="kpi-card">
         <div class="num">${stati[k] || 0}</div>
@@ -179,14 +197,14 @@
   function badgeForStato(stato) {
     if (stato === "OK_REQ3") return `<span class="badge badge-ok">${stato}</span>`;
     if (stato === "RIFIUTATA") return `<span class="badge badge-err">${stato}</span>`;
-    if (stato === "PROTOCOLLATA" || stato === "OK_REQ2") return `<span class="badge badge-info">${stato}</span>`;
+    if (stato === "PROTOCOLLATA" || stato === "OK_REQ2" || stato === "SOTTOMESSA") return `<span class="badge badge-info">${stato}</span>`;
     return `<span class="badge badge-warn">${stato}</span>`;
   }
 
   async function loadIstanze() {
     const stato = document.getElementById("statoFilter").value;
     const url = stato ? `/api/istruttoria/istanze?stato=${encodeURIComponent(stato)}` : "/api/istruttoria/istanze";
-    const res = await fetch(url);
+    const res = await fetch(url, { cache: "no-store" });
     const tbody = document.getElementById("istanzeTableBody");
 
     if (!res.ok) {
@@ -206,7 +224,7 @@
         <td class="mono"><b>${i.protocol_number}</b></td>
         <td class="mono">${i.josh_numero_protocollo || "-"}</td>
         <td>${i.tipologia}</td>
-        <td>${i.platform_name}</td>
+        <td>${i.platform_name || "-"}</td>
         <td>${i.rules_version}</td>
         <td>${badgeForStato(i.stato)}</td>
         <td>${i.submitted_at ? i.submitted_at.slice(0, 16).replace("T", " ") : "-"}</td>
@@ -215,11 +233,12 @@
     `).join("");
   }
 
-  function apriIstruttoria(id, proto) {
+  async function apriIstruttoria(id, proto) {
     selectedIstanzaId = id;
     document.getElementById("selectedProtoLabel").textContent = `${proto} (${id})`;
     document.getElementById("istruttoriaPanel").style.display = "block";
     document.getElementById("istruttoriaPanel").scrollIntoView({ behavior: "smooth" });
+    await refreshBoChat();
   }
 
   function scaricaAllegato() {
@@ -248,6 +267,48 @@
     document.getElementById("istruttoriaPanel").style.display = "none";
     await loadKpi();
     await loadIstanze();
+  }
+
+  async function refreshBoChat() {
+    if (!selectedIstanzaId) return;
+    const res = await fetch(`/api/dichiarante/istanze/${selectedIstanzaId}/messaggi`, { cache: "no-store" });
+    if (!res.ok) return;
+    const msgs = await res.json();
+    const box = document.getElementById("boChatMessages");
+    if (!msgs.length) {
+      box.innerHTML = `<div style="color:var(--muted); font-size:0.85rem;">Nessun messaggio ancora presente per questa istanza.</div>`;
+      return;
+    }
+    box.innerHTML = msgs.map(m => {
+      const isBo = m.mittente_ruolo === "BACKOFFICE_AGID";
+      return `
+        <div class="chat-msg ${isBo ? "chat-msg-bo" : "chat-msg-user"}">
+          <div style="font-size:0.75rem; color:var(--muted);">
+            <b>${isBo ? "Back-Office AgID" : "Dichiarante"}</b> (${m.mittente_cf}) — ${m.created_at.slice(0, 16).replace("T", " ")}
+          </div>
+          <div style="font-size:0.9rem; margin-top:2px;">${m.testo}</div>
+        </div>`;
+    }).join("");
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function inviaBoMessaggio() {
+    if (!selectedIstanzaId) return;
+    const input = document.getElementById("boChatInput");
+    const testo = input.value.trim();
+    if (!testo) return;
+    const res = await fetch(`/api/dichiarante/istanze/${selectedIstanzaId}/messaggi`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ testo })
+    });
+    if (res.ok) {
+      input.value = "";
+      await refreshBoChat();
+    } else {
+      const err = await res.json();
+      showBoAlert(err.detail || "Errore invio messaggio", "err");
+    }
   }
 
   checkOperator();
