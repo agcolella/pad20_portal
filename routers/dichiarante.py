@@ -212,9 +212,16 @@ async def sottometti_istanza_definitiva(
         raise HTTPException(status_code=404, detail="Istanza non trovata.")
 
     pcp_summary = validate_pcp_tests(istanza.pcp_tests, rules_version=istanza.rules_version)
-    if not pcp_summary.get("overall_passed"):
-        raise HTTPException(status_code=422, detail={"message": "Validazione regole PCP ANAC non superata.", "summary": pcp_summary})
-
+    pcp_ok = pcp_summary.get("valid_syntax") is True and pcp_summary.get("all_areas_certifiable") is True
+    if not pcp_ok:
+    raise HTTPException(
+        status_code=422,
+        detail={
+            "message": "Validazione regole PCP ANAC non superata.",
+            "summary": pcp_summary,
+        },
+    )
+        
     res_all = await db.execute(select(IstanzaAllegato).where(IstanzaAllegato.istanza_id == istanza.id))
     allegati = res_all.scalars().all()
     if not any(a.categoria == "ISTANZA_FIRMATA" and a.signature_valid for a in allegati):
