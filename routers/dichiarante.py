@@ -214,11 +214,12 @@ async def sottometti_istanza_definitiva(
     pcp_summary = validate_pcp_tests(istanza.pcp_tests, rules_version=istanza.rules_version)
     pcp_ok = pcp_summary.get("valid_syntax") is True and pcp_summary.get("all_areas_certifiable") is True
     if not pcp_ok:
-    raise HTTPException(
-        status_code=422,
-        detail={
-            "message": "Validazione regole PCP ANAC non superata.",
-            "summary": pcp_summary,
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "Validazione regole PCP ANAC non superata.",
+                "summary": pcp_summary,
+            },
         },
     )
         
