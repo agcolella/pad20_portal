@@ -363,12 +363,27 @@ async def download_manifest_json(
             for a in allegati
         ],
     }
+
+    payload_sha256 = istanza.payload_sha256 or hashlib.sha256(canonicalize_jcs(manifest)).hexdigest()
+
+    verification_bundle = {
+        "checklist_payload": manifest,
+        "integrity_and_audit": {
+            "submission_id": str(istanza.id),
+            "protocol_number": istanza.protocol_number,
+            "hash_algorithm": "SHA-256",
+            "canonicalization": "RFC8785-JCS",
+            "payload_sha256": payload_sha256,
+            "pdfa_sha256": istanza.pdfa_sha256,
+            "submitted_at": istanza.submitted_at.isoformat() if istanza.submitted_at else None,
+        },
+    }
+
     return Response(
-        content=canonicalize_jcs(manifest),
+        content=canonicalize_jcs(verification_bundle),
         media_type="application/json",
         headers={"Content-Disposition": f'attachment; filename="manifest_{istanza.protocol_number}.json"'},
     )
-
 
 @router.get("/istanze/{istanza_id}/pdfa")
 async def download_pdfa_riepilogo(
