@@ -532,9 +532,25 @@ function popolaDatiEsempioRT20() {
     document.getElementById("pcpValidationResult").innerHTML = `<pre class="mono" style="background:#f8fafc; padding:10px; border:1px solid var(--border);">${JSON.stringify(data, null, 2)}</pre>`;
   }
 
-  async function sottomettiIstanza() {
+async function sottomettiIstanza() {
     if (!currentIstanzaId) return showAlert("Crea prima una bozza di istanza al Punto 1.", "err");
-    const res = await fetch(`/api/dichiarante/istanze/${currentIstanzaId}/sottometti`, { method: "POST" });
+
+    let checklist = [], pcp = [];
+    try {
+      checklist = JSON.parse(document.getElementById("checklistJsonInput").value || "[]");
+      pcp = JSON.parse(document.getElementById("pcpTestsJsonInput").value || "[]");
+    } catch (e) {
+      return showAlert("Errore di sintassi JSON nella checklist o nelle schede PCP.", "err");
+    }
+
+    const res = await fetch(`/api/dichiarante/istanze/${currentIstanzaId}/sottometti`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        checklist_items: checklist,
+        pcp_tests: pcp
+      })
+    });
     const data = await res.json();
     if (!res.ok) return showAlert(JSON.stringify(data.detail), "err");
 
@@ -546,7 +562,6 @@ function popolaDatiEsempioRT20() {
       </div>`;
     showAlert("Sottomissione completata. L'istanza è ora disponibile nel Back-Office AgID.", "ok");
   }
-
 async function loadOpenData() {
     const res = await fetch("/api/opendata/registro", { cache: "no-store" });
     const data = await res.json();
