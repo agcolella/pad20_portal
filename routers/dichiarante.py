@@ -220,8 +220,7 @@ async def sottometti_istanza_definitiva(
                 "message": "Validazione regole PCP ANAC non superata.",
                 "summary": pcp_summary,
             },
-        },
-    )
+        )
         
     res_all = await db.execute(select(IstanzaAllegato).where(IstanzaAllegato.istanza_id == istanza.id))
     allegati = res_all.scalars().all()
