@@ -547,8 +547,8 @@ function popolaDatiEsempioRT20() {
     showAlert("Sottomissione completata. L'istanza è ora disponibile nel Back-Office AgID.", "ok");
   }
 
-  async function loadOpenData() {
-    const res = await fetch("/api/opendata/registro");
+async function loadOpenData() {
+    const res = await fetch("/api/opendata/registro", { cache: "no-store" });
     const data = await res.json();
     const tbody = document.getElementById("opendataTableBody");
     if (!data.items || data.items.length === 0) {
@@ -557,9 +557,9 @@ function popolaDatiEsempioRT20() {
     }
     tbody.innerHTML = data.items.map(i => `
       <tr>
-        <td><b>${i.ente_denominazione}</b></td>
-        <td class="mono">${i.codice_fiscale_piva}</td>
-        <td>${i.piattaforma} <span class="badge badge-info">v.${i.versione}</span></td>
+        <td><b>${i.ente_denominazione || "-"}</b></td>
+        <td class="mono">${i.codice_fiscale_piva || "-"}</td>
+        <td>${i.piattaforma || "<i>(Non specificata)</i>"} ${i.versione ? `<span class="badge badge-info">v.${i.versione}</span>` : ""}</td>
         <td>${i.tipologia}</td>
         <td>${i.regime_tecnico}</td>
         <td class="mono">${i.uuid_componente_anac || "-"}</td>
@@ -567,7 +567,6 @@ function popolaDatiEsempioRT20() {
       </tr>
     `).join("");
   }
-
   async function verificaArtefatti() {
     const jf = document.getElementById("verifyJsonFile").files[0];
     if (!jf) return showAlert("Seleziona almeno il file JSON.", "err");
