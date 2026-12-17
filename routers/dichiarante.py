@@ -1,7 +1,7 @@
 import hashlib
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Literal
+from typing import Any, Dict, List, Literal, Optional
 
 import magic
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
@@ -44,6 +44,9 @@ class CreateBozzaRequest(BaseModel):
     checklist_items: List[Dict[str, Any]] = []
     pcp_tests: List[Dict[str, Any]] = []
 
+class SottomettiPayload(BaseModel):
+    checklist_items: Optional[List[Dict[str, Any]]] = None
+    pcp_tests: Optional[List[Dict[str, Any]]] = None
 
 @router.get("/anagrafica/lookup")
 async def api_lookup_anagrafica(
@@ -199,6 +202,7 @@ async def precheck_pdnd_dichiarante(
 @router.post("/istanze/{istanza_id}/sottometti")
 async def sottometti_istanza_definitiva(
     istanza_id: uuid.UUID,
+    payload: Optional[SottomettiPayload] = None,
     session: dict = Depends(require_roles("DICHIARANTE")),
     db: AsyncSession = Depends(get_db),
 ):
@@ -210,6 +214,14 @@ async def sottometti_istanza_definitiva(
     istanza = res.scalar_one_or_none()
     if not istanza:
         raise HTTPException(status_code=404, detail="Istanza non trovata.")
+
+    # Aggiorna checklist e test PCP se inviati dal frontend in fase di sottomissione
+    if payload is not None:
+        if payload.checklist_items is not None:
+            istanza.checklist_items = payload.checklist_items
+        if payload.pcp_tests is not None:
+            istanza.pcp_tests = payload.pcp_tests
+        await db.flush()
 
     pcp_summary = validate_pcp_tests(istanza.pcp_tests, rules_version=istanza.rules_version)
     pcp_ok = pcp_summary.get("valid_syntax") is True and pcp_summary.get("all_areas_certifiable") is True
