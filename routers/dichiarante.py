@@ -388,9 +388,8 @@ async def download_manifest_json(
             "hash_algorithm": "SHA-256",
             "canonicalization": "RFC8785-JCS",
             "payload_sha256": payload_sha256,
+            "generated_pdfa_sha256": istanza.pdfa_sha256,
             "pdfa_sha256": istanza.pdfa_sha256,
-            "pdf_summary_sha256": istanza.pdfa_sha256,
-            "pdfa_summary_sha256": istanza.pdfa_sha256,
             "submitted_at": istanza.submitted_at.isoformat() if istanza.submitted_at else None,
         },
     }
