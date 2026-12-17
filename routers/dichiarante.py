@@ -20,6 +20,8 @@ from services.firma_digitale import verify_digital_signature
 from services.pcp_verifier import verifica_schede_pcp_su_pdnd
 from services.protocollo_josh import josh_service
 from services.storage_s3 import storage_service
+from fastapi.responses import Response
+import json
 
 router = APIRouter(prefix="/api/dichiarante", tags=["Portale Dichiarante"])
 settings = get_settings()
@@ -326,3 +328,62 @@ async def sottometti_istanza_definitiva(
         "pdfa_sha256": pdfa_sha256,
         "note": "Tutti gli allegati sono stati acquisiti e sigillati sul portale. Non inviare file via PEC.",
     }
+
+
+
+@router.get("/istanze/{istanza_id}/manifest.json")
+async def download_manifest_json(
+    istanza_id: uuid.UUID,
+    session: dict = Depends(require_roles("DICHIARANTE", "ISTRUTTORE_TECNICO", "DIRIGENTE_FIRMATARIO")),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(select(IstanzaCertificazione).where(IstanzaCertificazione.id == istanza_id))
+    istanza = res.scalar_one_or_none()
+    if not istanza:
+        raise HTTPException(status_code=404, detail="Istanza non trovata.")
+
+    res_all = await db.execute(select(IstanzaAllegato).where(IstanzaAllegato.istanza_id == istanza.id))
+    allegati = res_all.scalars().all()
+
+    manifest = {
+        "protocol_number": istanza.protocol_number,
+        "rules_version": istanza.rules_version,
+        "platform_name": istanza.platform_name,
+        "platform_version": istanza.platform_version,
+        "items": istanza.checklist_items,
+        "pcp_tests": istanza.pcp_tests,
+        "allegati_portale": [
+            {
+                "categoria": a.categoria,
+                "filename": a.original_filename,
+                "sha256": a.sha256,
+                "signature_format": a.signature_format,
+                "signer_cf": a.signer_cf,
+            }
+            for a in allegati
+        ],
+    }
+    return Response(
+        content=canonicalize_jcs(manifest),
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="manifest_{istanza.protocol_number}.json"'},
+    )
+
+
+@router.get("/istanze/{istanza_id}/pdfa")
+async def download_pdfa_riepilogo(
+    istanza_id: uuid.UUID,
+    session: dict = Depends(require_roles("DICHIARANTE", "ISTRUTTORE_TECNICO", "DIRIGENTE_FIRMATARIO")),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(select(IstanzaCertificazione).where(IstanzaCertificazione.id == istanza_id))
+    istanza = res.scalar_one_or_none()
+    if not istanza or not istanza.pdfa_s3_key:
+        raise HTTPException(status_code=404, detail="Riepilogo PDF/A-2b non ancora generato.")
+
+    pdfa_bytes = await storage_service.get_bytes(istanza.pdfa_s3_key)
+    return Response(
+        content=pdfa_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="riepilogo_{istanza.protocol_number}.pdf"'},
+    )
