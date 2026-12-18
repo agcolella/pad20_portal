@@ -1014,10 +1014,16 @@ DEMO_USERS = {
         "family_name": "Meloni",
         "roles": ["DICHIARANTE"],
         "organizzazione": {
+            "tipo": "PA",
             "denominazione": "Comune di Test (SPID)",
             "codice_fiscale_piva": "01234567890",
             "codice_ipa": "c_test01",
             "pec": "comune.test@pec.it",
+            "cf_rappresentante_legale": "RSSMRA80A01H501U",
+            "nome_rappresentante_legale": "Mario",
+            "cognome_rappresentante_legale": "Rossi",
+            "anagrafica_verificata": True,
+            "fonte_verifica": "DEMO_SEED",
         },
     },
     "BNCGNN85B02F205Z": {
@@ -1026,10 +1032,16 @@ DEMO_USERS = {
         "family_name": "Bianchi",
         "roles": ["DICHIARANTE"],
         "organizzazione": {
+            "tipo": "PA",
             "denominazione": "Regione Esempio (CIE)",
             "codice_fiscale_piva": "09876543210",
             "codice_ipa": "r_esemp02",
             "pec": "regione.esempio@pec.it",
+            "cf_rappresentante_legale": "BNCGNN85B02F205Z",
+            "nome_rappresentante_legale": "Giulia",
+            "cognome_rappresentante_legale": "Bianchi",
+            "anagrafica_verificata": True,
+            "fonte_verifica": "DEMO_SEED",
         },
     },
 }
