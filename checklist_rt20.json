@@ -1,0 +1,714 @@
+[
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.1",
+    "section": "[3.3.1.1]",
+    "description": "Accesso digitale alla piattaforma",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.1-1",
+    "section": "[3.3.1.1-1]",
+    "description": "La piattaforma deve consentire l’identificazione degli utenti tramite i meccanismi di identificazione elettronica SPID e CIE.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.1-2",
+    "section": "[3.3.1.1-2]",
+    "description": "La piattaforma deve consentire l’identificazione elettronica degli utenti anche tramite meccanismi aggiuntivi rispetto al requisito [3.3.1.1-1], in conformità alla normativa vigente. a) Per gli utenti europei e con riferimento a quanto previsto dal Regolamento eIDAS:",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.1-3",
+    "section": "[3.3.1.1-3]",
+    "description": "I meccanismi di autenticazione di cui al [3.3.1.1-2] lettera b) resi disponibili dalla piattaforma devono essere classificati dal Gestore secondo una propria valutazione, rispetto alle definizioni di livello di garanzia dello standard ISO/IEC 29115 limitatamente agli aspetti di autenticazione: a) LoA 2: Autenticazione a singolo fattore con protezione base contro attacchi comuni (es. utente/password con HTTPS, OTP via email)",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.1-4",
+    "section": "[3.3.1.1-4]",
+    "description": "La piattaforma deve garantire l’univocità del soggetto identificato indipendentemente dal meccanismo di identificazione elettronica utilizzato.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.1-5",
+    "section": "[3.3.1.1-5]",
+    "description": "L’identificazione elettronica dell'utente deve essere garantita al momento dell'accesso e rimane valida fino al termine della sessione di lavoro (es. eventuale integrazione con il sistema di single sign on dell’ente) fermo restando il rispetto dei requisiti di sicurezza.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.2",
+    "section": "[3.3.1.2]",
+    "description": "Registrazione, profilazione e delega",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.2-1",
+    "section": "[3.3.1.2-1]",
+    "description": "La piattaforma deve prevedere un sistema di profilazione che consenta di associare un profilo applicativo alle singole utenze delle rispettive organizzazioni: Stazione Appaltante, Operatore Economico",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.2-2",
+    "section": "[3.3.1.2-2]",
+    "description": "La piattaforma deve consentire di associare il livello di garanzia minimo richiesto alle singole funzioni applicative o a loro aggregazioni logiche.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.2-3",
+    "section": "[3.3.1.2-3]",
+    "description": "La piattaforma deve prevedere in relazione alla Stazione appaltante un profilo applicativo per il ruolo RUP, di cui all’articolo 15 del Codice, e dovrebbe rendere disponibili funzioni di creazione e revoca di ulteriori profili con specifiche deleghe in relazione alla gestione del ciclo di vita dei contratti e, in particolare, all’accesso del FVOE per la verifica dei requisiti dell’OE.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.2-4",
+    "section": "[3.3.1.2-4]",
+    "description": "La piattaforma deve prevedere, ove applicabili, profili applicativi per i ruoli di Direttore dell'esecuzione o Direttore dei Lavori, Punto ordinante, Punto istruttore, Presidente di Commissione, deve consentire di associare allo stesso utente ruoli diversi e può rendere disponibili funzioni di creazione e revoca di ulteriori profili applicativi.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.2-5",
+    "section": "[3.3.1.2-5]",
+    "description": "La piattaforma deve consentire all’Amministratore di Sistema (ADS) e può consentire al RUP o al suo delegato, di conoscere il dettaglio di ogni profilo",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.2-6",
+    "section": "[3.3.1.2-6]",
+    "description": "La piattaforma deve prevedere in relazione all’Operatore Economico un profilo applicativo per il ruolo di legale rappresentante o suo delegato e può rendere disponibili funzioni di creazione e revoca di ulteriori profili applicativi.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.2-7",
+    "section": "[3.3.1.2-7]",
+    "description": "La piattaforma deve prevedere il profilo applicativo di amministratore di sistema (ADS) della piattaforma e può rendere disponibili funzioni di creazione e revoca di ulteriori profili applicativi con specifiche funzioni amministrative individuate dal Gestore.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.3",
+    "section": "[3.3.1.3]",
+    "description": "Tracciabilità",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.3-1",
+    "section": "[3.3.1.3-1]",
+    "description": "La piattaforma deve gestire un Registro di sistema che garantisce la registrazione di ogni accesso (utente, profilo applicativo, IP di provenienza) e degli eventi significativi in relazione al ciclo di vita del contratto almeno nei casi in cui è richiesta la tracciatura in uno dei requisiti del presente allegato.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.3-2",
+    "section": "[3.3.1.3-2]",
+    "description": "Per ogni evento registrato nel Registro di sistema la piattaforma deve riportare data e ora, identificativo della PAD come riportato nel Registro delle piattaforme certificate e, ove disponibili nel contesto dell’evento, a. i dati identificativi del soggetto fisico o giuridico o del dispositivo che ha determinato l’evento, b. la singola operazione effettuata con le informazioni necessarie alla sua contestualizzazione (CIG, identificativo del contratto rilasciato dalla BDNCP, c. altre informazioni ritenute utili ai fini di tracciatura.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.3-3",
+    "section": "[3.3.1.3-3]",
+    "description": "La piattaforma deve garantire l’inalterabilità del Registro di sistema e la possibilità di verifica della sua integrità.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.3-4",
+    "section": "[3.3.1.3-4]",
+    "description": "La piattaforma deve produrre estratti del Registro di sistema con le informazioni raccolte per ogni singola procedura ed allegare tale estratto al relativo fascicolo di gara. La piattaforma deve realizzare estratti del",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.3-5",
+    "section": "[3.3.1.3-5]",
+    "description": "Le piattaforme devono mantenere integralmente per due anni il Registro di sistema, salvo la conservazione degli estratti di cui al requisito [3.3.1.3-4] che segue le regole di conservazione del fascicolo di gara ed eventuali ulteriori estensioni concordate con la SA e presenti nell’accordo contrattuale di cui al paragrafo 6.1 delle Regole tecniche.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.4",
+    "section": "[3.3.1.4]",
+    "description": "Comunicazioni digitali",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.4-1.1",
+    "section": "[3.3.1.4-1] La piattaforma deve gestire le comunicazioni e gli scambi di informazioni di cui al Codice, implementando un’area specifica di comunicazione tra SA e OE in relazione alla procedura.",
+    "description": "La piattaforma deve tracciare nel Registro di sistema ogni evento di invio e ricezione;",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_1",
+    "requirement_id": "3.3.1.4-1.2",
+    "section": "[3.3.1.4-1] La piattaforma deve gestire le comunicazioni e gli scambi di informazioni di cui al Codice, implementando un’area specifica di comunicazione tra SA e OE in relazione alla procedura.",
+    "description": "La piattaforma deve conservare nel fascicolo di gara ogni comunicazione.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.1.4-2",
+    "section": "[3.3.1.4-1] La piattaforma deve gestire le comunicazioni e gli scambi di informazioni di cui al Codice, implementando un’area specifica di comunicazione tra SA e OE in relazione alla procedura.",
+    "description": "La piattaforma deve consentire alle stazioni appaltanti di inserire nel fascicolo di gara eventuali comunicazioni tra OE e SA avvenute su canali di comunicazione diversi dalla piattaforma, tra cui la email e la posta certificata, tracciando l’operazione nel Registro di sistema.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.1.4-3",
+    "section": "[3.3.1.4-1] La piattaforma deve gestire le comunicazioni e gli scambi di informazioni di cui al Codice, implementando un’area specifica di comunicazione tra SA e OE in relazione alla procedura.",
+    "description": "La piattaforma deve dichiarare esplicitamente a tutti gli utenti coinvolti dove avvengono le comunicazioni che hanno rilevanza in relazione alla procedura e richiedere i consensi necessari.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.1.4-4",
+    "section": "[3.3.1.4-1] La piattaforma deve gestire le comunicazioni e gli scambi di informazioni di cui al Codice, implementando un’area specifica di comunicazione tra SA e OE in relazione alla procedura.",
+    "description": "La piattaforma può prevedere ulteriori meccanismi di notifica indicando in modo chiaro quale sia il canale che produce gli effetti di comunicazione.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.1-1.1",
+    "section": "[3.3.2.1-1] Redazione o acquisizione degli atti in formato nativo digitale",
+    "description": "La piattaforma deve garantire la “redazione” o “acquisizione degli atti” in formato nativo digitale in tutte le attività del ciclo di vita del contratto nel rispetto del paragrafo 2.1.1 (Formazione del documento informatico) delle Linee Guida sulla formazione, gestione e conservazione dei documenti informatici [LG_DOC_INF], dell’allegato 2 di tali linee guida in relazione ai formati e dell’allegato 5 relativamente ai metadati. Nel caso di “redazione” di atti in formato nativo digitale la piattaforma deve generare documenti strutturati a partire dai dati acquisiti. Nel caso di “acquisizione di atti” in formato nativo digitale generati al di fuori della piattaforma, la stessa deve acquisire i metadati caratterizzanti l’atto in modalità automatica. Per tali atti si intende quelli",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.1-1.2",
+    "section": "[3.3.2.1-1] Redazione o acquisizione degli atti in formato nativo digitale",
+    "description": "Per ogni atto redatto o acquisito con le modalità indicate nel requisito [3.3.2.1-1.1], la piattaforma deve effettuare una registrazione sul Registro di sistema conformemente a quanto previsto nel [3.3.2.5-8].",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.1-1.3",
+    "section": "[3.3.2.1-1] Redazione o acquisizione degli atti in formato nativo digitale",
+    "description": "Per ogni atto redatto o acquisito con le modalità indicate nel requisito [3.3.2.1 - 1.1], la piattaforma deve rendere disponibile un servizio pubblico, privo di autenticazione, che consenta di attestare se un documento è stato oggetto di trattamento da parte della PAD. Il servizio si deve basare unicamente sull’impronta del documento sottoposto a verifica.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.1-2",
+    "section": "[3.3.2.1-1] Redazione o acquisizione degli atti in formato nativo digitale",
+    "description": "La piattaforma deve dichiarare all’utente le dimensioni massime e i formati acquisibili dei file.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.1-3",
+    "section": "[3.3.2.1-1] Redazione o acquisizione degli atti in formato nativo digitale",
+    "description": "La piattaforma può indicare limitazioni di formato per ragioni di sicurezza, ad esempio in relazione ai codici eseguibili.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.1-4",
+    "section": "[3.3.2.1-1] Redazione o acquisizione degli atti in formato nativo digitale",
+    "description": "La piattaforma deve consentire l’acquisizione di documenti con firma o sigillo elettronico. Il mancato riconoscimento di una specifica forma di firma o sigillo non deve impedire l’acquisizione del documento.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.1-5",
+    "section": "[3.3.2.1-1] Redazione o acquisizione degli atti in formato nativo digitale",
+    "description": "La piattaforma deve specificare per quali formati, nell’ambito del rispetto del requisito [3.3.2.1-4], effettua la validazione di firme e sigilli elettronici.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.1-6",
+    "section": "[3.3.2.1-1] Redazione o acquisizione degli atti in formato nativo digitale",
+    "description": "La piattaforma deve fornire indicazioni chiare sul motivo in caso di mancata accettazione dell’acquisizione di un documento (es. superamento limite dimensionale, errore di validazione della firma, ecc.).",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.1-7",
+    "section": "[3.3.2.1-1] Redazione o acquisizione degli atti in formato nativo digitale",
+    "description": "La piattaforma può rendere disponibili interfacce API con cui scambiare i dati, al fine dell’acquisizione dei documenti fermo restando il rispetto dei requisiti di accesso [3.3.1.1] e profilazione [3.3.1.2]",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.2",
+    "section": "[3.3.2.1-1] Redazione o acquisizione degli atti in formato nativo digitale",
+    "description": "Accesso elettronico alla documentazione di gara",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.2-1",
+    "section": "[3.3.2.1-1] Redazione o acquisizione degli atti in formato nativo digitale",
+    "description": "La piattaforma deve rendere disponibili dati e informazioni che raccoglie o genera nelle varie attività del ciclo di vita della gara nel rispetto dei vincoli prestabiliti dal Codice.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.2-2.1",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "identificare il soggetto che richiede l’accesso, nel rispetto del requisito [3.3.1.1] Accesso digitale alla piattaforma;",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.2-2.2",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "associare eventuali profili applicativi e deleghe validi per tale soggetto al momento dell’accesso, nel rispetto del requisito [3.3.1.2] Registrazione, profilazione e delega;",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.2-2.3",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "verificare i diritti di accesso in relazione ai profili/deleghe validi e alla attività che il soggetto può",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.2-2.4",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "tracciare tutti gli accessi, nel rispetto del requisito [3.3.1.3] Tracciabilità.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.2-3",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "Nel caso di oscuramento di parti dell’offerta ai sensi dell’articolo 36 del Codice, la piattaforma deve gestire il collegamento coi documenti non oscurati ed i diritti di accesso corrispondenti.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.3",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "Presentazione del DGUE in formato digitale",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.3-1",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "La piattaforma deve garantire la redazione o acquisizione del DGUE di cui al Regolamento di esecuzione (UE) 2016/7 secondo il formato definito nelle “Specifiche tecniche per la definizione del DGUE elettronico italiano “eDGUE-IT” pubblicate su GitHub di AGID( GitHub - AgID/eDGUE-IT: eDGUE-IT)",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.4",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "Presentazione delle offerte",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.4-1",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "La piattaforma deve fornire all’OE schemi e moduli per la formazione dell’offerta o funzioni di acquisizione dei documenti dell’offerta.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.4-2",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "La piattaforma può rendere disponibili interfacce API per l’acquisizione della documentazione dell’offerta in aggiunta a quanto previsto al requisito [3.3.2.4-1] fermo restando il rispetto dei requisiti di accesso [3.3.1.1] e profilazione [3.3.1.2].",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.4-3",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "La piattaforma deve fornire funzioni di tracciatura relativamente all’istante di acquisizione.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.4-4",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "La piattaforma deve rendere riservato (non leggibile) il contenuto dei documenti che compongono l’offerta impedendo la leggibilità del contenuto a chiunque, fino al giorno fissato per l’apertura delle offerte.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.4-5",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "La piattaforma deve consentire l’acquisizione di integrazioni o rettifiche dell’offerta, nei casi previsti dal Codice.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.4-6",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "La piattaforma deve consentire di raggruppare la documentazione che compone l’offerta in insiemi logici, denominati Buste, e deve gestire almeno Buste con i documenti che costituiscono l’offerta tecnica, l’offerta economica e la documentazione amministrativa.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.4-7",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "La piattaforma deve consentire di procedere separatamente all’apertura delle Buste della documentazione amministrativa, dell’offerta tecnica e dell’offerta economica.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.4-8",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "La piattaforma deve consentire di associare al soggetto formalmente autorizzato all’apertura delle Buste il profilo applicativo che abilita tale funzione.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.4-9",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "Dopo l’apertura di ciascuna Busta, la piattaforma deve consentire l’accesso al contenuto della Busta stessa solo ai soggetti formalmente autorizzati.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.4-10",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "La piattaforma deve tracciare nel Registro di sistema:",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.4-10.1",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "l’assegnazione e la revoca dei profili applicativi che consentono l’apertura delle Buste;",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.4-10.2",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "l’assegnazione e la revoca dei profili applicativi che consentono la possibilità di accedere al contenuto di ogni Busta dopo la sua apertura con l’indicazione del soggetto cui il profilo si riferisce;",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.4-10.3",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "l’evento di apertura di ogni Busta ed ogni evento di accesso al relativo contenuto con l’indicazione del soggetto cui tali eventi si riferiscono.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.4-11",
+    "section": "[3.3.2.2-2] La piattaforma, prima di autorizzare l’accesso a dati ed informazioni relativamente alla documentazione di gara, deve effettuare i seguenti controlli:",
+    "description": "La piattaforma deve consentire di rendere distinguibili tra loro i soggetti che hanno rispettivamente il diritto di apertura delle «Buste» ed accesso al relativo contenuto e il diritto di gestione/trattamento del Registro di sistema, fermo restando il requisito di immodificabilità del Registro di sistema.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.5-1",
+    "section": "[3.3.2.5] Apertura e conservazione del fascicolo di gara in modalità digitale",
+    "description": "La piattaforma deve predisporre le informazioni necessarie per la conservazione a norma del fascicolo di gara secondo le Linee Guida sulla formazione, gestione e conservazione dei documenti informatici e i relativi allegati.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.5-2",
+    "section": "[3.3.2.5] Apertura e conservazione del fascicolo di gara in modalità digitale",
+    "description": "La piattaforma deve predisporre i metadati obbligatori per ogni documento trattato e per il fascicolo di gara in conformità con l’allegato 5 «Metadati» delle Linee Guida sulla formazione, gestione e conservazione dei documenti informatici [LG_DOC_INF] e fornisce alla Stazione appaltante la documentazione necessaria per la redazione o",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.5-3.1",
+    "section": "[3.3.2.5-3] Per consentire alla Stazione Appaltante di identificare correttamente i documenti e le aggregazioni coerentemente col proprio piano di organizzazione delle aggregazioni documentali, la piattaforma deve generare per ogni documento l’elemento IdDoc e acquisire i codici univoci d’identificazione relativi al fascicolo di gara, ottenuti tramite l’interazione coi servizi infrastrutturali di cui al requisito [3.3.3.1], in particolare [3.3.3.2-1], che costituiscono identificatori persistenti ai sensi delle Linee Guida di cui al requisito [3.3.2.5-1]:",
+    "description": "idAppalto",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.5-3.2",
+    "section": "[3.3.2.5-3] Per consentire alla Stazione Appaltante di identificare correttamente i documenti e le aggregazioni coerentemente col proprio piano di organizzazione delle aggregazioni documentali, la piattaforma deve generare per ogni documento l’elemento IdDoc e acquisire i codici univoci d’identificazione relativi al fascicolo di gara, ottenuti tramite l’interazione coi servizi infrastrutturali di cui al requisito [3.3.3.1], in particolare [3.3.3.2-1], che costituiscono identificatori persistenti ai sensi delle Linee Guida di cui al requisito [3.3.2.5-1]:",
+    "description": "CIG",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.5-4",
+    "section": "[3.3.2.5-3] Per consentire alla Stazione Appaltante di identificare correttamente i documenti e le aggregazioni coerentemente col proprio piano di organizzazione delle aggregazioni documentali, la piattaforma deve generare per ogni documento l’elemento IdDoc e acquisire i codici univoci d’identificazione relativi al fascicolo di gara, ottenuti tramite l’interazione coi servizi infrastrutturali di cui al requisito [3.3.3.1], in particolare [3.3.3.2-1], che costituiscono identificatori persistenti ai sensi delle Linee Guida di cui al requisito [3.3.2.5-1]:",
+    "description": "La piattaforma deve consentire la generazione, la visualizzazione e l’esportazione del Fascicolo e dei",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.5-5",
+    "section": "[3.3.2.5-3] Per consentire alla Stazione Appaltante di identificare correttamente i documenti e le aggregazioni coerentemente col proprio piano di organizzazione delle aggregazioni documentali, la piattaforma deve generare per ogni documento l’elemento IdDoc e acquisire i codici univoci d’identificazione relativi al fascicolo di gara, ottenuti tramite l’interazione coi servizi infrastrutturali di cui al requisito [3.3.3.1], in particolare [3.3.3.2-1], che costituiscono identificatori persistenti ai sensi delle Linee Guida di cui al requisito [3.3.2.5-1]:",
+    "description": "La piattaforma deve consentire l’inserimento e l’estrazione nel fascicolo di documenti o insiemi di documenti che sono stati formati esternamente alla piattaforma (vedere anche [3.3.2.1-1.1] e [3.3.2.1-1.2]).",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.5-6",
+    "section": "[3.3.2.5-3] Per consentire alla Stazione Appaltante di identificare correttamente i documenti e le aggregazioni coerentemente col proprio piano di organizzazione delle aggregazioni documentali, la piattaforma deve generare per ogni documento l’elemento IdDoc e acquisire i codici univoci d’identificazione relativi al fascicolo di gara, ottenuti tramite l’interazione coi servizi infrastrutturali di cui al requisito [3.3.3.1], in particolare [3.3.3.2-1], che costituiscono identificatori persistenti ai sensi delle Linee Guida di cui al requisito [3.3.2.5-1]:",
+    "description": "La piattaforma può rendere disponibili interfacce API per le funzioni previste ai requisiti [3.3.2.5-4], ferme restando le limitazioni ivi indicate e il rispetto dei requisiti di accesso [3.3.1.1] e profilazione [3.3.1.2].",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.5-7",
+    "section": "[3.3.2.5-3] Per consentire alla Stazione Appaltante di identificare correttamente i documenti e le aggregazioni coerentemente col proprio piano di organizzazione delle aggregazioni documentali, la piattaforma deve generare per ogni documento l’elemento IdDoc e acquisire i codici univoci d’identificazione relativi al fascicolo di gara, ottenuti tramite l’interazione coi servizi infrastrutturali di cui al requisito [3.3.3.1], in particolare [3.3.3.2-1], che costituiscono identificatori persistenti ai sensi delle Linee Guida di cui al requisito [3.3.2.5-1]:",
+    "description": "La piattaforma deve consentire la cancellazione del fascicolo di gara a seguito di richiesta del RUP. Tale funzione deve prevedere un meccanismo di controllo forte. Esempio: la conferma sia da parte del RUP che dell’ADS",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.5-8",
+    "section": "[3.3.2.5-3] Per consentire alla Stazione Appaltante di identificare correttamente i documenti e le aggregazioni coerentemente col proprio piano di organizzazione delle aggregazioni documentali, la piattaforma deve generare per ogni documento l’elemento IdDoc e acquisire i codici univoci d’identificazione relativi al fascicolo di gara, ottenuti tramite l’interazione coi servizi infrastrutturali di cui al requisito [3.3.3.1], in particolare [3.3.3.2-1], che costituiscono identificatori persistenti ai sensi delle Linee Guida di cui al requisito [3.3.2.5-1]:",
+    "description": "Gli eventi di cui ai punti [3.3.2.5-3], [3.3.2.5-4], [3.3.2.5-5], [3.3.2.5-6] e [3.3.2.5-7] devono essere tracciati nel Registro di sistema che deve includere gli elementi di identificazione per il documento o il",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.5-9",
+    "section": "[3.3.2.5-3] Per consentire alla Stazione Appaltante di identificare correttamente i documenti e le aggregazioni coerentemente col proprio piano di organizzazione delle aggregazioni documentali, la piattaforma deve generare per ogni documento l’elemento IdDoc e acquisire i codici univoci d’identificazione relativi al fascicolo di gara, ottenuti tramite l’interazione coi servizi infrastrutturali di cui al requisito [3.3.3.1], in particolare [3.3.3.2-1], che costituiscono identificatori persistenti ai sensi delle Linee Guida di cui al requisito [3.3.2.5-1]:",
+    "description": "Il Registro di sistema deve essere conservato a norma almeno ogni 24 ore anche al fine di garantire l’opponibilità verso terzi",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.6",
+    "section": "[3.3.2.5-3] Per consentire alla Stazione Appaltante di identificare correttamente i documenti e le aggregazioni coerentemente col proprio piano di organizzazione delle aggregazioni documentali, la piattaforma deve generare per ogni documento l’elemento IdDoc e acquisire i codici univoci d’identificazione relativi al fascicolo di gara, ottenuti tramite l’interazione coi servizi infrastrutturali di cui al requisito [3.3.3.1], in particolare [3.3.3.2-1], che costituiscono identificatori persistenti ai sensi delle Linee Guida di cui al requisito [3.3.2.5-1]:",
+    "description": "Rispetto del principio del once only",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.6-1",
+    "section": "[3.3.2.5-3] Per consentire alla Stazione Appaltante di identificare correttamente i documenti e le aggregazioni coerentemente col proprio piano di organizzazione delle aggregazioni documentali, la piattaforma deve generare per ogni documento l’elemento IdDoc e acquisire i codici univoci d’identificazione relativi al fascicolo di gara, ottenuti tramite l’interazione coi servizi infrastrutturali di cui al requisito [3.3.3.1], in particolare [3.3.3.2-1], che costituiscono identificatori persistenti ai sensi delle Linee Guida di cui al requisito [3.3.2.5-1]:",
+    "description": "La piattaforma non può chiedere all’utente l’inserimento manuale di dati e informazioni ricavabili in modalità automatica da atti acquisiti in formato nativo digitale",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.6-2",
+    "section": "[3.3.2.5-3] Per consentire alla Stazione Appaltante di identificare correttamente i documenti e le aggregazioni coerentemente col proprio piano di organizzazione delle aggregazioni documentali, la piattaforma deve generare per ogni documento l’elemento IdDoc e acquisire i codici univoci d’identificazione relativi al fascicolo di gara, ottenuti tramite l’interazione coi servizi infrastrutturali di cui al requisito [3.3.3.1], in particolare [3.3.3.2-1], che costituiscono identificatori persistenti ai sensi delle Linee Guida di cui al requisito [3.3.2.5-1]:",
+    "description": "La piattaforma non può chiedere all’utente, in momenti diversi del ciclo di vita del contratto che gestisce, l’inserimento della medesima informazione e in ogni caso non può consentire di valorizzare la medesima informazione in maniera diversa nel corso del ciclo di vita del contratto",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.7-1",
+    "section": "[3.3.2.7] La piattaforma deve rispettare i termini per la pubblicità legale di bandi e avvisi sopra e sotto soglia comunitaria",
+    "description": "La piattaforma deve operare in conformità alle disposizioni degli art. 84 e 85 del D.Lgs. 36/2023 e alla delibera ANAC n. 263 del 20 giugno 2023",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.7-2",
+    "section": "[3.3.2.7] La piattaforma deve rispettare i termini per la pubblicità legale di bandi e avvisi sopra e sotto soglia comunitaria",
+    "description": "La piattaforma deve attendere l’esito positivo della pubblicazione sulla piattaforma di pubblicità a valore legale (PVL) dell’ANAC per procedere con la pubblicazione in piattaforma dell’iniziativa",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.7-3",
+    "section": "[3.3.2.7] La piattaforma deve rispettare i termini per la pubblicità legale di bandi e avvisi sopra e sotto soglia comunitaria",
+    "description": "La piattaforma deve garantire la disponibilità del collegamento ipertestuale, indicato nell’avviso o nell’invito, presso il quale sono accessibili i documenti di gara di cui all’art. 88 comma 1 del D.Lgs. 36/2023. La pagina cui il collegamento si riferisce deve riportare, per ciascun documento ivi pubblicato, la data di pubblicazione. La piattaforma deve scrivere nel Registro di sistema, per ciascun documento, della data di pubblicazione e della relativa impronta. Il collegamento ipertestuale deve essere generato dalla piattaforma all’atto della pubblicazione, deve essere relativo alla specifica iniziativa e mantenuto disponibile nel tempo anche per le finalità del D.lgs. 33/2013.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.7-4",
+    "section": "[3.3.2.7] La piattaforma deve rispettare i termini per la pubblicità legale di bandi e avvisi sopra e sotto soglia comunitaria",
+    "description": "La piattaforma deve rispettare il requisito [3.3.2.7-3] per tutte le fasi del ciclo di vita del contratto da questa gestite, laddove è richiesta l’accessibilità di documenti tramite collegamento ipertestuale e, in particolare: - per la documentazione inerente le modifiche contrattuali e le varianti come disciplinato dal Comunicato del Presidente ANAC del 30 gennaio 2025 - per la documentazione inerente gli affidamenti eseguiti tramite procedure di somma urgenza e protezione civile, ai sensi dell’articolo 140 del Codice, con le modalità stabilite con Comunicato del Presidente ANAC del 19 settembre 2023",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.8",
+    "section": "[3.3.2.7] La piattaforma deve rispettare i termini per la pubblicità legale di bandi e avvisi sopra e sotto soglia comunitaria",
+    "description": "Informazione ai candidati e agli offerenti",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_2",
+    "requirement_id": "3.3.2.8-1",
+    "section": "[3.3.2.7] La piattaforma deve rispettare i termini per la pubblicità legale di bandi e avvisi sopra e sotto soglia comunitaria",
+    "description": "La piattaforma deve supportare tutte le comunicazioni digitali ai candidati e agli offerenti nei modi e nei tempi stabiliti dall’art. 90 del D.Lgs. 36/2023",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_3",
+    "requirement_id": "3.3.3.1-1",
+    "section": "[3.3.3.1] La PAD deve essere conforme al modello di interoperabilità delle pubbliche amministrazioni (MoDI) specificato nell’Allegato 1, paragrafo 4.",
+    "description": "La PAD deve identificare la persona fisica che effettua operazioni sulla piattaforma che comportano l’utilizzo di e-service ANAC. L’identificazione deve avvenire tramite SPID o CIE, o altro mezzo di identificazione elettronica rilasciato nell’ambito di un regime di identificazione elettronica compreso nell’elenco pubblicato dalla Commissione a norma dell’articolo 9 del Regolamento [eIDAS].",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_3",
+    "requirement_id": "3.3.3.1-2",
+    "section": "[3.3.3.1] La PAD deve essere conforme al modello di interoperabilità delle pubbliche amministrazioni (MoDI) specificato nell’Allegato 1, paragrafo 4.",
+    "description": "La PAD deve effettuare le richieste agli e-service ANAC applicando i pattern previsti nelle \"Linee guida sull’interoperabilità tecnica delle Pubbliche Amministrazioni\" [LG_INTER_TEC], al fine di indicare almeno l'utente che sta eseguendo operazioni sulla piattaforma e il livello di garanzia associato",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_3",
+    "requirement_id": "3.3.3.1-3",
+    "section": "[3.3.3.1] La PAD deve essere conforme al modello di interoperabilità delle pubbliche amministrazioni (MoDI) specificato nell’Allegato 1, paragrafo 4.",
+    "description": "Se l’e-service ANAC richiamato restituisce, per una specifica operazione, l’evidenza dell'esigenza di un livello di garanzia più elevato di quello dichiarato dalla PAD in relazione all’utente che sta operando, la PAD deve provvedere alla ri-identificazione dell’utente assicurando per la nuova identificazione un livello di garanzia almeno equivalente a quello previsto per autorizzare l’operazione in conformità con il “Modello di interoperabilità” di cui all’Allegato 1.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_3",
+    "requirement_id": "3.3.3.2-1",
+    "section": "[3.3.3.2] La PAD deve interagire con gli e-service ANAC richiamati tramite la PDND",
+    "description": "Nelle attività di pianificazione e pubblicazione la PAD deve creare l’istanza ed acquisire i relativi codici identificativi ad essa associati;",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_3",
+    "requirement_id": "3.3.3.2-2",
+    "section": "[3.3.3.2] La PAD deve interagire con gli e-service ANAC richiamati tramite la PDND",
+    "description": "La PAD deve garantire la trasmissione dei dati e documenti necessari per l’aggiornamento della BDNCP (articolo 22, comma 2, lettera b) del Codice);",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_3",
+    "requirement_id": "3.3.3.2-3",
+    "section": "[3.3.3.2] La PAD deve interagire con gli e-service ANAC richiamati tramite la PDND",
+    "description": "La PAD deve garantire l’interoperabilità con il FVOE (articolo 22, comma 2, lettera d) del Codice) gestendo la richiesta ed il recupero dei documenti necessari per le verifiche da parte della SA, per le fasi di Affidamento ed Esecuzione",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_3",
+    "requirement_id": "3.3.3.2-4",
+    "section": "[3.3.3.2] La PAD deve interagire con gli e-service ANAC richiamati tramite la PDND",
+    "description": "La PAD deve supportare tutte le tipologie di certificazione messe a disposizione dagli enti certificanti, per il tramite degli e-service ANAC, come documentate nell’apposita sezione del GitHub ANAC della documentazione.",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_3",
+    "requirement_id": "3.3.3.3-5",
+    "section": "[3.3.3.2] La PAD deve interagire con gli e-service ANAC richiamati tramite la PDND",
+    "description": "Nelle attività di pubblicazione, aggiudicazione/affidamento ed esecuzione, la PAD deve gestire l’invio delle informazioni e della relativa documentazione a supporto del Controllo tecnico, contabile e amministrativo dei contratti in fase di esecuzione e gestione delle garanzie (articolo 22, comma 2, lettera g) del Codice).",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_3",
+    "requirement_id": "3.3.3.3",
+    "section": "[3.3.3.2] La PAD deve interagire con gli e-service ANAC richiamati tramite la PDND",
+    "description": "La PAD deve gestire degli errori",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_3",
+    "requirement_id": "3.3.3.3-1",
+    "section": "[3.3.3.2] La PAD deve interagire con gli e-service ANAC richiamati tramite la PDND",
+    "description": "La piattaforma deve garantire la corretta gestione degli errori mettendo a disposizione dell’utente la messaggistica più idonea a comprendere la tipologia",
+    "compliance_status": "SI",
+    "motivazione": ""
+  },
+  {
+    "certification_class": "CLASSE_3",
+    "requirement_id": "3.3.3.3-2",
+    "section": "[3.3.3.2] La PAD deve interagire con gli e-service ANAC richiamati tramite la PDND",
+    "description": "La piattaforma deve proporre all’utente un messaggio di errore con dettaglio non inferiore a quello restituito dagli e-service ANAC",
+    "compliance_status": "SI",
+    "motivazione": ""
+  }
+]

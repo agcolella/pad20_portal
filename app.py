@@ -1276,3 +1276,14 @@ async def verify_artifacts(
         "archive_verification": archive_check,
         "pdf_verification": pdf_check,
     }
+
+@app.get("/api/checklist/rt20")
+async def get_checklist_rt20():
+    json_path = Path(__file__).resolve().parent / "checklist_rt20.json"
+    if not json_path.exists():
+        raise HTTPException(
+            status_code=404,
+            detail="File checklist_rt20.json non trovato nella root del progetto.",
+        )
+    with open(json_path, "r", encoding="utf-8") as f:
+        return json.load(f)

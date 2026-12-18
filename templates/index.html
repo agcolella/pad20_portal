@@ -599,16 +599,13 @@
     );
   }
 
-  function popolaDatiEsempioRT20() {
-    const rulesVersion = document.getElementById("rulesVersionInput").value;
-    const versioneStr = rulesVersion === "PAD_1.0_CAP_3" ? "v. 1.0" : "v. 2.0";
-
-    const checklist = [
-      { certification_class: "CLASSE_1", requirement_id: "C1.1", section: "Identità Digitale", description: "Autenticazione SPID/CIE", compliance_status: "SI" },
-      { certification_class: "CLASSE_2", requirement_id: "C2.1", section: "Sicurezza", description: "Integrità e crittografia", compliance_status: "SI" },
-      { certification_class: "CLASSE_3", requirement_id: "C3.1", section: "Interoperabilità PCP", description: "Conformità BDNCP", compliance_status: "SI" }
-    ];
-
+  async function popolaDatiEsempioRT20() {
+  const res = await fetch("/api/checklist/rt20", { cache: "no-store" });
+  if (!res.ok) {
+    return showAlert("Impossibile caricare la checklist RT 2.0 dal server.", "err");
+  }
+  const checklist = await res.json();
+  document.getElementById("checklistJsonInput").value = JSON.stringify(checklist, null, 2);
     const schede = [
       // A_1 - Pianificazione
       ["A_1 - PL1", "PL1_1"],
