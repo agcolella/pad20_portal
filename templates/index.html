@@ -149,7 +149,7 @@
       <div class="alert alert-info"><strong>Modalità Collaudo / Demo attiva:</strong> inserisci i dati del dichiarante (o di un istruttore AgID censito a DB) per avviare la sessione.</div>
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
         <button type="button" class="btn btn-secondary btn-sm" onclick="selezionaDemoUtente('SPID')">
-          Precompila Utente Demo SPID (Mario Rossi — Comune di Test)
+          Precompila Utente Demo SPID (Fabio Meloni — Comune di Test)
         </button>
         <button type="button" class="btn btn-secondary btn-sm" onclick="selezionaDemoUtente('CIE')">
           Precompila Utente Demo CIE (Giulia Bianchi — Regione Esempio)
@@ -496,12 +496,14 @@
     });
     const data = await res.json();
     if (!res.ok) return showAlert(data.detail || "Errore login", "err");
+    resetFormUtente();
     showAlert("Autenticazione AgID Login completata con successo.", "ok");
     await refreshAuth();
   }
 
   async function logoutAgid() {
     await fetch("/api/auth/logout", { method: "POST" });
+    resetFormUtente();
     showAlert("Sessione terminata.", "info");
     await refreshAuth();
   }
@@ -822,6 +824,46 @@
       document.getElementById("demoFamilyName").value = "Bianchi";
       document.getElementById("demoFiscalCode").value = "BNCGNN85B02F205Z";
     }
+  }
+
+  function resetFormUtente() {
+    // Azzera lo stato della bozza e della chat attiva
+    currentIstanzaId = null;
+    chatIstanzaId = null;
+
+    // Step 1: Dati Piattaforma e Organizzazione
+    document.getElementById("orgUuidInput").value = "";
+    document.getElementById("platformNameInput").value = "";
+    document.getElementById("platformVersionInput").value = "";
+    document.getElementById("tipologiaInput").selectedIndex = 0;
+    document.getElementById("rulesVersionInput").selectedIndex = 0;
+    document.getElementById("declarantRoleInput").selectedIndex = 0;
+    const badge = document.getElementById("activeIstanzaBadge");
+    badge.style.display = "none";
+    badge.textContent = "";
+
+    // Step 2: Upload Allegati
+    document.getElementById("allegatoFile").value = "";
+    document.getElementById("allegatiTableBody").innerHTML =
+      `<tr><td colspan="5" style="color:var(--muted);">Nessun allegato ancora caricato per l'istanza corrente.</td></tr>`;
+
+    // Step 3: Checklist, Schede PCP e risultati
+    document.getElementById("checklistJsonInput").value = "[]";
+    document.getElementById("pcpTestsJsonInput").value = "[]";
+    document.getElementById("pcpValidationResult").innerHTML = "";
+    document.getElementById("submitResultBox").innerHTML = "";
+
+    // Tab 3: Verifica Integrità
+    document.getElementById("verifyJsonFile").value = "";
+    document.getElementById("verifyPdfFile").value = "";
+    document.getElementById("verifyOutput").textContent = "";
+
+    // Tab 4: Le Mie Istanze & Messaggi
+    document.getElementById("mieIstanzeTableBody").innerHTML =
+      `<tr><td colspan="6" style="color:var(--muted);">Effettua il login per visualizzare le tue istanze.</td></tr>`;
+    document.getElementById("chatPanel").style.display = "none";
+    document.getElementById("chatMessages").innerHTML = "";
+    document.getElementById("chatInput").value = "";
   }
 
   refreshAuth();
