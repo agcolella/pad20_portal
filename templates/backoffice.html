@@ -194,6 +194,10 @@
           <input type="text" id="downloadAllegatoId" placeholder="UUID Allegato" />
           <button class="btn btn-secondary btn-sm" onclick="scaricaAllegato()">Scarica</button>
         </div>
+        <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+          <a id="boDownloadManifestLink" href="#" class="btn btn-secondary btn-sm" target="_blank">Scarica Manifest JSON</a>
+          <a id="boDownloadPdfaLink" href="#" class="btn btn-secondary btn-sm" target="_blank">Scarica Riepilogo PDF/A-2b</a>
+        </div>
       </div>
     </div>
     <div style="margin-top:12px;">
@@ -220,6 +224,29 @@
       </div>
     </div>
   </div>
+
+  <!-- PANNELLO VERIFICA INTEGRITA' JSON / PDF-A -->
+  <div class="card" id="boVerifyPanel">
+    <h2>
+      Verifica Crittografica Manifest JSON (RFC 8785) e Riepilogo PDF/A-2b
+      <span class="tip" tabindex="0" data-tip="Confronta l'impronta SHA-256 del file manifest.json (canonico RFC 8785) con il registro archivio e con i metadati XMP del PDF/A-2b.">?</span>
+    </h2>
+    <div class="grid-3">
+      <div>
+        <label>File Manifest JSON (Obbligatorio)</label>
+        <input type="file" id="boVerifyJsonFile" accept=".json" />
+      </div>
+      <div>
+        <label>File PDF/A-2b Riepilogativo (Opzionale)</label>
+        <input type="file" id="boVerifyPdfFile" accept=".pdf" />
+      </div>
+      <div style="display:flex; align-items:flex-end;">
+        <button class="btn" onclick="boVerificaArtefatti()">Verifica Impronte SHA-256 e Registro</button>
+      </div>
+    </div>
+    <pre id="boVerifyOutput" class="mono" style="background:#f8fafc; padding:12px; border:1px solid var(--border); margin-top:12px; overflow:auto; display:none;"></pre>
+  </div>
+
 </div>
 
 <script>
@@ -301,6 +328,8 @@
     document.getElementById("selectedProtoLabel").textContent = `${proto} (${id})`;
     document.getElementById("istruttoriaPanel").style.display = "block";
     document.getElementById("istruttoriaPanel").scrollIntoView({ behavior: "smooth" });
+    document.getElementById("boDownloadManifestLink").href = `/api/dichiarante/istanze/${id}/manifest.json`;
+    document.getElementById("boDownloadPdfaLink").href = `/api/dichiarante/istanze/${id}/pdfa`;
     await refreshBoChat();
   }
 
@@ -371,6 +400,30 @@
     } else {
       const err = await res.json();
       showBoAlert(err.detail || "Errore invio messaggio", "err");
+    }
+  }
+
+  async function boVerificaArtefatti() {
+    const jf = document.getElementById("boVerifyJsonFile").files[0];
+    if (!jf) return showBoAlert("Seleziona almeno il file Manifest JSON da verificare.", "err");
+
+    const fd = new FormData();
+    fd.append("json_file", jf);
+    const pf = document.getElementById("boVerifyPdfFile").files[0];
+    if (pf) fd.append("pdf_file", pf);
+
+    const out = document.getElementById("boVerifyOutput");
+    out.style.display = "block";
+    out.textContent = "Verifica in corso...";
+
+    const res = await fetch("/api/verify", { method: "POST", body: fd });
+    const data = await res.json();
+    out.textContent = JSON.stringify(data, null, 2);
+
+    if (res.ok && data.overall_valid) {
+      showBoAlert("Verifica crittografica superata: overall_valid = true.", "ok");
+    } else {
+      showBoAlert("Attenzione: verifica non superata o file non valido. Controlla il dettaglio JSON qui sotto.", "err");
     }
   }
 
