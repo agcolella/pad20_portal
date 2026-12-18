@@ -147,6 +147,14 @@
     </div>
     <div id="oidcDemoBox">
       <div class="alert alert-info"><strong>Modalità Collaudo / Demo attiva:</strong> inserisci i dati del dichiarante (o di un istruttore AgID censito a DB) per avviare la sessione.</div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="selezionaDemoUtente('SPID')">
+          Precompila Utente Demo SPID (Mario Rossi — Comune di Test)
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="selezionaDemoUtente('CIE')">
+          Precompila Utente Demo CIE (Giulia Bianchi — Regione Esempio)
+        </button>
+      </div>
       <div class="grid-3">
         <div>
           <label>Schema eID</label>
@@ -799,6 +807,20 @@
     } else {
       const err = await res.json();
       showAlert(err.detail || "Errore invio messaggio", "err");
+    }
+  }
+
+  function selezionaDemoUtente(tipo) {
+    if (tipo === "SPID") {
+      document.getElementById("demoScheme").value = "SPID";
+      document.getElementById("demoGivenName").value = "Fabio";
+      document.getElementById("demoFamilyName").value = "Meloni";
+      document.getElementById("demoFiscalCode").value = "MLNFBA71P21H501T";
+    } else if (tipo === "CIE") {
+      document.getElementById("demoScheme").value = "CIE";
+      document.getElementById("demoGivenName").value = "Giulia";
+      document.getElementById("demoFamilyName").value = "Bianchi";
+      document.getElementById("demoFiscalCode").value = "BNCGNN85B02F205Z";
     }
   }
 

@@ -1006,8 +1006,40 @@ async def agid_auth_callback(
         return resp
 
 
+
+DEMO_USERS = {
+    "MLNFBA71P21H501T": {
+        "eid_scheme": "SPID",
+        "given_name": "Fabio",
+        "family_name": "Meloni",
+        "roles": ["DICHIARANTE"],
+        "organizzazione": {
+            "denominazione": "Comune di Test (SPID)",
+            "codice_fiscale_piva": "01234567890",
+            "codice_ipa": "c_test01",
+            "pec": "comune.test@pec.it",
+        },
+    },
+    "BNCGNN85B02F205Z": {
+        "eid_scheme": "CIE",
+        "given_name": "Giulia",
+        "family_name": "Bianchi",
+        "roles": ["DICHIARANTE"],
+        "organizzazione": {
+            "denominazione": "Regione Esempio (CIE)",
+            "codice_fiscale_piva": "09876543210",
+            "codice_ipa": "r_esemp02",
+            "pec": "regione.esempio@pec.it",
+        },
+    },
+}
+
+
 @app.post("/api/auth/demo-session")
-async def create_demo_agid_session(body: DemoAgidLoginRequest):
+async def create_demo_agid_session(
+    body: DemoAgidLoginRequest,
+    db: AsyncSession = Depends(get_db),
+):
     if not AGID_LOGIN_DEMO_MODE:
         raise HTTPException(
             status_code=403,
@@ -1022,16 +1054,39 @@ async def create_demo_agid_session(body: DemoAgidLoginRequest):
     scheme_label, acr_val = scheme_map[body.eid_scheme]
     auth_instant = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+    cf = body.fiscal_code.strip().upper()
+    org_ids = []
+    roles = ["DICHIARANTE"]
+
+    preset = DEMO_USERS.get(cf)
+    if preset:
+        org_data = preset["organizzazione"]
+        res_org = await db.execute(
+            select(Organizzazione).where(
+                Organizzazione.codice_fiscale_piva == org_data["codice_fiscale_piva"]
+            )
+        )
+        org = res_org.scalar_one_or_none()
+        if not org:
+            org = Organizzazione(**org_data)
+            db.add(org)
+            await db.commit()
+            await db.refresh(org)
+        org_ids = [str(org.id)]
+        roles = preset["roles"]
+
     session_payload = {
         "issuer": AGID_LOGIN_ISSUER,
         "origin_idp": body.origin_idp.strip(),
         "eid_scheme": scheme_label,
         "acr": acr_val,
         "assertion_id": f"agid-demo-{uuid.uuid4()}",
-        "fiscal_code": body.fiscal_code,
+        "fiscal_code": cf,
         "given_name": body.given_name.strip(),
         "family_name": body.family_name.strip(),
         "email": "",
+        "roles": roles,
+        "organizzazione_ids": org_ids,
         "auth_instant": auth_instant,
         "mode": "AGID_LOGIN_DEMO",
     }
@@ -1047,6 +1102,7 @@ async def create_demo_agid_session(body: DemoAgidLoginRequest):
         samesite="lax",
     )
     return resp
+
 
 
 @app.post("/api/auth/logout")
