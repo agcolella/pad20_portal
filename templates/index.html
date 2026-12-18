@@ -672,6 +672,20 @@
     try {
       checklist = JSON.parse(document.getElementById("checklistJsonInput").value || "[]");
       pcp = JSON.parse(document.getElementById("pcpTestsJsonInput").value || "[]");
+      // Controllo client-side: motivazione obbligatoria se compliance_status === "NO"
+      const senzaMotivo = checklist.filter(item => {
+        const st = String(item.compliance_status || "").trim().toUpperCase();
+        if (st !== "NO") return false;
+        const m = String(item.motivazione || item.note || item.reason || "").trim();
+        return m.length === 0;
+      });
+      if (senzaMotivo.length > 0) {
+        const elenco = senzaMotivo.map(i => `${i.certification_class || "?"} / ${i.requirement_id || "?"}`).join(", ");
+        return showAlert(
+          `Attenzione: specificare il campo "motivazione" (o "note") per i seguenti requisiti con compliance_status = "NO": ${elenco}.`,
+          "err"
+        );
+      }
     } catch (e) {
       return showAlert("Errore di sintassi JSON nella checklist o nelle schede PCP.", "err");
     }

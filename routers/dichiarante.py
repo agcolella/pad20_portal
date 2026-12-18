@@ -224,7 +224,30 @@ async def sottometti_istanza_definitiva(
         if payload.pcp_tests is not None:
             istanza.pcp_tests = payload.pcp_tests
         await db.flush()
+    # Verifica che ogni requisito con compliance_status = "NO" abbia una motivazione
+    missing_motivations = []
+    for item in (istanza.checklist_items or []):
+        status = str(item.get("compliance_status", "")).strip().upper()
+        if status == "NO":
+            motivo = (
+                item.get("motivazione")
+                or item.get("reason")
+                or item.get("note")
+                or ""
+            ).strip()
+            if not motivo:
+                missing_motivations.append(
+                    f"{item.get('certification_class', '?')} / {item.get('requirement_id', '?')}"
+                )
 
+    if missing_motivations:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "Specificare obbligatoriamente il motivo (campo 'motivazione' o 'note') per i requisiti con compliance_status='NO'.",
+                "requisiti_senza_motivazione": missing_motivations,
+            },
+        )
     pcp_summary = validate_pcp_tests(istanza.pcp_tests, rules_version=istanza.rules_version)
     pcp_ok = pcp_summary.get("valid_syntax") is True and pcp_summary.get("all_areas_certifiable") is True
     if not pcp_ok:
