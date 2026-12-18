@@ -59,6 +59,63 @@
     .chat-msg { margin-bottom: 8px; padding: 8px 10px; border-radius: 4px; }
     .chat-msg-bo { background: #e0f2fe; border-left: 3px solid #0066cc; }
     .chat-msg-user { background: #fff; border-left: 3px solid #94a3b8; }
+    .tip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      color: var(--agid-dark);
+      font-size: 0.72rem;
+      font-weight: 700;
+      margin-left: 6px;
+      cursor: help;
+      vertical-align: middle;
+    }
+    .tip::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: 260px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: #0f172a;
+      color: #fff;
+      font-size: 0.76rem;
+      font-weight: 400;
+      line-height: 1.35;
+      text-align: left;
+      white-space: normal;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      z-index: 100;
+    }
+    .tip::before {
+      content: "";
+      position: absolute;
+      bottom: calc(100% + 2px);
+      left: 50%;
+      transform: translateX(-50%);
+      border: 6px solid transparent;
+      border-top-color: #0f172a;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      z-index: 100;
+    }
+    .tip:hover::after,
+    .tip:hover::before,
+    .tip:focus::after,
+    .tip:focus::before {
+      opacity: 1;
+    }
   </style>
 </head>
 <body>
@@ -80,7 +137,9 @@
 
   <!-- BOX AUTENTICAZIONE AGID LOGIN -->
   <div id="loginCard" class="card">
-    <h2>Accesso Federato AgID Login (SPID / CIE / eIDAS)</h2>
+    <h2>  Accesso Federato AgID Login (SPID / CIE / eIDAS)
+      <span class="tip" tabindex="0" data-tip="Identifica in modo certo il dichiarante o l'operatore AgID. In modalità demo puoi inserire un Codice Fiscale censito a DB.">?</span>
+    </h2>
     <p style="font-size:0.88rem; color:var(--muted);">Per compilare un'istanza di certificazione, caricare gli allegati firmati digitalmente e sottoscrivere ex art. 65 CAD è richiesta l'autenticazione SPID o CIE.</p>
     <div id="oidcProdBox" style="display:none; margin-bottom:14px;">
       <a href="/api/auth/login?scheme=SPID" class="btn" style="text-decoration:none; margin-right:8px;">Entra con SPID</a>
@@ -129,7 +188,10 @@
 
     <!-- STEP 1: IDENTIFICAZIONE ENTE E BOZZA -->
     <div class="card">
-      <h2><span class="step-pill">1</span>Dati Piattaforma, Organizzazione e Creazione Bozza</h2>
+      <h2>
+        <span class="step-pill">1</span>Dati Piattaforma, Organizzazione e Creazione Bozza
+        <span class="tip" tabindex="0" data-tip="Inserisci l'ente titolare, la tipologia di istanza, il regime tecnico (RT 1.0 o RT 2.0), nome e versione della PAD, quindi genera la bozza protocollabile.">?</span>
+      </h2>
       <div class="grid-3">
         <div>
           <label>Seleziona Organizzazione Associata</label>
@@ -183,7 +245,10 @@
 
     <!-- STEP 2: UPLOAD ALLEGATI ESCLUSIVO SUL PORTALE -->
     <div class="card">
-      <h2><span class="step-pill">2</span>Caricamento Allegati Firmati sul Portale (Nessun Invio via PEC)</h2>
+      <h2>
+        <span class="step-pill">2</span>Caricamento Allegati Firmati sul Portale (Nessun Invio via PEC)
+        <span class="tip" tabindex="0" data-tip="Carica almeno l'istanza firmata in CAdES (.p7m) o PAdES (.pdf). Il portale calcola SHA-256 e verifica che il CF del firmatario sia autorizzato.">?</span>
+      </h2>
       <div class="alert alert-info">
         Tutti i documenti devono essere caricati direttamente qui. Il sistema verifica automaticamente il MIME reale, calcola l'impronta <strong>SHA-256</strong> e valida la firma digitale <strong>CAdES (.p7m) / PAdES (.pdf)</strong>.
       </div>
@@ -224,7 +289,10 @@
 
     <!-- STEP 3: CHECKLIST CLASSI 1-3, SCHEDE TEST PCP E INVIO -->
     <div class="card">
-      <h2><span class="step-pill">3</span>Requisiti Classi 1–3, Test PCP ANAC e Sottomissione Definitiva</h2>
+      <h2>
+        <span class="step-pill">3</span>Requisiti Classi 1–3, Test PCP ANAC e Sottomissione Definitiva
+        <span class="tip" tabindex="0" data-tip="Compila o precompila i requisiti Classi 1–3 e le 26 schede PCP ANAC. Alla sottomissione il sistema valida le regole, genera il PDF/A-2b e il manifest JSON.">?</span>
+      </h2>
       <div style="margin-bottom:12px; display:flex; gap:8px; flex-wrap:wrap;">
         <button class="btn btn-secondary btn-sm" onclick="popolaDatiEsempioRT20()">Precompila Set Completo Test RT 2.0 (26 Schede + Classi 1-3)</button>
         <button class="btn btn-secondary btn-sm" onclick="validaSchedePcp()">Valida Sintassi PCP</button>
@@ -257,7 +325,9 @@
   <div id="tab-opendata" class="tab-panel">
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <h2 style="margin:0; border:none;">Registro Pubblico Piattaforme e Componenti Certificati (OpenData)</h2>
+        <h2 style="margin:0; border:none;">Registro Pubblico Piattaforme e Componenti Certificati (OpenData)
+          <span class="tip" tabindex="0" data-tip="Mostra in tempo reale tutte le piattaforme che hanno ottenuto l'approvazione finale (OK_REQ3) e sono attive nell'albo pubblico.">?</span>
+        </h2>
         <button class="btn btn-secondary btn-sm" onclick="loadOpenData()">Aggiorna Elenco</button>
       </div>
       <table>
@@ -282,7 +352,10 @@
   <!-- TAB 3: VERIFICA INTEGRITA' -->
   <div id="tab-verify" class="tab-panel">
     <div class="card">
-      <h2>Verifica Crittografica Manifest JSON (RFC 8785) e Riepilogo PDF/A-2b</h2>
+      <h2>
+        Verifica Crittografica Manifest JSON (RFC 8785) e Riepilogo PDF/A-2b
+        <span class="tip" tabindex="0" data-tip="Confronta l'impronta SHA-256 del file manifest.json (canonico RFC 8785) con il registro archivio e con i metadati XMP del PDF/A-2b.">?</span>
+      </h2>
       <div class="grid-2">
         <div>
           <label>File Manifest JSON (Obbligatorio)</label>
@@ -304,7 +377,9 @@
   <div id="tab-mie-istanze" class="tab-panel">
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <h2 style="margin:0; border:none;">Stato delle Mie Istanze di Certificazione</h2>
+        <h2 style="margin:0; border:none;">Stato delle Mie Istanze di Certificazione
+          <span class="tip" tabindex="0" data-tip="Consulta lo stato di avanzamento di tutte le tue pratiche, riscarica JSON/PDF-A e apri la chat diretta con gli istruttori AgID.">?</span>
+        </h2>
         <button class="btn btn-secondary btn-sm" onclick="loadMieIstanze()">Aggiorna</button>
       </div>
       <table>

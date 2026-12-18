@@ -52,6 +52,63 @@
     .chat-msg { margin-bottom: 8px; padding: 8px 10px; border-radius: 4px; }
     .chat-msg-bo { background: #e0f2fe; border-left: 3px solid #0066cc; }
     .chat-msg-user { background: #fff; border-left: 3px solid #94a3b8; }
+    .tip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      color: var(--agid-dark);
+      font-size: 0.72rem;
+      font-weight: 700;
+      margin-left: 6px;
+      cursor: help;
+      vertical-align: middle;
+    }
+    .tip::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: 260px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: #0f172a;
+      color: #fff;
+      font-size: 0.76rem;
+      font-weight: 400;
+      line-height: 1.35;
+      text-align: left;
+      white-space: normal;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      z-index: 100;
+    }
+    .tip::before {
+      content: "";
+      position: absolute;
+      bottom: calc(100% + 2px);
+      left: 50%;
+      transform: translateX(-50%);
+      border: 6px solid transparent;
+      border-top-color: #0f172a;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      z-index: 100;
+    }
+    .tip:hover::after,
+    .tip:hover::before,
+    .tip:focus::after,
+    .tip:focus::before {
+      opacity: 1;
+    }
   </style>
 </head>
 <body>
@@ -76,7 +133,9 @@
   <!-- ELENCO ISTANZE IN CARICO -->
   <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-      <h2 style="margin:0; border:none;">Coda Istanze di Certificazione</h2>
+      <h2 style="margin:0; border:none;">
+        <span class="tip" tabindex="0" data-tip="Elenco delle istanze ricevute dal portale. Usa il filtro per stato per individuare rapidamente pratiche SOTTOMESSE o PROTOCOLLATE da istruire.">?</span>
+      </h2>
       <div style="display:flex; gap:8px; align-items:center;">
         <label style="margin:0;">Filtra Stato:</label>
         <select id="statoFilter" style="width:auto;" onchange="loadIstanze()">
@@ -113,7 +172,9 @@
 
   <!-- PANNELLO EMISSIONE ESITO ISTRUTTORIA E MESSAGGI -->
   <div class="card" id="istruttoriaPanel" style="display:none;">
-    <h2>Emissione Esito Istruttoria / Provvedimento Finale — <span id="selectedProtoLabel" class="mono"></span></h2>
+    <h2>Emissione Esito Istruttoria / Provvedimento Finale — <span id="selectedProtoLabel" class="mono"></span>
+      <span class="tip" tabindex="0" data-tip="Registra il parere tecnico (OK_REQ2), l'approvazione finale (OK_REQ3, pubblica la PAD in OpenData) oppure il rigetto (RIFIUTATA).">?</span>
+    </h2>
     <div class="grid-3">
       <div>
         <label>Esito Istruttorio</label>
@@ -147,7 +208,9 @@
     <!-- SEZIONE COMUNICAZIONI CON IL DICHIARANTE -->
     <div style="margin-top:20px; border-top:1px solid var(--border); padding-top:16px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <h2 style="margin:0; border:none; font-size:0.98rem;">Comunicazioni con il Dichiarante</h2>
+        <h2 style="margin:0; border:none; font-size:0.98rem;">Comunicazioni con il Dichiarante
+          <span class="tip" tabindex="0" data-tip="Invia messaggi o richieste di integrazione visibili in tempo reale dal dichiarante nella tab '4. Le Mie Istanze & Messaggi'.">?</span>
+        </h2>
         <button class="btn btn-secondary btn-sm" onclick="refreshBoChat()">Aggiorna Messaggi</button>
       </div>
       <div id="boChatMessages" class="chat-box"></div>
