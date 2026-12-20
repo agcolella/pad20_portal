@@ -118,7 +118,7 @@ async def upload_allegato_su_portale(
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="Il file caricato è vuoto.")
 
-detected_mime = magic.from_buffer(raw_bytes[:2048], mime=True)
+    detected_mime = magic.from_buffer(raw_bytes[:2048], mime=True)
 
     # Normalizza text/plain -> application/json solo per file .json sintatticamente validi
     filename_lower = (file.filename or "").lower()
