@@ -118,10 +118,22 @@ async def upload_allegato_su_portale(
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="Il file caricato è vuoto.")
 
-    detected_mime = magic.from_buffer(raw_bytes[:2048], mime=True)
-    if detected_mime not in ALLOWED_MIMES_BY_CATEGORY[categoria]:
-        raise HTTPException(status_code=422, detail=f"Tipo file reale ({detected_mime}) non consentito per {categoria}.")
+detected_mime = magic.from_buffer(raw_bytes[:2048], mime=True)
 
+    # Normalizza text/plain -> application/json solo per file .json sintatticamente validi
+    filename_lower = (file.filename or "").lower()
+    if detected_mime == "text/plain" and filename_lower.endswith(".json"):
+        try:
+            json.loads(raw_bytes.decode("utf-8"))
+            detected_mime = "application/json"
+        except Exception:
+            pass  # resta text/plain e viene bloccato normalmente
+
+    if detected_mime not in ALLOWED_MIMES_BY_CATEGORY[categoria]:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Tipo file reale ({detected_mime}) non consentito per {categoria}.",
+        )
     file_sha256 = hashlib.sha256(raw_bytes).hexdigest()
     sig_required = categoria in SIGNATURE_REQUIRED_CATEGORIES
 
