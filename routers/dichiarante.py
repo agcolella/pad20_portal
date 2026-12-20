@@ -27,10 +27,20 @@ router = APIRouter(prefix="/api/dichiarante", tags=["Portale Dichiarante"])
 settings = get_settings()
 
 ALLOWED_MIMES_BY_CATEGORY = {
-    "LOG_PCP": {"application/json", "text/csv", "text/plain", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
-    "EVIDENZA_REQUISITO": {"application/pdf", "application/pkcs7-mime", "application/octet-stream", "application/zip"},
-    "ISTANZA_FIRMATA": {"application/pdf", "application/pkcs7-mime", "application/octet-stream"},
-    "DELEGA_FIRMA": {"application/pdf", "application/pkcs7-mime", "application/octet-stream"},
+    "ISTANZA_FIRMATA": {"application/pdf", "application/pkcs7-mime"},
+    "DELEGA_FIRMA": {"application/pdf", "application/pkcs7-mime"},
+    "EVIDENZA_REQUISITO": {
+        "application/pdf",
+        "application/pkcs7-mime",
+        "application/json",  # <-- aggiungi questa riga
+        "text/csv",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    },
+    "LOG_PCP": {
+        "application/json",  # <-- verifica che ci sia anche qui
+        "text/csv",
+        "application/pdf",
+    },
 }
 
 SIGNATURE_REQUIRED_CATEGORIES = {"ISTANZA_FIRMATA", "DELEGA_FIRMA"}
