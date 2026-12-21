@@ -155,7 +155,7 @@ async def upload_allegato_su_portale(
     # Se hai una funzione di verifica firma (es. verify_signature(raw_bytes, file.filename)),
     # puoi decommentare e richiamarla qui:
     if sig_required or detected_mime in ("application/pdf", "application/pkcs7-mime"):
-        sig_res = verify_digital_signature(raw_bytes, file.filename or "", detected_mime)
+        sig_res = await verify_digital_signature(raw_bytes, file.filename or "", detected_mime)
 
     # Verifica che il firmatario coincida con l'utente SPID/CIE o con il Legale Rappresentante dell'ente
     if sig_res and sig_res.valid and sig_res.signer_cf:
