@@ -32,13 +32,12 @@ class S3StorageService:
             return key
 
         def _upload():
-            buckets = [b["Name"] for b in self.client.list_buckets().get("Buckets", [])]
-            if self.bucket not in buckets:
-                self.client.create_bucket(Bucket=self.bucket)
-            self.client.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=content_type)
-
-        await asyncio.to_thread(_upload)
-        return key
+            self.client.put_object(
+                Bucket=self.bucket,
+                Key=key,
+                Body=data,
+                ContentType=content_type,
+            )
 
     async def get_bytes(self, key: str) -> bytes:
         if self.use_local_fallback:
