@@ -47,12 +47,46 @@ async def lista_istanze_istruttoria(
     ]
 
 
+@router.get("/istanze/{istanza_id}/allegati")
+async def lista_allegati_istruttoria(
+    istanza_id: uuid.UUID,
+    session: dict = Depends(require_roles("ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Restituisce l'elenco degli allegati dell'istanza con i link di download diretto da Object Storage."""
+    res = await db.execute(
+        select(IstanzaAllegato)
+        .where(IstanzaAllegato.istanza_id == istanza_id)
+        .order_by(IstanzaAllegato.id.asc())
+    )
+    allegati = res.scalars().all()
+    return [
+        {
+            "id": str(a.id),
+            "categoria": a.categoria,
+            "filename": a.original_filename,
+            "mime": a.detected_mime,
+            "size_bytes": a.size_bytes,
+            "sha256": a.sha256,
+            "signature_format": a.signature_format,
+            "signature_valid": a.signature_valid,
+            "signer_cf": a.signer_cf,
+            "download_url": f"/api/istruttoria/istanze/{istanza_id}/allegati/{a.id}/download",
+            "download_plain_url": (
+                f"/api/istruttoria/istanze/{istanza_id}/allegati/{a.id}/download?plain=true"
+                if a.plain_s3_key else None
+            ),
+        }
+        for a in allegati
+    ]
+
+
 @router.get("/istanze/{istanza_id}/allegati/{allegato_id}/download")
 async def download_allegato_portale(
     istanza_id: uuid.UUID,
     allegato_id: uuid.UUID,
     plain: bool = False,
-    session: dict = Depends(require_roles("ISTRUTTORE_TECNICO", "DIRIGENTE_FIRMATARIO")),
+    session: dict = Depends(require_roles("ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO")),
     db: AsyncSession = Depends(get_db),
 ):
     """Scarica direttamente dall'Object Storage del portale (mai dal protocollo/PEC)."""
@@ -66,16 +100,27 @@ async def download_allegato_portale(
     if not all_obj:
         raise HTTPException(status_code=404, detail="Allegato non trovato.")
 
-    key = all_obj.plain_s3_key if (plain and all_obj.plain_s3_key) else all_obj.s3_key
+    use_plain = plain and bool(all_obj.plain_s3_key)
+    key = all_obj.plain_s3_key if use_plain else all_obj.s3_key
     data = await storage_service.get_bytes(key)
-    filename = f"plain_{all_obj.original_filename}" if plain else all_obj.original_filename
+    media_type = "application/pdf" if use_plain else (all_obj.detected_mime or "application/octet-stream")
+
+    if use_plain:
+        filename = all_obj.original_filename.removesuffix(".p7m")
+        if not filename.lower().endswith(".pdf"):
+            filename = f"{filename}.pdf"
+        filename = f"plain_{filename}"
+    else:
+        filename = all_obj.original_filename
 
     return Response(
         content=data,
-        media_type=all_obj.detected_mime,
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Content-SHA256": all_obj.sha256 or "",
+        },
     )
-
 
 @router.post("/istanze/{istanza_id}/esito")
 async def registra_esito_istruttoria(

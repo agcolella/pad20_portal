@@ -748,11 +748,8 @@ async def index():
 
 
 @app.get("/backoffice", response_class=HTMLResponse)
-async def backoffice_ui():
-    bo_path = Path("templates/backoffice.html")
-    if bo_path.exists():
-        return FileResponse(bo_path)
-    return FileResponse("templates/index.html")
+async def backoffice_page(request: Request):
+    return templates.TemplateResponse("backoffice.html", {"request": request})
 
 
 # ------------------------------------------------------------------------------
