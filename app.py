@@ -748,9 +748,9 @@ async def index():
 
 
 @app.get("/backoffice", response_class=HTMLResponse)
-async def backoffice_page(request: Request):
-    return templates.TemplateResponse("backoffice.html", {"request": request})
-
+async def backoffice_page():
+    html_path = Path(__file__).parent / "templates" / "backoffice.html"
+    return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
 
 # ------------------------------------------------------------------------------
 # ENDPOINT TEST PCP ANAC (CLASSE 3) — VALIDAZIONE, IMPORT EXCEL/LOG ED EXPORT
