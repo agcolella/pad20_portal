@@ -113,7 +113,7 @@ async def upload_allegato_su_portale(
     """
     UNICO punto di acquisizione dei file.
     Valida MIME reale, calcola SHA-256, verifica firma CAdES/PAdES e CF firmatario,
-    salva su Object Storage S3/MinIO. Nessun allegato verrà letto da PEC/protocollo.
+    salva su Object Storage S3/R2. Nessun allegato verrà letto da PEC/protocollo.
     """
     res = await db.execute(select(IstanzaCertificazione).where(IstanzaCertificazione.id == istanza_id))
     istanza = res.scalar_one_or_none()
@@ -149,11 +149,23 @@ async def upload_allegato_su_portale(
             detail=f"Tipo file reale ({detected_mime}) non consentito per {categoria}.",
         )
 
+    # Calcolo SHA-256 e controllo duplicato prima della verifica/upload
+    file_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+    existing_res = await db.execute(
+        select(IstanzaAllegato).where(
+            IstanzaAllegato.istanza_id == istanza.id,
+            IstanzaAllegato.sha256 == file_sha256,
+        )
+    )
+    if existing_res.scalar_one_or_none():
+        raise HTTPException(
+            status_code=409,
+            detail="Questo file identico (stesso SHA-256) è già stato caricato per questa istanza.",
+        )
+
     sig_required = categoria in ("ISTANZA_FIRMATA", "DELEGA_FIRMA")
     sig_res = None
 
-    # Se hai una funzione di verifica firma (es. verify_signature(raw_bytes, file.filename)),
-    # puoi decommentare e richiamarla qui:
     if sig_required or detected_mime in ("application/pdf", "application/pkcs7-mime"):
         sig_res = await verify_digital_signature(raw_bytes, file.filename or "", detected_mime)
 
@@ -171,7 +183,6 @@ async def upload_allegato_su_portale(
                 detail=f"Il Codice Fiscale del firmatario ({sig_res.signer_cf}) non corrisponde al dichiarante o al legale rappresentante.",
             )
 
-    file_sha256 = hashlib.sha256(raw_bytes).hexdigest()
     s3_key = f"{istanza.id}/{file_sha256}_{file.filename}"
     await storage_service.put_bytes(s3_key, raw_bytes, detected_mime)
 
@@ -210,7 +221,6 @@ async def upload_allegato_su_portale(
         "signature_valid": allegato.signature_valid,
         "signer_cf": allegato.signer_cf,
     }
-
 @router.post("/istanze/{istanza_id}/verifica-pdnd")
 async def precheck_pdnd_dichiarante(
     istanza_id: uuid.UUID,
