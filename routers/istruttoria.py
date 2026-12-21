@@ -102,8 +102,13 @@ async def download_allegato_portale(
 
     use_plain = plain and bool(all_obj.plain_s3_key)
     key = all_obj.plain_s3_key if use_plain else all_obj.s3_key
-    data = await storage_service.get_bytes(key)
-    media_type = "application/pdf" if use_plain else (all_obj.detected_mime or "application/octet-stream")
+    try:
+        data = await storage_service.get_bytes(key)
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="File non presente nello storage (possibile riavvio del container con storage locale effimero).",
+        )    media_type = "application/pdf" if use_plain else (all_obj.detected_mime or "application/octet-stream")
 
     if use_plain:
         filename = all_obj.original_filename.removesuffix(".p7m")
