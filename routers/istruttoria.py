@@ -108,7 +108,8 @@ async def download_allegato_portale(
         raise HTTPException(
             status_code=404,
             detail="File non presente nello storage (possibile riavvio del container con storage locale effimero).",
-        )    media_type = "application/octet-stream" if use_plain else (all_obj.detected_mime or "application/octet-stream")
+        )    
+    media_type = "application/octet-stream" if use_plain else (all_obj.detected_mime or "application/octet-stream")
 
     if use_plain:
         filename = all_obj.original_filename.removesuffix(".p7m")
