@@ -10,7 +10,16 @@ LOCAL_FALLBACK_DIR = Path("./storage/s3_fallback").resolve()
 
 class S3StorageService:
     def __init__(self):
-        self.use_local_fallback = not bool(settings.s3_endpoint_url) or "minio:9000" in settings.s3_endpoint_url
+        self.use_local_fallback = (
+            not bool(settings.s3_endpoint_url)
+            or "minio:9000" in settings.s3_endpoint_url
+        )
+        print(
+            f"[STORAGE] use_local_fallback={self.use_local_fallback} | "
+            f"endpoint={settings.s3_endpoint_url!r} | "
+            f"bucket={settings.s3_bucket_name!r} | "
+            f"region={settings.s3_region!r}"
+        )
         if not self.use_local_fallback:
             self.client = boto3.client(
                 "s3",
