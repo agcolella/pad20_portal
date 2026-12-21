@@ -161,7 +161,7 @@ async def upload_allegato_su_portale(
                 status_code=422,
                 detail=f"Il Codice Fiscale del firmatario ({sig_res.signer_cf}) non corrisponde al dichiarante o al legale rappresentante.",
             )
-
+    file_sha256 = hashlib.sha256(raw_bytes).hexdigest()
     s3_key = f"{istanza.id}/{file_sha256}_{file.filename}"
     await storage_service.put_bytes(s3_key, raw_bytes, detected_mime)
 
