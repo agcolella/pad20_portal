@@ -109,6 +109,7 @@ async def upload_allegato_su_portale(
     file: UploadFile = File(...),
     session: dict = Depends(require_roles("DICHIARANTE")),
     db: AsyncSession = Depends(get_db),
+    sig_res = None,
 ):
     """
     UNICO punto di acquisizione dei file.
@@ -141,7 +142,7 @@ async def upload_allegato_su_portale(
             pass
 
     # Normalizza application/octet-stream -> application/pkcs7-mime per file firmati CAdES (.p7m)
-    if detected_mime == "application/octet-stream" and filename_lower.endswith(".p7m"):
+    if detected_mime in ("application/octet-stream", "application/pkcs7-mime") and filename_lower.endswith(".p7m"):
         detected_mime = "application/pkcs7-mime"
 
     if detected_mime not in ALLOWED_MIMES_BY_CATEGORY[categoria]:
@@ -151,7 +152,7 @@ async def upload_allegato_su_portale(
         )
 
     # Verifica che il firmatario coincida con l'utente SPID/CIE o con il Legale Rappresentante dell'ente
-    if sig_res.valid and sig_res.signer_cf:
+    if sig_res and sig_res.valid and sig_res.signer_cf:
         org_res = await db.execute(select(Organizzazione).where(Organizzazione.id == istanza.organizzazione_id))
         org = org_res.scalar_one()
         allowed_signers = {session["fiscal_code"].upper(), org.cf_rappresentante_legale.upper()}
@@ -165,7 +166,7 @@ async def upload_allegato_su_portale(
     await storage_service.put_bytes(s3_key, raw_bytes, detected_mime)
 
     plain_s3_key = None
-    if sig_res.plain_bytes and sig_res.plain_bytes != raw_bytes:
+    if sig_res and sig_res.plain_bytes and sig_res.plain_bytes != raw_bytes:
         plain_s3_key = f"{istanza.id}/plain_{file_sha256}.pdf"
         await storage_service.put_bytes(plain_s3_key, sig_res.plain_bytes, "application/pdf")
 
