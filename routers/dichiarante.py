@@ -109,7 +109,6 @@ async def upload_allegato_su_portale(
     file: UploadFile = File(...),
     session: dict = Depends(require_roles("DICHIARANTE")),
     db: AsyncSession = Depends(get_db),
-    sig_res = None,
 ):
     """
     UNICO punto di acquisizione dei file.
@@ -130,7 +129,6 @@ async def upload_allegato_su_portale(
         raise HTTPException(status_code=400, detail="Il file caricato è vuoto.")
 
     detected_mime = magic.from_buffer(raw_bytes[:2048], mime=True)
-
     filename_lower = (file.filename or "").lower()
 
     # Normalizza text/plain -> application/json solo per file .json sintatticamente validi
@@ -151,16 +149,28 @@ async def upload_allegato_su_portale(
             detail=f"Tipo file reale ({detected_mime}) non consentito per {categoria}.",
         )
 
+    sig_required = categoria in ("ISTANZA_FIRMATA", "DELEGA_FIRMA")
+    sig_res = None
+
+    # Se hai una funzione di verifica firma (es. verify_signature(raw_bytes, file.filename)),
+    # puoi decommentare e richiamarla qui:
+    # if sig_required or detected_mime in ("application/pdf", "application/pkcs7-mime"):
+    #     sig_res = verify_signature(raw_bytes, file.filename or "")
+
     # Verifica che il firmatario coincida con l'utente SPID/CIE o con il Legale Rappresentante dell'ente
     if sig_res and sig_res.valid and sig_res.signer_cf:
         org_res = await db.execute(select(Organizzazione).where(Organizzazione.id == istanza.organizzazione_id))
         org = org_res.scalar_one()
-        allowed_signers = {session["fiscal_code"].upper(), org.cf_rappresentante_legale.upper()}
+        allowed_signers = {
+            session["fiscal_code"].upper(),
+            (org.cf_rappresentante_legale or "").upper(),
+        }
         if sig_res.signer_cf.upper() not in allowed_signers:
             raise HTTPException(
                 status_code=422,
                 detail=f"Il Codice Fiscale del firmatario ({sig_res.signer_cf}) non corrisponde al dichiarante o al legale rappresentante.",
             )
+
     file_sha256 = hashlib.sha256(raw_bytes).hexdigest()
     s3_key = f"{istanza.id}/{file_sha256}_{file.filename}"
     await storage_service.put_bytes(s3_key, raw_bytes, detected_mime)
@@ -180,11 +190,11 @@ async def upload_allegato_su_portale(
         s3_key=s3_key,
         plain_s3_key=plain_s3_key,
         signature_required=sig_required,
-        signature_format=sig_res.signature_format,
-        signature_valid=sig_res.valid,
-        signer_cf=sig_res.signer_cf,
-        signer_cn=sig_res.signer_cn,
-        signature_details=sig_res.raw_details,
+        signature_format=sig_res.signature_format if sig_res else None,
+        signature_valid=sig_res.valid if sig_res else False,
+        signer_cf=sig_res.signer_cf if sig_res else None,
+        signer_cn=sig_res.signer_cn if sig_res else None,
+        signature_details=sig_res.raw_details if sig_res else None,
         uploaded_by_cf=session["fiscal_code"],
     )
     db.add(allegato)
@@ -200,7 +210,6 @@ async def upload_allegato_su_portale(
         "signature_valid": allegato.signature_valid,
         "signer_cf": allegato.signer_cf,
     }
-
 
 @router.post("/istanze/{istanza_id}/verifica-pdnd")
 async def precheck_pdnd_dichiarante(
