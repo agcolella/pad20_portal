@@ -108,7 +108,15 @@ async def download_allegato_portale(
         raise HTTPException(
             status_code=404,
             detail="File non presente nello storage (possibile riavvio del container con storage locale effimero).",
-        )    
+        )
+    except ClientError as e:
+        error_code = e.response.get("Error", {}).get("Code")
+        if error_code == "NoSuchKey":
+            raise HTTPException(
+                status_code=404,
+                detail="File non trovato nel bucket Cloudflare R2 (probabilmente caricato prima della configurazione R2).",
+            )
+        raise HTTPException(status_code=500, detail=f"Errore storage S3/R2: {error_code}")    
     media_type = "application/octet-stream" if use_plain else (all_obj.detected_mime or "application/octet-stream")
 
     if use_plain:
