@@ -124,7 +124,7 @@ async def invia_messaggio_istruttoria(
     db.add(evento)
 
     await db.commit()
-    return {"status": "sent", "mittente_ruolo": "BACKOFFICE_AGID"}S
+    return {"status": "sent", "mittente_ruolo": "BACKOFFICE_AGID"}
 
 @router.get("/istanze")
 async def lista_istanze_istruttoria(
