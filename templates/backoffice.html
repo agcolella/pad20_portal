@@ -8,13 +8,22 @@
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin-bottom: 16px; }
     .btn { background: #0066cc; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; text-decoration: none; display: inline-block; font-size: 14px; }
     .btn-secondary { background: #475569; }
-    .btn-sm { padding: 4px 10px; font-size: 12px; }
+    .btn-success { background: #15803d; }
+    .btn-danger { background: #b91c1c; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     table { width: 100%; border-collapse: collapse; margin-top: 12px; }
     th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: left; font-size: 13px; }
     th { background: #f1f5f9; }
+    .badge { padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 600; background: #e2e8f0; }
     .badge-ok { color: #166534; font-weight: 600; }
     .badge-warn { color: #991b1b; font-weight: 600; }
     .hidden { display: none; }
+    .esito-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; margin-top: 12px; }
+    label { font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px; }
+    select, input, textarea { padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; }
+    textarea { width: 100%; min-height: 60px; box-sizing: border-box; }
+    .msg { font-size: 13px; margin-top: 8px; font-weight: 500; }
   </style>
 </head>
 <body>
@@ -23,22 +32,42 @@
   <!-- Login AGID Istruttori / Operatori -->
   <div id="loginBox" class="card">
     <h2>Accesso Istruttori / Operatori AgID</h2>
-    <p>Autenticati tramite SPID/CIE istituzionale per consultare le istanze e scaricare gli allegati.</p>
-    <button class="btn" onclick="loginAgidBackoffice()">Accedi con SPID / CIE (AgID)</button>
-    <button class="btn btn-secondary" onclick="loginDemoIstruttore()">Accesso Demo Istruttore Tecnico</button>
-    <p id="loginMsg"></p>
+    <p>Autenticati tramite SPID/CIE istituzionale per consultare le istanze, scaricare gli allegati e registrare gli esiti di istruttoria.</p>
+    <div class="row">
+      <button class="btn" onclick="loginAgidBackoffice()">Accedi con SPID / CIE (AgID)</button>
+      <button class="btn btn-secondary" onclick="loginDemoIstruttore('ISTRUTTORE_TECNICO')">Demo Istruttore Tecnico</button>
+      <button class="btn btn-success" onclick="loginDemoIstruttore('DIRIGENTE_FIRMATARIO')">Demo Dirigente Firmatario</button>
+    </div>
+    <p id="loginMsg" class="msg"></p>
   </div>
 
   <!-- Pannello Operativo -->
   <div id="panelBox" class="hidden">
-    <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+    <div class="card row" style="justify-content:space-between;">
       <div id="userInfo"></div>
-      <button class="btn btn-secondary btn-sm" onclick="logoutBackoffice()">Esci</button>
+      <div class="row">
+        <button class="btn btn-secondary btn-sm" onclick="caricaIstanze()">Aggiorna Elenco</button>
+        <button class="btn btn-secondary btn-sm" onclick="logoutBackoffice()">Esci</button>
+      </div>
     </div>
 
     <div class="card">
-      <h2>Istanze e Allegati</h2>
-      <div id="istanzeContainer">Caricamento...</div>
+      <div class="row" style="justify-content:space-between;">
+        <h2 style="margin:0;">Istanze, Allegati e Istruttoria</h2>
+        <div class="row">
+          <label for="filtroStato" style="margin:0;">Filtra stato:</label>
+          <select id="filtroStato" onchange="caricaIstanze()">
+            <option value="">Tutti</option>
+            <option value="BOZZA">BOZZA</option>
+            <option value="SOTTOMESSA">SOTTOMESSA</option>
+            <option value="IN_ISTRUTTORIA">IN_ISTRUTTORIA</option>
+            <option value="OK_REQ2">OK_REQ2</option>
+            <option value="OK_REQ3">OK_REQ3</option>
+            <option value="RIFIUTATA">RIFIUTATA</option>
+          </select>
+        </div>
+      </div>
+      <div id="istanzeContainer" style="margin-top:12px;">Caricamento...</div>
     </div>
   </div>
 
@@ -47,17 +76,15 @@
       window.location.href = "/api/auth/agid/login?next=/backoffice";
     }
 
-    async function loginDemoIstruttore() {
+    async function loginDemoIstruttore(role) {
+      const cf = role === "DIRIGENTE_FIRMATARIO" ? "DIRIGT00A01H501Z" : "ISTRUTT00A01H501Z";
       const res = await fetch("/api/auth/demo-session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          role: "ISTRUTTORE_TECNICO",
-          fiscal_code: "ISTRUTT00A01H501Z"
-        })
+        body: JSON.stringify({ role, fiscal_code: cf })
       });
       if (!res.ok) {
-        document.getElementById("loginMsg").textContent = "Errore nel login demo istruttore.";
+        document.getElementById("loginMsg").textContent = "Errore nel login demo.";
         return;
       }
       await verificaSessione();
@@ -78,35 +105,118 @@
       const user = await res.json();
       document.getElementById("loginBox").classList.add("hidden");
       document.getElementById("panelBox").classList.remove("hidden");
+      const rolesText = (user.roles || []).join(", ") || user.role || "";
       document.getElementById("userInfo").innerHTML =
-        `Operatore: <strong>${user.fiscal_code || user.username || ""}</strong> (${(user.roles || []).join(", ") || user.role || ""})`;
+        `Operatore: <strong>${user.fiscal_code || user.username || ""}</strong> <span class="badge">${rolesText}</span>`;
       await caricaIstanze();
     }
 
     async function caricaIstanze() {
       const container = document.getElementById("istanzeContainer");
-      const res = await fetch("/api/istruttoria/istanze", { cache: "no-store" });
+      const stato = document.getElementById("filtroStato").value;
+      const url = stato
+        ? `/api/istruttoria/istanze?stato=${encodeURIComponent(stato)}`
+        : "/api/istruttoria/istanze";
+
+      const res = await fetch(url, { cache: "no-store" });
       if (!res.ok) {
         container.textContent = "Impossibile caricare le istanze (verifica i ruoli abilitati).";
         return;
       }
       const istanze = await res.json();
       if (!istanze.length) {
-        container.textContent = "Nessuna istanza presente.";
+        container.textContent = "Nessuna istanza presente per il filtro selezionato.";
         return;
       }
 
       container.innerHTML = istanze.map(ist => `
-        <div style="border-top:1px solid #cbd5e1; padding:12px 0;">
-          <div>
-            <strong>${ist.platform_name || ist.id}</strong> |
-            <strong>Protocollo:</strong> ${ist.protocol_number || ist.josh_numero_protocollo || "-"} |
-            <strong>Stato:</strong> ${ist.stato || "-"} |
-            <button class="btn btn-sm" onclick="caricaAllegati('${ist.id}')">Mostra / Scarica Allegati</button>
+        <div style="border-top:1px solid #cbd5e1; padding:14px 0;">
+          <div class="row" style="justify-content:space-between;">
+            <div>
+              <strong>${ist.platform_name || ist.id}</strong> |
+              <span>Tipologia: ${ist.tipologia || "-"}</span> |
+              <span>Regole: ${ist.rules_version || "-"}</span> |
+              <span>Protocollo: ${ist.protocol_number || ist.josh_numero_protocollo || "-"}</span> |
+              <span class="badge">${ist.stato || "-"}</span>
+            </div>
+            <div class="row">
+              <button class="btn btn-sm" onclick="caricaAllegati('${ist.id}')">Allegati</button>
+              <button class="btn btn-secondary btn-sm" onclick="toggleEsito('${ist.id}')">Registra Esito Istruttoria</button>
+            </div>
           </div>
-          <div id="allegati-${ist.id}"></div>
+
+          <div id="allegati-${ist.id}" style="margin-top:8px;"></div>
+
+          <div id="esito-${ist.id}" class="esito-box hidden">
+            <h4 style="margin:0 0 8px 0;">Esito Istruttoria — ${ist.platform_name || ist.id}</h4>
+            <div class="row" style="margin-bottom:8px;">
+              <div>
+                <label for="esito-val-${ist.id}">Esito</label>
+                <select id="esito-val-${ist.id}">
+                  <option value="OK_REQ2">OK_REQ2 (Esito tecnico positivo)</option>
+                  <option value="OK_REQ3">OK_REQ3 (Provvedimento finale - Dirigente)</option>
+                  <option value="RIFIUTATA">RIFIUTATA (Dirigente)</option>
+                </select>
+              </div>
+              <div>
+                <label for="durata-${ist.id}">Durata certificazione (mesi)</label>
+                <input id="durata-${ist.id}" type="number" value="12" min="1" max="60" style="width:90px;" />
+              </div>
+            </div>
+            <div style="margin-bottom:8px;">
+              <label for="note-${ist.id}">Note di istruttoria</label>
+              <textarea id="note-${ist.id}" placeholder="Inserisci le motivazioni o le note dell'istruttoria..."></textarea>
+            </div>
+            <div class="row">
+              <button class="btn btn-success btn-sm" onclick="salvaEsito('${ist.id}')">Salva Esito e Accoda Outbox (ANAC/PEC)</button>
+              <button class="btn btn-secondary btn-sm" onclick="toggleEsito('${ist.id}')">Chiudi</button>
+            </div>
+            <div id="esito-msg-${ist.id}" class="msg"></div>
+          </div>
         </div>
       `).join("");
+    }
+
+    function toggleEsito(istanzaId) {
+      const box = document.getElementById(`esito-${istanzaId}`);
+      box.classList.toggle("hidden");
+    }
+
+    async function salvaEsito(istanzaId) {
+      const esito = document.getElementById(`esito-val-${istanzaId}`).value;
+      const note = document.getElementById(`note-${istanzaId}`).value.trim();
+      const durata = parseInt(document.getElementById(`durata-${istanzaId}`).value || "12", 10);
+      const msgBox = document.getElementById(`esito-msg-${istanzaId}`);
+
+      if (!note) {
+        msgBox.style.color = "#991b1b";
+        msgBox.textContent = "Inserisci le note di istruttoria prima di salvare.";
+        return;
+      }
+
+      msgBox.style.color = "#475569";
+      msgBox.textContent = "Salvataggio in corso...";
+
+      const res = await fetch(`/api/istruttoria/istanze/${istanzaId}/esito`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          esito,
+          note,
+          durata_mesi_certificazione: durata
+        })
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        msgBox.style.color = "#991b1b";
+        msgBox.textContent = data.detail || `Errore HTTP ${res.status}`;
+        return;
+      }
+
+      msgBox.style.color = "#166534";
+      msgBox.textContent = `Esito salvato: ${data.nuovo_stato} (eventi Outbox ANAC/PEC accodati).`;
+      await caricaIstanze();
     }
 
     async function caricaAllegati(istanzaId) {
