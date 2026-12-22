@@ -90,6 +90,68 @@
       await verificaSessione();
     }
 
+    async function toggleMessaggi(istanzaId) {
+      const box = document.getElementById(`messaggi-${istanzaId}`);
+      box.classList.toggle("hidden");
+      if (!box.classList.contains("hidden")) {
+        await caricaMessaggi(istanzaId);
+      }
+    }
+
+    async function caricaMessaggi(istanzaId) {
+      const lista = document.getElementById(`messaggi-lista-${istanzaId}`);
+      lista.textContent = "Caricamento messaggi...";
+      const res = await fetch(`/api/istruttoria/istanze/${istanzaId}/messaggi`, { cache: "no-store" });
+      if (!res.ok) {
+        lista.textContent = "Impossibile caricare i messaggi.";
+        return;
+      }
+      const messaggi = await res.json();
+      if (!messaggi.length) {
+        lista.textContent = "Nessun messaggio inviato finora per questa istanza.";
+        return;
+      }
+      lista.innerHTML = messaggi.map(m => `
+        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:6px; padding:8px; margin-bottom:6px;">
+          <div><strong>${m.oggetto || "Comunicazione"}</strong> <span style="color:#64748b; font-size:12px;">(${m.mittente || "-"})</span></div>
+          <div style="margin-top:4px; white-space:pre-wrap;">${m.testo || ""}</div>
+        </div>
+      `).join("");
+    }
+
+    async function inviaMessaggio(istanzaId) {
+      const oggetto = document.getElementById(`msg-oggetto-${istanzaId}`).value.trim();
+      const testo = document.getElementById(`msg-testo-${istanzaId}`).value.trim();
+      const statoBox = document.getElementById(`msg-stato-${istanzaId}`);
+
+      if (!testo) {
+        statoBox.style.color = "#991b1b";
+        statoBox.textContent = "Inserisci il testo del messaggio.";
+        return;
+      }
+
+      statoBox.style.color = "#475569";
+      statoBox.textContent = "Invio in corso...";
+
+      const res = await fetch(`/api/istruttoria/istanze/${istanzaId}/messaggi`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ oggetto, testo })
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        statoBox.style.color = "#991b1b";
+        statoBox.textContent = data.detail || `Errore HTTP ${res.status}`;
+        return;
+      }
+
+      document.getElementById(`msg-testo-${istanzaId}`).value = "";
+      statoBox.style.color = "#166534";
+      statoBox.textContent = "Messaggio accodato correttamente (PEC_NOTIFY).";
+      await caricaMessaggi(istanzaId);
+    }
+
     async function logoutBackoffice() {
       await fetch("/api/auth/logout", { method: "POST" });
       location.reload();
@@ -141,12 +203,29 @@
             </div>
             <div class="row">
               <button class="btn btn-sm" onclick="caricaAllegati('${ist.id}')">Allegati</button>
+              <button class="btn btn-secondary btn-sm" onclick="toggleMessaggi('${ist.id}')">Messaggi</button>
               <button class="btn btn-secondary btn-sm" onclick="toggleEsito('${ist.id}')">Registra Esito Istruttoria</button>
             </div>
           </div>
 
           <div id="allegati-${ist.id}" style="margin-top:8px;"></div>
-
+          <div id="messaggi-${ist.id}" class="esito-box hidden">
+            <h4 style="margin:0 0 8px 0;">Messaggistica / Comunicazioni — ${ist.platform_name || ist.id}</h4>
+            <div id="messaggi-lista-${ist.id}" style="margin-bottom:10px; font-size:13px;"></div>
+            <div style="margin-bottom:8px;">
+              <label for="msg-oggetto-${ist.id}">Oggetto</label>
+              <input id="msg-oggetto-${ist.id}" type="text" value="Comunicazione Istruttoria PAD" style="width:100%; box-sizing:border-box;" />
+            </div>
+            <div style="margin-bottom:8px;">
+              <label for="msg-testo-${ist.id}">Messaggio al dichiarante</label>
+              <textarea id="msg-testo-${ist.id}" placeholder="Scrivi una richiesta di integrazione o una comunicazione..."></textarea>
+            </div>
+            <div class="row">
+              <button class="btn btn-sm" onclick="inviaMessaggio('${ist.id}')">Invia Messaggio (PEC/Outbox)</button>
+              <button class="btn btn-secondary btn-sm" onclick="toggleMessaggi('${ist.id}')">Chiudi</button>
+            </div>
+            <div id="msg-stato-${ist.id}" class="msg"></div>
+          </div>
           <div id="esito-${ist.id}" class="esito-box hidden">
             <h4 style="margin:0 0 8px 0;">Esito Istruttoria — ${ist.platform_name || ist.id}</h4>
             <div class="row" style="margin-bottom:8px;">

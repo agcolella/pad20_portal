@@ -22,7 +22,72 @@ class EsitoIstruttoriaRequest(BaseModel):
     note: str
     durata_mesi_certificazione: int = 12
 
+class NuovoMessaggioRequest(BaseModel):
+    testo: str
+    oggetto: str = "Comunicazione Istruttoria PAD"
 
+
+@router.get("/istanze/{istanza_id}/messaggi")
+async def lista_messaggi_istruttoria(
+    istanza_id: uuid.UUID,
+    session: dict = Depends(require_roles("ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Restituisce lo storico dei messaggi/comunicazioni PEC relativi all'istanza."""
+    res = await db.execute(
+        select(OutboxEvent)
+        .where(
+            OutboxEvent.aggregate_id == istanza_id,
+            OutboxEvent.event_type == "PEC_NOTIFY",
+        )
+        .order_by(OutboxEvent.id.desc())
+    )
+    eventi = res.scalars().all()
+    return [
+        {
+            "id": str(e.id),
+            "oggetto": (e.payload or {}).get("oggetto", "Notifica / Esito"),
+            "testo": (e.payload or {}).get("testo") or (e.payload or {}).get("note", ""),
+            "mittente": (e.payload or {}).get("mittente", "Sistema"),
+            "created_at": e.created_at.isoformat() if getattr(e, "created_at", None) else None,
+        }
+        for e in eventi
+    ]
+
+
+@router.post("/istanze/{istanza_id}/messaggi")
+async def invia_messaggio_istruttoria(
+    istanza_id: uuid.UUID,
+    body: NuovoMessaggioRequest,
+    session: dict = Depends(require_roles("ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Invia una comunicazione/richiesta integrazione al dichiarante accodando un evento PEC_NOTIFY."""
+    res = await db.execute(select(IstanzaCertificazione).where(IstanzaCertificazione.id == istanza_id))
+    istanza = res.scalar_one_or_none()
+    if not istanza:
+        raise HTTPException(status_code=404, detail="Istanza non trovata.")
+
+    testo = body.testo.strip()
+    if not testo:
+        raise HTTPException(status_code=400, detail="Il testo del messaggio non può essere vuoto.")
+
+    evento = OutboxEvent(
+        aggregate_id=istanza.id,
+        event_type="PEC_NOTIFY",
+        payload={
+            "istanza_id": str(istanza.id),
+            "oggetto": body.oggetto.strip() or "Comunicazione Istruttoria PAD",
+            "testo": testo,
+            "mittente": session.get("fiscal_code", "ISTRUTTORE"),
+        },
+    )
+    db.add(evento)
+    await db.commit()
+    await db.refresh(evento)
+    return {"id": str(evento.id), "status": "queued"}
+
+    
 @router.get("/istanze")
 async def lista_istanze_istruttoria(
     stato: Optional[str] = None,
