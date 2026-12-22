@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Literal, Optional
 import magic
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import build_pdfa, canonicalize_jcs
@@ -518,36 +518,30 @@ class MessaggioPayload(BaseModel):
     testo: str
 
 @router.get("/istanze/{istanza_id}/messaggi")
-async def lista_messaggi_dichiarante(
+async def lista_messaggi_istanza(
     istanza_id: uuid.UUID,
-    session: dict = Depends(require_roles("DICHIARANTE")),
+    session: dict = Depends(require_roles("DICHIARANTE", "ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO", "ADMIN_SISTEMA")),
     db: AsyncSession = Depends(get_db),
 ):
-    res = await db.execute(select(IstanzaCertificazione).where(IstanzaCertificazione.id == istanza_id))
-    istanza = res.scalar_one_or_none()
-    if not istanza:
-        raise HTTPException(status_code=404, detail="Istanza non trovata.")
-    if str(istanza.organizzazione_id) not in session.get("organizzazione_ids", []):
-        raise HTTPException(status_code=403, detail="Accesso negato all'istanza.")
-
-    ev_res = await db.execute(
-        select(OutboxEvent)
-        .where(
-            OutboxEvent.aggregate_id == istanza_id,
-            OutboxEvent.event_type == "PEC_NOTIFY",
-        )
-        .order_by(OutboxEvent.id.desc())
+    res = await db.execute(
+        text("""
+            SELECT id, mittente_cf, mittente_ruolo, testo, created_at
+            FROM istanze_messaggi
+            WHERE istanza_id = :iid
+            ORDER BY created_at ASC
+        """),
+        {"iid": str(istanza_id)},
     )
-    eventi = ev_res.scalars().all()
+    rows = res.mappings().all()
     return [
         {
-            "id": str(e.id),
-            "mittente_ruolo": (e.payload or {}).get("mittente_ruolo", "BACKOFFICE_AGID"),
-            "mittente_cf": (e.payload or {}).get("mittente_cf") or (e.payload or {}).get("mittente", "Back-Office AgID"),
-            "testo": (e.payload or {}).get("testo") or (e.payload or {}).get("note", ""),
-            "created_at": e.created_at.isoformat() if getattr(e, "created_at", None) else "",
+            "id": str(r["id"]),
+            "mittente_cf": r["mittente_cf"],
+            "mittente_ruolo": r["mittente_ruolo"],
+            "testo": r["testo"],
+            "created_at": r["created_at"].isoformat() if r["created_at"] else "",
         }
-        for e in eventi
+        for r in rows
     ]
 @router.post("/istanze/{istanza_id}/messaggi")
 async def invia_messaggio_istanza(

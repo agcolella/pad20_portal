@@ -55,41 +55,76 @@ async def lista_messaggi_istruttoria(
     ]
 
 
+@router.get("/istanze/{istanza_id}/messaggi")
+async def lista_messaggi_istruttoria(
+    istanza_id: uuid.UUID,
+    session: dict = Depends(require_roles("ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO", "ADMIN_SISTEMA")),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(
+        text("""
+            SELECT id, mittente_cf, mittente_ruolo, testo, created_at
+            FROM istanze_messaggi
+            WHERE istanza_id = :iid
+            ORDER BY created_at ASC
+        """),
+        {"iid": str(istanza_id)},
+    )
+    rows = res.mappings().all()
+    return [
+        {
+            "id": str(r["id"]),
+            "oggetto": "Back-Office AgID" if r["mittente_ruolo"] == "BACKOFFICE_AGID" else "Dichiarante",
+            "mittente": r["mittente_cf"],
+            "mittente_cf": r["mittente_cf"],
+            "mittente_ruolo": r["mittente_ruolo"],
+            "testo": r["testo"],
+            "created_at": r["created_at"].isoformat() if r["created_at"] else "",
+        }
+        for r in rows
+    ]
+
+
 @router.post("/istanze/{istanza_id}/messaggi")
 async def invia_messaggio_istruttoria(
     istanza_id: uuid.UUID,
     body: NuovoMessaggioRequest,
-    session: dict = Depends(require_roles("ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO")),
+    session: dict = Depends(require_roles("ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO", "ADMIN_SISTEMA")),
     db: AsyncSession = Depends(get_db),
 ):
-    """Invia una comunicazione/richiesta integrazione al dichiarante accodando un evento PEC_NOTIFY."""
-    res = await db.execute(select(IstanzaCertificazione).where(IstanzaCertificazione.id == istanza_id))
-    istanza = res.scalar_one_or_none()
-    if not istanza:
-        raise HTTPException(status_code=404, detail="Istanza non trovata.")
-
-    testo = body.testo.strip()
+    testo = (body.testo or "").strip()
     if not testo:
         raise HTTPException(status_code=400, detail="Il testo del messaggio non può essere vuoto.")
 
-    evento = OutboxEvent(
-        aggregate_id=istanza.id,
-        event_type="PEC_NOTIFY",
-        payload={
-            "istanza_id": str(istanza.id),
-            "oggetto": body.oggetto.strip() or "Comunicazione Istruttoria PAD",
+    # 1. Salva nella tabella condivisa della chat bidirezionale
+    await db.execute(
+        text("""
+            INSERT INTO istanze_messaggi (istanza_id, mittente_cf, mittente_ruolo, testo)
+            VALUES (:iid, :cf, 'BACKOFFICE_AGID', :testo)
+        """),
+        {
+            "iid": str(istanza_id),
+            "cf": session["fiscal_code"],
             "testo": testo,
-            "mittente_ruolo": "BACKOFFICE_AGID",
-            "mittente_cf": session.get("fiscal_code", "ISTRUTTORE"),
-            "mittente": session.get("fiscal_code", "ISTRUTTORE"),
         },
     )
-    
-    db.add(evento)
-    await db.commit()
-    await db.refresh(evento)
-    return {"id": str(evento.id), "status": "queued"}
 
+    # 2. (Opzionale) Accoda anche la notifica PEC su OutboxEvent
+    evento = OutboxEvent(
+        aggregate_id=istanza_id,
+        event_type="PEC_NOTIFY",
+        payload={
+            "istanza_id": str(istanza_id),
+            "oggetto": (body.oggetto or "Comunicazione Istruttoria PAD").strip(),
+            "testo": testo,
+            "mittente_ruolo": "BACKOFFICE_AGID",
+            "mittente_cf": session["fiscal_code"],
+        },
+    )
+    db.add(evento)
+
+    await db.commit()
+    return {"status": "sent", "mittente_ruolo": "BACKOFFICE_AGID"}S
 
 @router.get("/istanze")
 async def lista_istanze_istruttoria(
