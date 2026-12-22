@@ -33,7 +33,13 @@ class S3StorageService:
         else:
             LOCAL_FALLBACK_DIR.mkdir(parents=True, exist_ok=True)
 
-    async def put_bytes(self, key: str, data: bytes, content_type: str) -> str:
+async def put_bytes(self, key: str, data: bytes, content_type: str) -> str:
+        print(
+            f"[STORAGE UPLOAD] fallback={self.use_local_fallback} | "
+            f"endpoint={settings.s3_endpoint_url!r} | "
+            f"bucket={getattr(self, 'bucket', None)!r} | "
+            f"key={key!r} | bytes={len(data)}"
+        )
         if self.use_local_fallback:
             target = LOCAL_FALLBACK_DIR / key
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -48,6 +54,9 @@ class S3StorageService:
                 ContentType=content_type,
             )
 
+        await asyncio.to_thread(_upload)
+        return key
+        
     async def get_bytes(self, key: str) -> bytes:
         if self.use_local_fallback:
             return (LOCAL_FALLBACK_DIR / key).read_bytes()
