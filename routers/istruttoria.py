@@ -12,6 +12,7 @@ from db.models import IstanzaAllegato, IstanzaCertificazione, Organizzazione, Ou
 from db.session import get_db
 from services.pcp_verifier import verifica_schede_pcp_su_pdnd
 from services.storage_s3 import storage_service
+from botocore.exceptions import ClientError
 
 router = APIRouter(prefix="/api/istruttoria", tags=["Back-Office Istruttoria AgID"])
 
