@@ -79,15 +79,18 @@ async def invia_messaggio_istruttoria(
             "istanza_id": str(istanza.id),
             "oggetto": body.oggetto.strip() or "Comunicazione Istruttoria PAD",
             "testo": testo,
+            "mittente_ruolo": "BACKOFFICE_AGID",
+            "mittente_cf": session.get("fiscal_code", "ISTRUTTORE"),
             "mittente": session.get("fiscal_code", "ISTRUTTORE"),
         },
     )
+    
     db.add(evento)
     await db.commit()
     await db.refresh(evento)
     return {"id": str(evento.id), "status": "queued"}
 
-    
+
 @router.get("/istanze")
 async def lista_istanze_istruttoria(
     stato: Optional[str] = None,

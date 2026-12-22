@@ -826,12 +826,14 @@ async function popolaDatiEsempioRT20() {
     }
     box.innerHTML = msgs.map(m => {
       const isBo = m.mittente_ruolo === "BACKOFFICE_AGID";
+      const dataStr = m.created_at ? m.created_at.slice(0, 16).replace("T", " ") : "";
+      const cfStr = m.mittente_cf || m.mittente || "-";
       return `
         <div class="chat-msg ${isBo ? "chat-msg-bo" : "chat-msg-user"}">
           <div style="font-size:0.75rem; color:var(--muted);">
-            <b>${isBo ? "Back-Office AgID" : "Dichiarante"}</b> (${m.mittente_cf}) — ${m.created_at.slice(0, 16).replace("T", " ")}
+            <b>${isBo ? "Back-Office AgID" : "Dichiarante"}</b> (${cfStr})${dataStr ? " — " + dataStr : ""}
           </div>
-          <div style="font-size:0.9rem; margin-top:2px;">${m.testo}</div>
+          <div style="font-size:0.9rem; margin-top:2px;">${m.testo || ""}</div>
         </div>`;
     }).join("");
     box.scrollTop = box.scrollHeight;

@@ -518,31 +518,37 @@ class MessaggioPayload(BaseModel):
     testo: str
 
 @router.get("/istanze/{istanza_id}/messaggi")
-async def lista_messaggi_istanza(
+async def lista_messaggi_dichiarante(
     istanza_id: uuid.UUID,
-    session: dict = Depends(require_roles("DICHIARANTE", "ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO", "ADMIN_SISTEMA")),
+    session: dict = Depends(require_roles("DICHIARANTE")),
     db: AsyncSession = Depends(get_db),
 ):
-    res = await db.execute(
-        text("""
-            SELECT id, mittente_cf, mittente_ruolo, testo, created_at
-            FROM istanze_messaggi
-            WHERE istanza_id = :iid
-            ORDER BY created_at ASC
-        """),
-        {"iid": str(istanza_id)},
+    res = await db.execute(select(IstanzaCertificazione).where(IstanzaCertificazione.id == istanza_id))
+    istanza = res.scalar_one_or_none()
+    if not istanza:
+        raise HTTPException(status_code=404, detail="Istanza non trovata.")
+    if str(istanza.organizzazione_id) not in session.get("organizzazione_ids", []):
+        raise HTTPException(status_code=403, detail="Accesso negato all'istanza.")
+
+    ev_res = await db.execute(
+        select(OutboxEvent)
+        .where(
+            OutboxEvent.aggregate_id == istanza_id,
+            OutboxEvent.event_type == "PEC_NOTIFY",
+        )
+        .order_by(OutboxEvent.id.desc())
     )
+    eventi = ev_res.scalars().all()
     return [
         {
-            "id": str(r.id),
-            "mittente_cf": r.mittente_cf,
-            "mittente_ruolo": r.mittente_ruolo,
-            "testo": r.testo,
-            "created_at": r.created_at.isoformat(),
+            "id": str(e.id),
+            "mittente_ruolo": (e.payload or {}).get("mittente_ruolo", "BACKOFFICE_AGID"),
+            "mittente_cf": (e.payload or {}).get("mittente_cf") or (e.payload or {}).get("mittente", "Back-Office AgID"),
+            "testo": (e.payload or {}).get("testo") or (e.payload or {}).get("note", ""),
+            "created_at": e.created_at.isoformat() if getattr(e, "created_at", None) else "",
         }
-        for r in res.fetchall()
+        for e in eventi
     ]
-
 @router.post("/istanze/{istanza_id}/messaggi")
 async def invia_messaggio_istanza(
     istanza_id: uuid.UUID,
