@@ -921,6 +921,68 @@ async function popolaDatiEsempioRT20() {
   }
 
   refreshAuth();
+
+function renderBadgeRevisione(ist) {
+  const rev = ist.revisione || 1;
+  return rev > 1
+    ? `<span class="badge" style="background:#fef3c7; color:#92400e;">Rev. ${rev}</span>`
+    : `<span class="badge">Rev. 1</span>`;
+}
+
+function renderAzioniIstanza(ist) {
+  const statiRichiamabili = ["SOTTOMESSA", "PROTOCOLLATA", "IN_ISTRUTTORIA"];
+  if (statiRichiamabili.includes(ist.stato)) {
+    return `
+      <button class="btn btn-secondary btn-sm" onclick="richiamaIstanza('${ist.id}', '${ist.protocol_number}')">
+        Richiama / Integra documenti
+      </button>
+    `;
+  }
+  if (ist.stato === "BOZZA" || ist.stato === "IN_INTEGRAZIONE") {
+    return `
+      <button class="btn btn-success btn-sm" onclick="sottomettiIstanza('${ist.id}')">
+        Sottometti e Protocolla
+      </button>
+    `;
+  }
+  return "";
+}
+
+async function richiamaIstanza(istanzaId, protocolNumber) {
+  const ok = confirm(
+    `Vuoi richiamare l'istanza ${protocolNumber} per caricare nuovi documenti?\n` +
+    `Il protocollo Josh attuale verrà archiviato nello storico e dovrai sottomettere e protocollare nuovamente l'istanza.`
+  );
+  if (!ok) return;
+
+  const res = await fetch(`/api/dichiarante/istanze/${istanzaId}/richiama`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" }
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    alert(data.detail || `Errore HTTP ${res.status} durante il richiamo dell'istanza.`);
+    return;
+  }
+
+  alert(data.message || "Istanza richiamata. Ora puoi caricare nuovi documenti e procedere con una nuova sottomissione.");
+  location.reload();
+}
+
+async function sottomettiIstanza(istanzaId) {
+  const res = await fetch(`/api/dichiarante/istanze/${istanzaId}/sottometti`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" }
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    alert(data.detail || `Errore HTTP ${res.status} durante la sottomissione.`);
+    return;
+  }
+  alert(`Istanza sottomessa (Rev. ${data.revisione}) e inviata a protocollazione.`);
+  location.reload();
+}
+
 </script>
 </body>
 </html>

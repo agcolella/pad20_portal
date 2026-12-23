@@ -122,9 +122,11 @@ async def upload_allegato_su_portale(
         raise HTTPException(status_code=404, detail="Istanza non trovata.")
     if str(istanza.organizzazione_id) not in session.get("organizzazione_ids", []):
         raise HTTPException(status_code=403, detail="Accesso negato all'istanza.")
-    if istanza.stato != "BOZZA":
-        raise HTTPException(status_code=409, detail="L'istanza è già stata sottomessa; non è più possibile modificare gli allegati.")
-
+    if istanza.stato not in ("BOZZA", "IN_INTEGRAZIONE"):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Non è possibile caricare allegati nello stato attuale ({istanza.stato}). Richiama prima l'istanza per integrazione.",
+        )
     raw_bytes = await file.read()
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="Il file caricato è vuoto.")
@@ -217,6 +219,7 @@ async def upload_allegato_su_portale(
         signer_cn=sig_res.signer_cn if sig_res else None,
         signature_details=sig_res.raw_details if sig_res else None,
         uploaded_by_cf=session["fiscal_code"],
+        revisione=istanza.revisione or 1,
     )
     db.add(allegato)
     await db.commit()
@@ -269,6 +272,16 @@ async def sottometti_istanza_definitiva(
     if not istanza:
         raise HTTPException(status_code=404, detail="Istanza non trovata.")
 
+    # 1. Verifica che l'istanza sia in stato sottomettibile (BOZZA o IN_INTEGRAZIONE)
+    if istanza.stato not in ("BOZZA", "IN_INTEGRAZIONE"):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Impossibile sottomettere l'istanza nello stato attuale ({istanza.stato}). Richiama prima l'istanza per integrazione.",
+        )
+
+    rev = istanza.revisione or 1
+    is_ripresentazione = rev > 1
+
     # Aggiorna checklist e test PCP se inviati dal frontend in fase di sottomissione
     if payload is not None:
         if payload.checklist_items is not None:
@@ -276,6 +289,7 @@ async def sottometti_istanza_definitiva(
         if payload.pcp_tests is not None:
             istanza.pcp_tests = payload.pcp_tests
         await db.flush()
+
     # Verifica che ogni requisito con compliance_status = "NO" abbia una motivazione
     missing_motivations = []
     for item in (istanza.checklist_items or []):
@@ -300,6 +314,7 @@ async def sottometti_istanza_definitiva(
                 "requisiti_senza_motivazione": missing_motivations,
             },
         )
+
     pcp_summary = validate_pcp_tests(istanza.pcp_tests, rules_version=istanza.rules_version)
     pcp_ok = pcp_summary.get("valid_syntax") is True and pcp_summary.get("all_areas_certifiable") is True
     if not pcp_ok:
@@ -310,11 +325,14 @@ async def sottometti_istanza_definitiva(
                 "summary": pcp_summary,
             },
         )
-        
+
     res_all = await db.execute(select(IstanzaAllegato).where(IstanzaAllegato.istanza_id == istanza.id))
     allegati = res_all.scalars().all()
     if not any(a.categoria == "ISTANZA_FIRMATA" and a.signature_valid for a in allegati):
-        raise HTTPException(status_code=422, detail="Caricare sul portale l'istanza firmata digitalmente (CAdES o PAdES) prima dell'invio.")
+        raise HTTPException(
+            status_code=422,
+            detail="Caricare sul portale l'istanza firmata digitalmente (CAdES o PAdES) prima dell'invio.",
+        )
 
     org_res = await db.execute(select(Organizzazione).where(Organizzazione.id == istanza.organizzazione_id))
     org = org_res.scalar_one()
@@ -322,6 +340,7 @@ async def sottometti_istanza_definitiva(
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     manifest = {
         "protocol_number": istanza.protocol_number,
+        "revisione": rev,
         "rules_version": istanza.rules_version,
         "platform_name": istanza.platform_name,
         "platform_version": istanza.platform_version,
@@ -334,6 +353,7 @@ async def sottometti_istanza_definitiva(
                 "sha256": a.sha256,
                 "signature_format": a.signature_format,
                 "signer_cf": a.signer_cf,
+                "revisione": getattr(a, "revisione", 1),
             }
             for a in allegati
         ],
@@ -344,12 +364,13 @@ async def sottometti_istanza_definitiva(
         meta={
             "submission_id": str(istanza.id),
             "protocol_number": istanza.protocol_number,
+            "revisione": rev,
             "rules_version": istanza.rules_version,
             "platform_name": istanza.platform_name,
             "platform_version": istanza.platform_version,
             "included_classes": ["CLASSE_1", "CLASSE_2", "CLASSE_3"],
             "pcp_sheets_count": len(istanza.pcp_tests),
-            "status": "SUBMITTED_PORTAL_ONLY_FILES",
+            "status": "RESUBMITTED_PORTAL_ONLY_FILES" if is_ripresentazione else "SUBMITTED_PORTAL_ONLY_FILES",
         },
         declarant={
             "subject": {"fiscal_code": istanza.declarant_cf, "role": istanza.declarant_role},
@@ -360,10 +381,12 @@ async def sottometti_istanza_definitiva(
         submitted_at=now_iso,
     )
     pdfa_sha256 = hashlib.sha256(pdfa_bytes).hexdigest()
-    pdfa_s3_key = f"{istanza.id}/manifest_{pdfa_sha256}.pdf"
+
+    # 2. Chiave su Cloudflare R2 organizzata per Organizzazione Associata
+    pdfa_s3_key = f"organizzazioni/{istanza.organizzazione_id}/istanze/{istanza.id}/manifest_rev{rev}_{pdfa_sha256}.pdf"
     await storage_service.put_bytes(pdfa_s3_key, pdfa_bytes, "application/pdf")
 
-    # Versamento diretto su Protocollo Josh (Modalità A: zero allegati PEC richiesti all'utente)
+    # 3. Versamento diretto su Protocollo Josh (nuova protocollazione ad ogni sottomissione/revisione)
     if settings.josh_direct_registration:
         allegati_con_bytes = []
         for a in allegati:
@@ -373,6 +396,7 @@ async def sottometti_istanza_definitiva(
         josh_res = await josh_service.registra_istanza_da_portale(
             istanza_meta={
                 "protocol_number": istanza.protocol_number,
+                "revisione": rev,
                 "platform_name": istanza.platform_name,
                 "legal_name": org.denominazione,
                 "pec": org.pec,
@@ -393,17 +417,37 @@ async def sottometti_istanza_definitiva(
     istanza.pcp_validation_summary = pcp_summary
     istanza.submitted_at = datetime.now(timezone.utc)
 
+    # 4. Traccia visibile in istanze_messaggi per il Back Office
+    if is_ripresentazione:
+        prot_info = istanza.josh_numero_protocollo or "in attesa di protocollazione"
+        testo_msg = (
+            f"[NUOVA SOTTOMISSIONE] Istanza ripresentata (revisione {rev}). "
+            f"Nuovo protocollo Josh: {prot_info}."
+        )
+        await db.execute(
+            text("""
+                INSERT INTO istanze_messaggi (istanza_id, mittente_cf, mittente_ruolo, testo)
+                VALUES (:iid, :cf, 'DICHIARANTE', :testo)
+            """),
+            {
+                "iid": str(istanza.id),
+                "cf": session["fiscal_code"],
+                "testo": testo_msg,
+            },
+        )
+
     await db.commit()
     return {
         "istanza_id": str(istanza.id),
         "protocol_number": istanza.protocol_number,
+        "revisione": rev,
+        "is_ripresentazione": is_ripresentazione,
         "stato": istanza.stato,
         "josh_numero_protocollo": istanza.josh_numero_protocollo,
         "payload_sha256": payload_sha256,
         "pdfa_sha256": pdfa_sha256,
         "note": "Tutti gli allegati sono stati acquisiti e sigillati sul portale. Non inviare file via PEC.",
     }
-
 
 
 @router.get("/istanze/{istanza_id}/manifest.json")
@@ -530,6 +574,69 @@ from sqlalchemy import text
 
 class MessaggioPayload(BaseModel):
     testo: str
+
+@router.post("/istanze/{istanza_id}/richiama")
+async def richiama_istanza_per_integrazione(
+    istanza_id: uuid.UUID,
+    session: dict = Depends(require_roles("DICHIARANTE")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Riporta un'istanza già presentata in stato BOZZA per caricare nuovi documenti e ripresentarla."""
+    res = await db.execute(select(IstanzaCertificazione).where(IstanzaCertificazione.id == istanza_id))
+    istanza = res.scalar_one_or_none()
+    if not istanza:
+        raise HTTPException(status_code=404, detail="Istanza non trovata.")
+    if str(istanza.organizzazione_id) not in session.get("organizzazione_ids", []):
+        raise HTTPException(status_code=403, detail="Accesso negato all'istanza.")
+
+    stati_richiamabili = {"SOTTOMESSA", "IN_ISTRUTTORIA"}
+    if istanza.stato not in stati_richiamabili:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Impossibile richiamare l'istanza nello stato attuale ({istanza.stato}).",
+        )
+
+    vecchio_stato = istanza.stato
+    vecchio_protocollo = getattr(istanza, "protocol_number", None) or getattr(istanza, "josh_numero_protocollo", None)
+
+    # Riporta in stato modificabile e resetta il protocollo corrente per forzare nuova protocollazione
+    istanza.stato = "BOZZA"
+    if hasattr(istanza, "protocol_number"):
+        istanza.protocol_number = None
+    if hasattr(istanza, "josh_numero_protocollo"):
+        istanza.josh_numero_protocollo = None
+
+    # Se hai aggiunto la colonna revisione:
+    if hasattr(istanza, "revisione"):
+        istanza.revisione = (istanza.revisione or 1) + 1
+
+    # Registra traccia nella chat/audit condivisa tra Dichiarante e Back Office
+    nota_richiamo = (
+        f"[RICHIAMO ISTANZA] L'istanza è stata richiamata dal dichiarante dallo stato {vecchio_stato} "
+        f"(protocollo precedente: {vecchio_protocollo or 'N/D'}) per caricamento nuovi documenti. "
+        f"Dovrà essere nuovamente sottomessa e protocollata."
+    )
+    await db.execute(
+        text("""
+            INSERT INTO istanze_messaggi (istanza_id, mittente_cf, mittente_ruolo, testo)
+            VALUES (:iid, :cf, 'DICHIARANTE', :testo)
+        """),
+        {
+            "iid": str(istanza.id),
+            "cf": session["fiscal_code"],
+            "testo": nota_richiamo,
+        },
+    )
+
+    await db.commit()
+    await db.refresh(istanza)
+
+    return {
+        "istanza_id": str(istanza.id),
+        "stato": istanza.stato,
+        "protocollo_precedente": vecchio_protocollo,
+        "message": "Istanza richiamata con successo. Ora puoi caricare nuovi documenti e procedere a una nuova sottomissione e protocollazione.",
+    }
 
 @router.get("/istanze/{istanza_id}/messaggi")
 async def lista_messaggi_istanza(

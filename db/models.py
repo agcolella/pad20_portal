@@ -68,7 +68,24 @@ class IstanzaCertificazione(Base):
     rules_version = Column(String(32), nullable=False)  # PAD_1.0_CAP_3 | PAD_2.0_ALLEGATO_2
     stato = Column(String(32), nullable=False, default="BOZZA", index=True)
     # BOZZA -> SOTTOMESSA -> PROTOCOLLATA -> IN_ISTRUTTORIA -> OK_REQ2 -> OK_REQ3 -> RIFIUTATA
+    # (in caso di richiamo: da SOTTOMESSA/PROTOCOLLATA/IN_ISTRUTTORIA -> IN_INTEGRAZIONE -> SOTTOMESSA -> PROTOCOLLATA)
 
+    # --- NUOVI CAMPI PER REVISIONE E STORICO PROTOCOLLI ---
+    revisione = Column(Integer, nullable=False, default=1)
+    storico_protocolli = Column(JSONB, nullable=False, default=list)
+    # Esempio elemento:
+    # {
+    #   "revisione": 1,
+    #   "stato_precedente": "SOTTOMESSA",
+    #   "josh_id_documento": "...",
+    #   "josh_numero_protocollo": "...",
+    #   "josh_data_protocollo": "2026-12-23T10:15:00+00:00",
+    #   "submitted_at": "2026-12-23T10:14:00+00:00",
+    #   "richiamata_at": "2026-12-23T12:20:00+00:00",
+    #   "richiamata_da_cf": "RSSMRA80A01H501U"
+    # }
+    recalled_at = Column(DateTime(timezone=True), nullable=True)
+    # ------------------------------------------------------
     organizzazione_id = Column(UUID(as_uuid=True), ForeignKey("organizzazioni.id"), nullable=False, index=True)
     platform_name = Column(String(255), nullable=False)
     platform_version = Column(String(64), nullable=False)
@@ -134,6 +151,7 @@ class IstanzaAllegato(Base):
     uploaded_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     istanza = relationship("IstanzaCertificazione", back_populates="allegati")
+    revisione = Column(Integer, nullable=False, default=1)
 
 
 class AuditTrail(Base):
