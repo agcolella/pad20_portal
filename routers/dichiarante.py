@@ -597,31 +597,46 @@ async def richiama_istanza_per_integrazione(
     if str(istanza.organizzazione_id) not in session.get("organizzazione_ids", []):
         raise HTTPException(status_code=403, detail="Accesso negato all'istanza.")
 
-    stati_richiamabili = {"SOTTOMESSA", "IN_ISTRUTTORIA"}
+    stati_richiamabili = {"SOTTOMESSA", "PROTOCOLLATA", "IN_ISTRUTTORIA"}
     if istanza.stato not in stati_richiamabili:
         raise HTTPException(
             status_code=409,
             detail=f"Impossibile richiamare l'istanza nello stato attuale ({istanza.stato}).",
         )
 
+    now = datetime.now(timezone.utc)
     vecchio_stato = istanza.stato
-    vecchio_protocollo = getattr(istanza, "protocol_number", None) or getattr(istanza, "josh_numero_protocollo", None)
+    vecchio_josh_protocollo = istanza.josh_numero_protocollo
 
-    # Riporta in stato modificabile e resetta il protocollo corrente per forzare nuova protocollazione
+    # Archivia il protocollo Josh precedente nello storico (se presente)
+    if vecchio_josh_protocollo or istanza.josh_id_documento:
+        storico = list(istanza.storico_protocolli or [])
+        storico.append({
+            "revisione": istanza.revisione or 1,
+            "stato_precedente": vecchio_stato,
+            "josh_id_documento": istanza.josh_id_documento,
+            "josh_numero_protocollo": vecchio_josh_protocollo,
+            "josh_data_protocollo": istanza.josh_data_protocollo.isoformat() if istanza.josh_data_protocollo else None,
+            "submitted_at": istanza.submitted_at.isoformat() if istanza.submitted_at else None,
+            "richiamata_at": now.isoformat(),
+            "richiamata_da_cf": session["fiscal_code"],
+        })
+        istanza.storico_protocolli = storico
+
+    # Non toccare istanza.protocol_number (NOT NULL / UNIQUE)
+    istanza.josh_id_documento = None
+    istanza.josh_numero_protocollo = None
+    istanza.josh_data_protocollo = None
+
     istanza.stato = "BOZZA"
-    if hasattr(istanza, "protocol_number"):
-        istanza.protocol_number = None
-    if hasattr(istanza, "josh_numero_protocollo"):
-        istanza.josh_numero_protocollo = None
-
-    # Se hai aggiunto la colonna revisione:
-    if hasattr(istanza, "revisione"):
-        istanza.revisione = (istanza.revisione or 1) + 1
+    istanza.revisione = (istanza.revisione or 1) + 1
+    istanza.recalled_at = now
 
     # Registra traccia nella chat/audit condivisa tra Dichiarante e Back Office
     nota_richiamo = (
-        f"[RICHIAMO ISTANZA] L'istanza è stata richiamata dal dichiarante dallo stato {vecchio_stato} "
-        f"(protocollo precedente: {vecchio_protocollo or 'N/D'}) per caricamento nuovi documenti. "
+        f"[RICHIAMO ISTANZA] L'istanza {istanza.protocol_number} è stata richiamata dal dichiarante "
+        f"dallo stato {vecchio_stato} (protocollo Josh precedente: {vecchio_josh_protocollo or 'N/D'}) "
+        f"per caricamento nuovi documenti (revisione {istanza.revisione}). "
         f"Dovrà essere nuovamente sottomessa e protocollata."
     )
     await db.execute(
@@ -641,11 +656,12 @@ async def richiama_istanza_per_integrazione(
 
     return {
         "istanza_id": str(istanza.id),
+        "protocol_number": istanza.protocol_number,
         "stato": istanza.stato,
-        "protocollo_precedente": vecchio_protocollo,
+        "revisione": istanza.revisione,
+        "protocollo_precedente": vecchio_josh_protocollo,
         "message": "Istanza richiamata con successo. Ora puoi caricare nuovi documenti e procedere a una nuova sottomissione e protocollazione.",
     }
-
 @router.get("/istanze/{istanza_id}/messaggi")
 async def lista_messaggi_istanza(
     istanza_id: uuid.UUID,
