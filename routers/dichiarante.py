@@ -164,7 +164,7 @@ async def upload_allegato_su_portale(
             detail="Questo file identico (stesso SHA-256) è già stato caricato per questa istanza.",
         )
 
-sig_required = categoria in ("ISTANZA_FIRMATA", "DELEGA_FIRMA")
+    sig_required = categoria in ("ISTANZA_FIRMATA", "DELEGA_FIRMA")
     sig_res = None
 
     if sig_required or detected_mime in ("application/pdf", "application/pkcs7-mime", "application/xml", "text/xml"):
