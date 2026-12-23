@@ -311,7 +311,7 @@ def _verify_cades_sync(raw_bytes: bytes, trust_roots: List[asn1_x509.Certificate
                     intermediate_certs=intermediates,
                     validation_context=vc,
                 )
-                validator.validate_usage({"non_repudiation"})
+                asyncio.run(validator.async_validate_usage({"non_repudiation"}))
                 trusted_ca = True
                 revocation_checked = ALLOW_REVOCATION_FETCH
             except (PathValidationError, RevokedError) as exc:
