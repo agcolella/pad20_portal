@@ -747,27 +747,49 @@ async function popolaDatiEsempioRT20() {
     setBtnDisabled("btnSottometti", true);
   }
 
-  async function loadOpenData() {
-    const res = await fetch("/api/opendata/registro", { cache: "no-store" });
-    const data = await res.json();
-    const tbody = document.getElementById("opendataTableBody");
-    if (!data.items || data.items.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted);">Nessuna piattaforma certificata attiva nel registro.</td></tr>`;
+async function loadOpenData() {
+  const tbody = document.getElementById("opendataTableBody"); // verifica l'id della tua tabella
+  if (!tbody) return;
+
+  try {
+    const res = await fetch(`/api/opendata/registro?_ts=${Date.now()}`, {
+      cache: "no-store",
+      headers: { "Cache-Control": "no-cache" }
+    });
+    if (!res.ok) {
+      tbody.innerHTML = `<tr><td colspan="6" style="color:var(--err);">Errore HTTP ${res.status} nel caricamento dell'albo.</td></tr>`;
       return;
     }
-    tbody.innerHTML = data.items.map(i => `
+
+    const data = await res.json();
+    const items = Array.isArray(data.items) ? data.items : [];
+
+    // Aggiorna eventuale label "Ultimo aggiornamento" se presente
+    const updEl = document.getElementById("opendataUpdatedAt");
+    if (updEl && data.updated_at) {
+      updEl.textContent = new Date(data.updated_at).toLocaleString("it-IT");
+    }
+
+    if (!items.length) {
+      tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">Nessuna piattaforma certificata presente nell'albo.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = items.map(i => `
       <tr>
-        <td><b>${i.ente_denominazione || "-"}</b></td>
-        <td class="mono">${i.codice_fiscale_piva || "-"}</td>
-        <td>${i.piattaforma || "<i>(Non specificata)</i>"} ${i.versione ? `<span class="badge badge-info">v.${i.versione}</span>` : ""}</td>
-        <td>${i.tipologia}</td>
-        <td>${i.regime_tecnico}</td>
-        <td class="mono">${i.uuid_componente_anac || "-"}</td>
-        <td>${(i.data_scadenza_certificazione || "").slice(0, 10)}</td>
+        <td><b>${i.piattaforma || "-"}</b> ${i.versione ? `v.${i.versione}` : ""}</td>
+        <td>${i.ente_denominazione || "-"} <br/><small class="mono">${i.codice_fiscale_piva || ""}${i.codice_ipa ? ` | IPA: ${i.codice_ipa}` : ""}</small></td>
+        <td>${i.tipologia || "-"}</td>
+        <td>${i.regime_tecnico || "-"}</td>
+        <td>${i.data_inizio_certificazione ? new Date(i.data_inizio_certificazione).toLocaleDateString("it-IT") : "-"}</td>
+        <td>${i.data_scadenza_certificazione ? new Date(i.data_scadenza_certificazione).toLocaleDateString("it-IT") : "-"}</td>
       </tr>
     `).join("");
+  } catch (err) {
+    console.error("Errore loadOpenData:", err);
+    tbody.innerHTML = `<tr><td colspan="6" style="color:var(--err);">Errore di rete nel caricamento dell'albo.</td></tr>`;
   }
-
+}
   async function verificaArtefatti() {
     const jf = document.getElementById("verifyJsonFile").files[0];
     if (!jf) return showAlert("Seleziona almeno il file JSON.", "err");
