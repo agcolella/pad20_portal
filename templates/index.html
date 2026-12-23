@@ -689,7 +689,9 @@ async function popolaDatiEsempioRT20() {
   }
 
   async function sottomettiIstanza() {
-    if (!currentIstanzaId) return showAlert("Crea prima una bozza di istanza al Punto 1.", "err");
+    if (!currentIstanzaId || currentIstanzaId === "undefined" || currentIstanzaId === "null") {
+      return showAlert("Crea prima una bozza di istanza al Punto 1.", "err");
+    }
 
     let checklist = [], pcp = [];
     try {
@@ -723,6 +725,7 @@ async function popolaDatiEsempioRT20() {
     });
     const data = await res.json();
     if (!res.ok) return showAlert(JSON.stringify(data.detail), "err");
+    // ... resto invariato
 
     document.getElementById("submitResultBox").innerHTML = `
       <div class="alert alert-ok">
@@ -969,7 +972,7 @@ async function richiamaIstanza(istanzaId, protocolNumber) {
   location.reload();
 }
 
-async function sottomettiIstanza(istanzaId) {
+async function sottomettiIstanzaDaLista(istanzaId) {
   const res = await fetch(`/api/dichiarante/istanze/${istanzaId}/sottometti`, {
     method: "POST",
     headers: { "Content-Type": "application/json" }
