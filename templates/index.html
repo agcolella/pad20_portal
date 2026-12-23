@@ -793,20 +793,23 @@ async function popolaDatiEsempioRT20() {
       tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">Nessuna istanza trovata.</td></tr>`;
       return;
     }
-    tbody.innerHTML = items.map(i => `
+    tbody.innerHTML = items.map(i => {
+      const id = i.id || i.istanza_id;
+      return `
       <tr>
         <td class="mono"><b>${i.protocol_number}</b></td>
         <td>${i.platform_name || "-"} ${i.platform_version ? `v.${i.platform_version}` : ""}</td>
         <td>${i.rules_version}</td>
         <td><span class="badge ${i.stato === "OK_REQ3" ? "badge-ok" : (i.stato === "RIFIUTATA" ? "badge-err" : "badge-info")}">${i.stato}</span></td>
-        <td>${i.submitted_at ? i.submitted_at.slice(0, 16).replace("T", " ") : "Bozza"}</td>
-        <td style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn btn-sm" onclick="apriChat('${i.id}', '${i.protocol_number}')">Messaggi</button>
-          <a href="/api/dichiarante/istanze/${i.id}/manifest.json" class="btn btn-secondary btn-sm" style="text-decoration:none;">JSON</a>
-          <a href="/api/dichiarante/istanze/${i.id}/pdfa" class="btn btn-secondary btn-sm" style="text-decoration:none;">PDF/A</a>
+        <td>${i.josh_numero_protocollo || "-"}</td>
+        <td>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" onclick="apriChat('${id}', '${i.protocol_number || ""}')">Messaggi</button>
+            ${renderAzioniIstanza(i)}
+          </div>
         </td>
-      </tr>
-    `).join("");
+      </tr>`;
+    }).join("");
   }
 
   async function apriChat(id, proto) {
@@ -933,17 +936,22 @@ function renderBadgeRevisione(ist) {
 }
 
 function renderAzioniIstanza(ist) {
+  const id = ist.id || ist.istanza_id;
+  const stato = String(ist.stato || ist.status || "").trim().toUpperCase();
   const statiRichiamabili = ["SOTTOMESSA", "PROTOCOLLATA", "IN_ISTRUTTORIA"];
-  if (statiRichiamabili.includes(ist.stato)) {
+
+  if (statiRichiamabili.includes(stato)) {
     return `
-      <button class="btn btn-secondary btn-sm" onclick="richiamaIstanza('${ist.id}', '${ist.protocol_number}')">
+      <button type="button" class="btn btn-secondary btn-sm"
+              onclick="richiamaIstanza('${id}', '${ist.protocol_number || ""}')">
         Richiama / Integra documenti
       </button>
     `;
   }
-  if (ist.stato === "BOZZA" || ist.stato === "IN_INTEGRAZIONE") {
+  if (stato === "BOZZA" || stato === "IN_INTEGRAZIONE") {
     return `
-      <button class="btn btn-success btn-sm" onclick="sottomettiIstanza('${ist.id}')">
+      <button type="button" class="btn btn-success btn-sm"
+              onclick="sottomettiIstanzaDaLista('${id}')">
         Sottometti e Protocolla
       </button>
     `;
