@@ -22,6 +22,7 @@ from services.protocollo_josh import josh_service
 from services.storage_s3 import storage_service
 from fastapi.responses import Response
 import json
+from services.signature_verifier import verify_digital_signature
 
 router = APIRouter(prefix="/api/dichiarante", tags=["Portale Dichiarante"])
 settings = get_settings()
@@ -163,11 +164,19 @@ async def upload_allegato_su_portale(
             detail="Questo file identico (stesso SHA-256) è già stato caricato per questa istanza.",
         )
 
-    sig_required = categoria in ("ISTANZA_FIRMATA", "DELEGA_FIRMA")
+sig_required = categoria in ("ISTANZA_FIRMATA", "DELEGA_FIRMA")
     sig_res = None
 
-    if sig_required or detected_mime in ("application/pdf", "application/pkcs7-mime"):
+    if sig_required or detected_mime in ("application/pdf", "application/pkcs7-mime", "application/xml", "text/xml"):
         sig_res = await verify_digital_signature(raw_bytes, file.filename or "", detected_mime)
+
+    # Se la firma è obbligatoria (art. 65 CAD), blocca l'upload se non è valida
+    if sig_required and (not sig_res or not sig_res.valid):
+        detail_msg = "; ".join(sig_res.errors) if (sig_res and sig_res.errors) else "Firma digitale non valida o assente."
+        raise HTTPException(
+            status_code=422,
+            detail=f"Verifica firma fallita (art. 65 CAD): {detail_msg}",
+        )
 
     # Verifica che il firmatario coincida con l'utente SPID/CIE o con il Legale Rappresentante dell'ente
     if sig_res and sig_res.valid and sig_res.signer_cf:
@@ -183,12 +192,13 @@ async def upload_allegato_su_portale(
                 detail=f"Il Codice Fiscale del firmatario ({sig_res.signer_cf}) non corrisponde al dichiarante o al legale rappresentante.",
             )
 
-    s3_key = f"{istanza.id}/{file_sha256}_{file.filename}"
+    # Percorso su Cloudflare R2 organizzato per Organizzazione Associata
+    s3_key = f"organizzazioni/{istanza.organizzazione_id}/istanze/{istanza.id}/{file_sha256}_{file.filename}"
     await storage_service.put_bytes(s3_key, raw_bytes, detected_mime)
 
     plain_s3_key = None
     if sig_res and sig_res.plain_bytes and sig_res.plain_bytes != raw_bytes:
-        plain_s3_key = f"{istanza.id}/plain_{file_sha256}.pdf"
+        plain_s3_key = f"organizzazioni/{istanza.organizzazione_id}/istanze/{istanza.id}/plain_{file_sha256}.pdf"
         await storage_service.put_bytes(plain_s3_key, sig_res.plain_bytes, "application/pdf")
 
     allegato = IstanzaAllegato(
@@ -217,9 +227,13 @@ async def upload_allegato_su_portale(
         "categoria": allegato.categoria,
         "filename": allegato.original_filename,
         "sha256": allegato.sha256,
+        "s3_key": allegato.s3_key,
         "signature_format": allegato.signature_format,
         "signature_valid": allegato.signature_valid,
         "signer_cf": allegato.signer_cf,
+        "trusted_ca": bool(sig_res.trusted_ca) if sig_res else False,
+        "revocation_checked": bool(sig_res.revocation_checked) if sig_res else False,
+        "warnings": sig_res.warnings if sig_res else [],
     }
 @router.post("/istanze/{istanza_id}/verifica-pdnd")
 async def precheck_pdnd_dichiarante(

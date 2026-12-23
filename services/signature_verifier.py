@@ -40,7 +40,7 @@ _CF_PATTERN = re.compile(r"(?:TINIT-)?([A-Z]{6}\d{2}[A-Z]\d{2}[A-Z]\d{3}[A-Z])",
 @dataclass
 class SignatureVerificationResult:
     valid: bool
-    signature_format: str = "NONE"  # "CAdES", "PAdES", "XAdES", "NONE"
+    signature_format: str = "NONE"
     signer_cf: Optional[str] = None
     signer_cn: Optional[str] = None
     issuer_cn: Optional[str] = None
@@ -52,6 +52,18 @@ class SignatureVerificationResult:
     errors: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
 
+    @property
+    def raw_details(self) -> dict:
+        return {
+            "validation_method": self.validation_method,
+            "signature_format": self.signature_format,
+            "trusted_ca": self.trusted_ca,
+            "revocation_checked": self.revocation_checked,
+            "issuer_cn": self.issuer_cn,
+            "signing_time": self.signing_time,
+            "errors": self.errors,
+            "warnings": self.warnings,
+        }
 
 class TSLTrustStore:
     """Gestisce il download, il parsing e la cache dei certificati CA qualificati dalla TSL AgID."""
@@ -348,23 +360,24 @@ def _verify_xades_sync(raw_bytes: bytes) -> SignatureVerificationResult:
         )
 
 
-async def verify_digital_signature(filename: str, raw_bytes: bytes) -> SignatureVerificationResult:
-    """
-    Entrypoint principale di verifica firme (CAdES, PAdES, XAdES) interna all'app.
-    Compatibile con i requisiti di sottoscrizione ex art. 65 CAD.
-    """
+async def verify_digital_signature(
+    raw_bytes: bytes,
+    filename: str = "",
+    detected_mime: str = "",
+) -> SignatureVerificationResult:
     lower = (filename or "").lower()
+    mime = (detected_mime or "").lower()
     trust_roots = await trust_store.get_trust_roots()
 
-    if lower.endswith(".p7m"):
+    if lower.endswith(".p7m") or mime == "application/pkcs7-mime":
         return await asyncio.to_thread(_verify_cades_sync, raw_bytes, trust_roots)
-    if lower.endswith(".pdf"):
+    if lower.endswith(".pdf") or mime == "application/pdf":
         return await asyncio.to_thread(_verify_pades_sync, raw_bytes, trust_roots)
-    if lower.endswith(".xml"):
+    if lower.endswith(".xml") or mime in ("application/xml", "text/xml"):
         return await asyncio.to_thread(_verify_xades_sync, raw_bytes)
 
     return SignatureVerificationResult(
         valid=False,
         signature_format="NONE",
-        errors=[f"Formato file non supportato per la verifica firma: {filename}"],
+        errors=[f"Formato file non supportato per la verifica firma: {filename or detected_mime}"],
     )
