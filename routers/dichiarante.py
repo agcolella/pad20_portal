@@ -2,6 +2,7 @@ import hashlib
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional
+from sqlalchemy.exc import IntegrityError
 
 import magic
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
@@ -222,7 +223,14 @@ async def upload_allegato_su_portale(
         revisione=istanza.revisione or 1,
     )
     db.add(allegato)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Questo file identico (stesso SHA-256) è già stato caricato per questa istanza.",
+        )
     await db.refresh(allegato)
 
     return {
