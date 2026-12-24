@@ -31,10 +31,10 @@
 
   <!-- Login AGID Istruttori / Operatori -->
   <div id="loginBox" class="card">
-    <h2>Accesso Istruttori / Operatori AgID</h2>
-    <p>Autenticati tramite SPID/CIE istituzionale per consultare le istanze, scaricare gli allegati e registrare gli esiti di istruttoria.</p>
+    <h2>Accesso Federato AgID Login (SPID / CIE / eIDAS) — Operatori AgID</h2>
+    <p>Autenticati tramite AgID Login istituzionale (SPID / CIE / eIDAS) per consultare le istanze, scaricare gli allegati e registrare gli esiti di istruttoria.</p>
     <div class="row">
-      <button class="btn" onclick="loginAgidBackoffice()">Accedi con SPID / CIE (AgID)</button>
+      <button class="btn" onclick="loginAgidBackoffice()">Accedi con AgID Login (SPID / CIE / eIDAS)</button>
       <button class="btn btn-secondary" onclick="loginDemoIstruttore('ISTRUTTORE_TECNICO')">Demo Istruttore Tecnico</button>
       <button class="btn btn-success" onclick="loginDemoIstruttore('DIRIGENTE_FIRMATARIO')">Demo Dirigente Firmatario</button>
     </div>
@@ -255,18 +255,39 @@ async function inviaMessaggioDaDettaglio(istanzaId) {
     }
 
     async function verificaSessione() {
+      const loginBox = document.getElementById("loginBox");
+      const panelBox = document.getElementById("panelBox");
+      const loginMsg = document.getElementById("loginMsg");
+
       const res = await fetch("/api/auth/me", { cache: "no-store" });
       if (!res.ok) {
-        document.getElementById("loginBox").classList.remove("hidden");
-        document.getElementById("panelBox").classList.add("hidden");
+        loginBox.classList.remove("hidden");
+        panelBox.classList.add("hidden");
         return;
       }
+
       const user = await res.json();
-      document.getElementById("loginBox").classList.add("hidden");
-      document.getElementById("panelBox").classList.remove("hidden");
-      const rolesText = (user.roles || []).join(", ") || user.role || "";
+      const userRoles = Array.isArray(user.roles)
+        ? user.roles.map(r => String(r).toUpperCase())
+        : (user.role ? [String(user.role).toUpperCase()] : []);
+
+      const ruoliAbilitati = ["ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO", "ADMIN_SISTEMA"];
+      const haRuoloBO = userRoles.some(r => ruoliAbilitati.includes(r));
+
+      if (!haRuoloBO) {
+        loginBox.classList.remove("hidden");
+        panelBox.classList.add("hidden");
+        if (loginMsg) {
+          loginMsg.textContent = `Utente ${user.fiscal_code || user.username || ""} autenticato con ruolo non abilitato al Back Office (${userRoles.join(", ") || "NESSUNO"}). Effettua l'accesso con AgID Login come operatore AgID.`;
+        }
+        return;
+      }
+
+      if (loginMsg) loginMsg.textContent = "";
+      loginBox.classList.add("hidden");
+      panelBox.classList.remove("hidden");
       document.getElementById("userInfo").innerHTML =
-        `Operatore: <strong>${user.fiscal_code || user.username || ""}</strong> <span class="badge">${rolesText}</span>`;
+        `Operatore: <strong>${user.fiscal_code || user.username || ""}</strong> <span class="badge">${userRoles.join(", ")}</span>`;
       await caricaIstanze();
     }
 
