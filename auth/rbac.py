@@ -32,6 +32,19 @@ async def resolve_user_context(
         roles.add("DICHIARANTE")
         org_ids.add(str(org.id))
 
+    # 3. Se la sessione è in modalità demo, preserva i ruoli già assegnati nel cookie firmato
+    if session_payload.get("mode") == "AGID_LOGIN_DEMO":
+        for r in session_payload.get("roles") or []:
+            if r:
+                roles.add(r)
+
+    if not roles:
+        # Utente autenticato SPID/CIE non ancora associato: può accreditare un nuovo ente
+        roles.add("DICHIARANTE")
+
+    session_payload["roles"] = sorted(roles)
+    session_payload["organizzazione_ids"] = sorted(org_ids)
+
     if not roles:
         # Utente autenticato SPID/CIE non ancora associato: può accreditare un nuovo ente
         roles.add("DICHIARANTE")
