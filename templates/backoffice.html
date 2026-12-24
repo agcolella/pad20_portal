@@ -279,7 +279,7 @@ async function inviaMessaggioDaDettaglio(istanzaId) {
       const s = payload.session || payload; // <-- /api/auth/me annida dentro "session"
       const userRoles = Array.isArray(s.roles)
         ? s.roles.map(r => String(r).toUpperCase())
-        : (s.role ? [String(s.role).toUpperCase()] : []);
+        : (s.roles ? [String(s.roles).toUpperCase()] : []);
 
       const ruoliAbilitati = ["ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO", "ADMIN_SISTEMA"];
       const haRuoloBO = userRoles.some(r => ruoliAbilitati.includes(r));
