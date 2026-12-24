@@ -275,10 +275,11 @@ async function inviaMessaggioDaDettaglio(istanzaId) {
         return;
       }
 
-      const user = await res.json();
-      const userRoles = Array.isArray(user.roles)
-        ? user.roles.map(r => String(r).toUpperCase())
-        : (user.role ? [String(user.role).toUpperCase()] : []);
+      const payload = await res.json();
+      const s = payload.session || payload; // <-- /api/auth/me annida dentro "session"
+      const userRoles = Array.isArray(s.roles)
+        ? s.roles.map(r => String(r).toUpperCase())
+        : (s.role ? [String(s.role).toUpperCase()] : []);
 
       const ruoliAbilitati = ["ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO", "ADMIN_SISTEMA"];
       const haRuoloBO = userRoles.some(r => ruoliAbilitati.includes(r));
@@ -287,7 +288,7 @@ async function inviaMessaggioDaDettaglio(istanzaId) {
         loginBox.classList.remove("hidden");
         panelBox.classList.add("hidden");
         if (loginMsg) {
-          loginMsg.textContent = `Utente ${user.fiscal_code || user.username || ""} autenticato con ruolo non abilitato al Back Office (${userRoles.join(", ") || "NESSUNO"}). Effettua l'accesso con AgID Login come operatore AgID.`;
+          loginMsg.textContent = `Utente ${s.fiscal_code || s.username || ""} autenticato con ruolo non abilitato al Back Office (${userRoles.join(", ") || "NESSUNO"}). Effettua l'accesso con AgID Login come operatore AgID.`;
         }
         return;
       }
@@ -296,7 +297,7 @@ async function inviaMessaggioDaDettaglio(istanzaId) {
       loginBox.classList.add("hidden");
       panelBox.classList.remove("hidden");
       document.getElementById("userInfo").innerHTML =
-        `Operatore: <strong>${user.fiscal_code || user.username || ""}</strong> <span class="badge">${userRoles.join(", ")}</span>`;
+        `Operatore: <strong>${s.fiscal_code || s.username || ""}</strong> <span class="badge">${userRoles.join(", ")}</span>`;
       await caricaIstanze();
     }
 
