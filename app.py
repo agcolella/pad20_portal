@@ -297,7 +297,8 @@ class DemoAgidLoginRequest(BaseModel):
     given_name: str = Field(min_length=2, max_length=80)
     family_name: str = Field(min_length=2, max_length=80)
     fiscal_code: str = Field(min_length=16, max_length=16)
-
+    role: Optional[Literal["DICHIARANTE", "ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO"]] = None
+    
     @model_validator(mode="after")
     def validate_cf(self):
         self.fiscal_code = self.fiscal_code.strip().upper()
@@ -1067,6 +1068,10 @@ async def create_demo_agid_session(
     org_ids = []
     roles = ["DICHIARANTE"]
 
+    cf = body.fiscal_code.strip().upper()
+    org_ids = []
+    roles = ["DICHIARANTE"]
+
     preset = DEMO_USERS.get(cf)
     if preset:
         org_data = preset["organizzazione"]
@@ -1083,7 +1088,13 @@ async def create_demo_agid_session(
             await db.refresh(org)
         org_ids = [str(org.id)]
         roles = preset["roles"]
-
+    elif body.role in {"ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO"}:
+        roles = [body.role]
+    elif cf == "ISTRUT00A01H501Z":
+        roles = ["ISTRUTTORE_TECNICO"]
+    elif cf == "DIRIGT00A01H501Z":
+        roles = ["DIRIGENTE_FIRMATARIO"]
+        
     session_payload = {
         "issuer": AGID_LOGIN_ISSUER,
         "origin_idp": body.origin_idp.strip(),
