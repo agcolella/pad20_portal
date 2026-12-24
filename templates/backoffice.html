@@ -174,14 +174,23 @@ async function inviaMessaggioDaDettaglio(istanzaId) {
 }
     
     async function loginDemoIstruttore(role) {
-      const cf = role === "DIRIGENTE_FIRMATARIO" ? "DIRIGT00A01H501Z" : "ISTRUTT00A01H501Z";
+      const isDirigente = role === "DIRIGENTE_FIRMATARIO";
+      const payload = {
+        role,
+        fiscal_code: isDirigente ? "DIRIGT00A01H501Z" : "ISTRUT00A01H501Z", // 16 caratteri esatti
+        given_name: isDirigente ? "Mario" : "Laura",
+        family_name: isDirigente ? "Dirigente" : "Istruttore"
+      };
+
       const res = await fetch("/api/auth/demo-session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role, fiscal_code: cf })
+        body: JSON.stringify(payload)
       });
       if (!res.ok) {
-        document.getElementById("loginMsg").textContent = "Errore nel login demo.";
+        const err = await res.json().catch(() => ({}));
+        document.getElementById("loginMsg").textContent =
+          `Errore nel login demo: ${JSON.stringify(err.detail || res.status)}`;
         return;
       }
       await verificaSessione();
