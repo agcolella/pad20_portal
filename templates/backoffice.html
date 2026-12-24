@@ -76,6 +76,103 @@
       window.location.href = "/api/auth/agid/login?next=/backoffice";
     }
 
+    // 1. Aggiungi questa riga nascosta subito dopo la </tr> di ogni istanza nella funzione che popola la tabella:
+/*
+  <tr id="detail-row-${id}" style="display:none; background:#f8fafc;">
+    <td colspan="7" id="detail-cell-${id}" style="padding:16px;">
+      Caricamento allegati e messaggi...
+    </td>
+  </tr>
+*/
+
+// 2. Pulsante nella colonna Azioni di ogni istanza:
+// <button type="button" class="btn btn-sm btn-secondary" onclick="toggleDettaglioIstanza('${id}')">
+//   Allegati &amp; Messaggi
+// </button>
+
+async function toggleDettaglioIstanza(istanzaId) {
+  const row = document.getElementById(`detail-row-${istanzaId}`);
+  const cell = document.getElementById(`detail-cell-${istanzaId}`);
+  if (!row || !cell) return;
+
+  const opening = row.style.display === "none";
+  row.style.display = opening ? "table-row" : "none";
+  if (!opening) return;
+
+  await caricaDettaglioIstanza(istanzaId);
+}
+
+async function caricaDettaglioIstanza(istanzaId) {
+  const cell = document.getElementById(`detail-cell-${istanzaId}`);
+  if (!cell) return;
+
+  cell.innerHTML = `<span style="color:#64748b;">Caricamento allegati e messaggi...</span>`;
+
+  const [resAll, resMsg] = await Promise.all([
+    fetch(`/api/istruttoria/istanze/${istanzaId}/allegati`, { cache: "no-store" }),
+    fetch(`/api/istruttoria/istanze/${istanzaId}/messaggi`, { cache: "no-store" }),
+  ]);
+
+  const allegati = resAll.ok ? await resAll.json() : [];
+  const messaggi = resMsg.ok ? await resMsg.json() : [];
+
+  const allegatiHtml = Array.isArray(allegati) && allegati.length
+    ? allegati.map(a => `
+        <li style="margin-bottom:6px;">
+          <b>[Rev. ${a.revisione || 1}] ${a.categoria || "-"}</b> — ${a.original_filename || "file"}
+          <br/><small>
+            ${a.signature_valid
+              ? `✅ Firma ${a.signature_format || ""} valida (${a.signer_cf || ""})`
+              : "⚠️ Firma non valida / non richiesta"}
+            &nbsp;•&nbsp;
+            <a href="/api/istruttoria/istanze/${istanzaId}/allegati/${a.id}/download" target="_blank">Scarica</a>
+          </small>
+        </li>`).join("")
+    : `<li style="color:#64748b;">Nessun allegato caricato.</li>`;
+
+  const messaggiHtml = Array.isArray(messaggi) && messaggi.length
+    ? messaggi.map(m => `
+        <div style="margin-bottom:8px; padding:8px; border-left:3px solid ${m.mittente_ruolo === 'DICHIARANTE' ? '#0ea5e9' : '#10b981'}; background:#fff;">
+          <small><b>${m.mittente_ruolo || "SISTEMA"}</b> (${m.mittente_cf || "-"}) • ${m.created_at ? new Date(m.created_at).toLocaleString("it-IT") : ""}</small>
+          <div>${m.testo || ""}</div>
+        </div>`).join("")
+    : `<div style="color:#64748b;">Nessun messaggio presente.</div>`;
+
+  cell.innerHTML = `
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+      <div>
+        <h4 style="margin:0 0 8px;">Allegati</h4>
+        <ul style="margin:0; padding-left:18px;">${allegatiHtml}</ul>
+      </div>
+      <div>
+        <h4 style="margin:0 0 8px;">Messaggi</h4>
+        <div style="max-height:220px; overflow-y:auto; margin-bottom:8px;">${messaggiHtml}</div>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="bo-msg-input-${istanzaId}" placeholder="Scrivi un messaggio al dichiarante..." style="flex:1; padding:6px 8px;" />
+          <button type="button" class="btn btn-sm btn-primary" onclick="inviaMessaggioDaDettaglio('${istanzaId}')">Invia</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function inviaMessaggioDaDettaglio(istanzaId) {
+  const input = document.getElementById(`bo-msg-input-${istanzaId}`);
+  const testo = (input?.value || "").trim();
+  if (!testo) return;
+
+  const res = await fetch(`/api/istruttoria/istanze/${istanzaId}/messaggi`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ testo, oggetto: "Comunicazione Istruttoria PAD" }),
+  });
+  if (!res.ok) {
+    alert(`Errore HTTP ${res.status} nell'invio del messaggio.`);
+    return;
+  }
+  await caricaDettaglioIstanza(istanzaId);
+}
+    
     async function loginDemoIstruttore(role) {
       const cf = role === "DIRIGENTE_FIRMATARIO" ? "DIRIGT00A01H501Z" : "ISTRUTT00A01H501Z";
       const res = await fetch("/api/auth/demo-session", {
@@ -174,87 +271,103 @@
     }
 
     async function caricaIstanze() {
-      const container = document.getElementById("istanzeContainer");
-      const stato = document.getElementById("filtroStato").value;
-      const url = stato
-        ? `/api/istruttoria/istanze?stato=${encodeURIComponent(stato)}`
-        : "/api/istruttoria/istanze";
+  const container = document.getElementById("istanzeContainer");
+  const stato = document.getElementById("filtroStato").value;
+  const url = stato
+    ? `/api/istruttoria/istanze?stato=${encodeURIComponent(stato)}`
+    : "/api/istruttoria/istanze";
 
-      const res = await fetch(url, { cache: "no-store" });
-      if (!res.ok) {
-        container.textContent = "Impossibile caricare le istanze (verifica i ruoli abilitati).";
-        return;
-      }
-      const istanze = await res.json();
-      if (!istanze.length) {
-        container.textContent = "Nessuna istanza presente per il filtro selezionato.";
-        return;
-      }
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) {
+    container.textContent = "Impossibile caricare le istanze (verifica i ruoli abilitati).";
+    return;
+  }
+  const istanze = await res.json();
+  if (!istanze.length) {
+    container.textContent = "Nessuna istanza presente per il filtro selezionato.";
+    return;
+  }
 
-      container.innerHTML = istanze.map(ist => `
-        <div style="border-top:1px solid #cbd5e1; padding:14px 0;">
-          <div class="row" style="justify-content:space-between;">
-            <div>
-              <strong>${ist.platform_name || ist.id}</strong> |
-              <span>Tipologia: ${ist.tipologia || "-"}</span> |
-              <span>Regole: ${ist.rules_version || "-"}</span> |
-              <span>Protocollo: ${ist.protocol_number || ist.josh_numero_protocollo || "-"}</span> |
-              <span class="badge">${ist.stato || "-"}</span>
-            </div>
-            <div class="row">
-              <button class="btn btn-sm" onclick="caricaAllegati('${ist.id}')">Allegati</button>
-              <button class="btn btn-secondary btn-sm" onclick="toggleMessaggi('${ist.id}')">Messaggi</button>
-              <button class="btn btn-secondary btn-sm" onclick="toggleEsito('${ist.id}')">Registra Esito Istruttoria</button>
-            </div>
+  container.innerHTML = istanze.map(ist => `
+    <div style="border:1px solid #cbd5e1; border-radius:8px; padding:14px; margin-bottom:14px; background:#fff;">
+      <div class="row" style="justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
+        <div>
+          <strong>${ist.platform_name || ist.id}</strong> |
+          <span>Tipologia: ${ist.tipologia || "-"}</span> |
+          <span>Regole: ${ist.rules_version || "-"}</span> |
+          <span>Rev.: <b>${ist.revisione || 1}</b></span> |
+          <span>Protocollo: <b>${ist.protocol_number || "-"}</b></span> |
+          <span>Josh: <b>${ist.josh_numero_protocollo || "-"}</b></span> |
+          <span class="badge">${ist.stato || "-"}</span>
+        </div>
+        <div class="row">
+          <button class="btn btn-sm" onclick="caricaAllegati('${ist.id}')">Aggiorna Allegati</button>
+          <button class="btn btn-secondary btn-sm" onclick="toggleEsito('${ist.id}')">Registra Esito Istruttoria</button>
+        </div>
+      </div>
+
+      <!-- Sezione sempre visibile sotto l'istanza: Allegati + Messaggi affiancati -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start;">
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px;">
+          <h4 style="margin:0 0 8px 0;">Allegati</h4>
+          <div id="allegati-${ist.id}" style="font-size:13px; color:#64748b;">Caricamento allegati...</div>
+        </div>
+
+        <div id="messaggi-${ist.id}" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px;">
+          <h4 style="margin:0 0 8px 0;">Messaggi / Comunicazioni</h4>
+          <div id="messaggi-lista-${ist.id}" style="margin-bottom:10px; font-size:13px; max-height:220px; overflow-y:auto;">Caricamento messaggi...</div>
+          <div style="margin-bottom:6px;">
+            <label for="msg-oggetto-${ist.id}">Oggetto</label>
+            <input id="msg-oggetto-${ist.id}" type="text" value="Comunicazione Istruttoria PAD" style="width:100%; box-sizing:border-box;" />
           </div>
-
-          <div id="allegati-${ist.id}" style="margin-top:8px;"></div>
-          <div id="messaggi-${ist.id}" class="esito-box hidden">
-            <h4 style="margin:0 0 8px 0;">Messaggistica / Comunicazioni — ${ist.platform_name || ist.id}</h4>
-            <div id="messaggi-lista-${ist.id}" style="margin-bottom:10px; font-size:13px;"></div>
-            <div style="margin-bottom:8px;">
-              <label for="msg-oggetto-${ist.id}">Oggetto</label>
-              <input id="msg-oggetto-${ist.id}" type="text" value="Comunicazione Istruttoria PAD" style="width:100%; box-sizing:border-box;" />
-            </div>
-            <div style="margin-bottom:8px;">
-              <label for="msg-testo-${ist.id}">Messaggio al dichiarante</label>
-              <textarea id="msg-testo-${ist.id}" placeholder="Scrivi una richiesta di integrazione o una comunicazione..."></textarea>
-            </div>
-            <div class="row">
-              <button class="btn btn-sm" onclick="inviaMessaggio('${ist.id}')">Invia Messaggio (PEC/Outbox)</button>
-              <button class="btn btn-secondary btn-sm" onclick="toggleMessaggi('${ist.id}')">Chiudi</button>
-            </div>
-            <div id="msg-stato-${ist.id}" class="msg"></div>
+          <div style="margin-bottom:6px;">
+            <label for="msg-testo-${ist.id}">Messaggio al dichiarante</label>
+            <textarea id="msg-testo-${ist.id}" placeholder="Scrivi una richiesta di integrazione o una comunicazione..." style="width:100%; box-sizing:border-box;"></textarea>
           </div>
-          <div id="esito-${ist.id}" class="esito-box hidden">
-            <h4 style="margin:0 0 8px 0;">Esito Istruttoria — ${ist.platform_name || ist.id}</h4>
-            <div class="row" style="margin-bottom:8px;">
-              <div>
-                <label for="esito-val-${ist.id}">Esito</label>
-                <select id="esito-val-${ist.id}">
-                  <option value="OK_REQ2">OK_REQ2 (Esito tecnico positivo)</option>
-                  <option value="OK_REQ3">OK_REQ3 (Provvedimento finale - Dirigente)</option>
-                  <option value="RIFIUTATA">RIFIUTATA (Dirigente)</option>
-                </select>
-              </div>
-              <div>
-                <label for="durata-${ist.id}">Durata certificazione (mesi)</label>
-                <input id="durata-${ist.id}" type="number" value="12" min="1" max="60" style="width:90px;" />
-              </div>
-            </div>
-            <div style="margin-bottom:8px;">
-              <label for="note-${ist.id}">Note di istruttoria</label>
-              <textarea id="note-${ist.id}" placeholder="Inserisci le motivazioni o le note dell'istruttoria..."></textarea>
-            </div>
-            <div class="row">
-              <button class="btn btn-success btn-sm" onclick="salvaEsito('${ist.id}')">Salva Esito e Accoda Outbox (ANAC/PEC)</button>
-              <button class="btn btn-secondary btn-sm" onclick="toggleEsito('${ist.id}')">Chiudi</button>
-            </div>
-            <div id="esito-msg-${ist.id}" class="msg"></div>
+          <div class="row">
+            <button class="btn btn-sm" onclick="inviaMessaggio('${ist.id}')">Invia Messaggio (PEC/Outbox)</button>
+          </div>
+          <div id="msg-stato-${ist.id}" class="msg"></div>
+        </div>
+      </div>
+
+      <div id="esito-${ist.id}" class="esito-box hidden" style="margin-top:12px;">
+        <h4 style="margin:0 0 8px 0;">Esito Istruttoria — ${ist.platform_name || ist.id}</h4>
+        <div class="row" style="margin-bottom:8px;">
+          <div>
+            <label for="esito-val-${ist.id}">Esito</label>
+            <select id="esito-val-${ist.id}">
+              <option value="OK_REQ2">OK_REQ2 (Esito tecnico positivo)</option>
+              <option value="OK_REQ3">OK_REQ3 (Provvedimento finale - Dirigente)</option>
+              <option value="RIFIUTATA">RIFIUTATA (Dirigente)</option>
+            </select>
+          </div>
+          <div>
+            <label for="durata-${ist.id}">Durata certificazione (mesi)</label>
+            <input id="durata-${ist.id}" type="number" value="12" min="1" max="60" style="width:90px;" />
           </div>
         </div>
-      `).join("");
-    }
+        <div style="margin-bottom:8px;">
+          <label for="note-${ist.id}">Note di istruttoria</label>
+          <textarea id="note-${ist.id}" placeholder="Inserisci le motivazioni o le note dell'istruttoria..."></textarea>
+        </div>
+        <div class="row">
+          <button class="btn btn-success btn-sm" onclick="salvaEsito('${ist.id}')">Salva Esito e Accoda Outbox (ANAC/PEC)</button>
+          <button class="btn btn-secondary btn-sm" onclick="toggleEsito('${ist.id}')">Chiudi</button>
+        </div>
+        <div id="esito-msg-${ist.id}" class="msg"></div>
+      </div>
+    </div>
+  `).join("");
+
+  // Popola automaticamente Allegati e Messaggi per ogni istanza
+  await Promise.allSettled(
+    istanze.map(async (ist) => {
+      if (typeof caricaAllegati === "function") await caricaAllegati(ist.id);
+      if (typeof caricaMessaggi === "function") await caricaMessaggi(ist.id);
+    })
+  );
+}
 
     function toggleEsito(istanzaId) {
       const box = document.getElementById(`esito-${istanzaId}`);
