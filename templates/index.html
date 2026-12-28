@@ -124,6 +124,139 @@
       opacity: 0.75;
       pointer-events: none;
     }
+    /* === Card Istanze === */
+.istanza-card {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+.istanza-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+}
+.istanza-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 6px 0;
+}
+.istanza-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px 16px;
+  font-size: 13px;
+  color: #334155;
+  margin-bottom: 12px;
+}
+.istanza-meta-item strong {
+  display: block;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #64748b;
+}
+.istanza-panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .istanza-panels { grid-template-columns: 1fr; }
+}
+.istanza-panel {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px;
+}
+.istanza-panel h4 {
+  margin: 0 0 8px 0;
+  font-size: 13px;
+  color: #1e293b;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+/* === Badge Stati === */
+.status-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #e2e8f0;
+  color: #1e293b;
+}
+.status-BOZZA { background: #f1f5f9; color: #475569; }
+.status-PROTOCOLLATA, .status-SOTTOMESSA { background: #dbeafe; color: #1d4ed8; }
+.status-IN_ISTRUTTORIA, .status-IN_INTEGRAZIONE { background: #fef3c7; color: #b45309; }
+.status-OK_REQ2, .status-OK_REQ3, .status-CERTIFICATA { background: #dcfce7; color: #15803d; }
+.status-RIFIUTATA { background: #fee2e2; color: #b91c1c; }
+
+/* === Casella di Posta & Highlight === */
+.inbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.inbox-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #0ea5e9; /* Azzurro = Dichiarante */
+  border-radius: 6px;
+}
+.inbox-item.mittente-bo {
+  border-left-color: #10b981; /* Verde = Operatore AgID */
+}
+.inbox-body {
+  flex: 1;
+  min-width: 0;
+}
+.inbox-meta {
+  font-size: 11px;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+.inbox-text {
+  color: #0f172a;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.inbox-link {
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1d4ed8;
+  text-decoration: none;
+  padding: 4px 8px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  border-radius: 6px;
+}
+.inbox-link:hover { background: #dbeafe; }
+
+@keyframes highlightCard {
+  0% { box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.55); border-color: #2563eb; }
+  100% { box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05); border-color: #cbd5e1; }
+}
+.istanza-card-highlight {
+  animation: highlightCard 2s ease-out;
+}
   </style>
 </head>
 <body>
@@ -397,21 +530,9 @@
         </h2>
         <button class="btn btn-secondary btn-sm" onclick="loadMieIstanze()">Aggiorna</button>
       </div>
-      <table>
-        <thead>
-          <tr>
-            <th>Protocollo</th>
-            <th>Piattaforma</th>
-            <th>Regime</th>
-            <th>Stato</th>
-            <th>Data Invio</th>
-            <th>Azioni</th>
-          </tr>
-        </thead>
-        <tbody id="mieIstanzeTableBody">
-          <tr><td colspan="6" style="color:var(--muted);">Effettua il login per visualizzare le tue istanze.</td></tr>
-        </tbody>
-      </table>
+      <div id="mieIstanzeContainer">
+        <div style="color:var(--muted); font-size:0.9rem;">Effettua il login per visualizzare le tue istanze.</div>
+      </div>
     </div>
 
     <!-- BACHECA MESSAGGI -->
@@ -803,36 +924,63 @@ async function loadOpenData() {
   }
 
   async function loadMieIstanze() {
+    const container = document.getElementById("mieIstanzeContainer");
+    if (!container) return;
+
     const res = await fetch("/api/dichiarante/istanze", { cache: "no-store" });
-    const tbody = document.getElementById("mieIstanzeTableBody");
     if (!res.ok) {
-      tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">Effettua l'accesso SPID / CIE per vedere le istanze.</td></tr>`;
+      container.innerHTML = `<div style="color:var(--muted); font-size:0.9rem;">Effettua l'accesso SPID / CIE per vedere le istanze.</div>`;
       return;
     }
+
     const items = await res.json();
     if (!items.length) {
-      tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">Nessuna istanza trovata.</td></tr>`;
+      container.innerHTML = `<div style="color:var(--muted); font-size:0.9rem;">Nessuna istanza trovata.</div>`;
       return;
     }
-    tbody.innerHTML = items.map(i => {
+
+    container.innerHTML = items.map(i => {
       const id = i.id || i.istanza_id;
       return `
-      <tr>
-        <td class="mono"><b>${i.protocol_number}</b></td>
-        <td>${i.platform_name || "-"} ${i.platform_version ? `v.${i.platform_version}` : ""}</td>
-        <td>${i.rules_version}</td>
-        <td><span class="badge ${i.stato === "OK_REQ3" ? "badge-ok" : (i.stato === "RIFIUTATA" ? "badge-err" : "badge-info")}">${i.stato}</span></td>
-        <td>${i.josh_numero_protocollo || "-"}</td>
-        <td>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm" onclick="apriChat('${id}', '${i.protocol_number || ""}')">Messaggi</button>
-            ${renderAzioniIstanza(i)}
+        <div id="istanza-card-${id}" class="istanza-card">
+          <div class="istanza-header">
+            <div>
+              <h3 class="istanza-title">
+                ${i.platform_name || "-"} ${i.platform_version ? `v.${i.platform_version}` : ""}
+              </h3>
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                ${renderStatusBadge(i.stato)}
+                ${renderBadgeRevisione(i)}
+              </div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm" onclick="apriChat('${id}', '${i.protocol_number || ""}')">Messaggi</button>
+              ${renderAzioniIstanza(i)}
+            </div>
           </div>
-        </td>
-      </tr>`;
+
+          <div class="istanza-meta">
+            <div class="istanza-meta-item"><strong>Protocollo Portale</strong><span class="mono">${i.protocol_number || "-"}</span></div>
+            <div class="istanza-meta-item"><strong>Protocollo Josh</strong><span class="mono">${i.josh_numero_protocollo || "-"}</span></div>
+            <div class="istanza-meta-item"><strong>Regole Tecniche</strong>${i.rules_version || "-"}</div>
+            <div class="istanza-meta-item"><strong>Tipologia</strong>${i.tipologia || "-"}</div>
+            <div class="istanza-meta-item"><strong>Data Invio</strong>${formatDataIt(i.submitted_at)}</div>
+          </div>
+        </div>
+      `;
     }).join("");
   }
 
+  function formatDataIt(iso) {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  return isNaN(d) ? iso : d.toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" });
+}
+
+function renderStatusBadge(stato) {
+  const s = String(stato || "N/D").toUpperCase();
+  return `<span class="status-badge status-${s}">${s}</span>`;
+}
   async function apriChat(id, proto) {
     chatIstanzaId = id;
     document.getElementById("chatProtoLabel").textContent = proto;
@@ -932,8 +1080,13 @@ async function loadOpenData() {
     document.getElementById("verifyOutput").textContent = "";
 
     // Tab 4: Le Mie Istanze & Messaggi
-    document.getElementById("mieIstanzeTableBody").innerHTML =
-      `<tr><td colspan="6" style="color:var(--muted);">Effettua il login per visualizzare le tue istanze.</td></tr>`;
+    #document.getElementById("mieIstanzeTableBody").innerHTML =
+    #  `<tr><td colspan="6" style="color:var(--muted);">Effettua il login per visualizzare le tue istanze.</td></tr>`;
+    // Tab 4: Le Mie Istanze & Messaggi
+    const mieContainer = document.getElementById("mieIstanzeContainer");
+    if (mieContainer) {
+      mieContainer.innerHTML = `<div style="color:var(--muted); font-size:0.9rem;">Effettua il login per visualizzare le tue istanze.</div>`;
+    }
     document.getElementById("chatPanel").style.display = "none";
     document.getElementById("chatMessages").innerHTML = "";
     document.getElementById("chatInput").value = "";
