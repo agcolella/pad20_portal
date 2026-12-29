@@ -205,11 +205,44 @@
           <h2 style="margin:0; font-size:16px;">Casella di Posta — Messaggi &amp; Comunicazioni</h2>
           <span id="casellaMessaggiCount" class="status-badge">0 messaggi</span>
         </div>
-        <div id="casellaMessaggiList" style="max-height:280px; overflow-y:auto; font-size:13px; color:#64748b;">
-          Caricamento messaggi...
+        <!-- CASELLA DI POSTA (già esistente, aggiunto bottone Aggiorna) -->
+        <div id="casellaMessaggiBox" class="card" style="margin-bottom:20px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+            <h2 style="margin:0; font-size:16px;">Casella di Posta — Messaggi &amp; Comunicazioni</h2>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span id="casellaMessaggiCount" class="status-badge">0 messaggi</span>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="aggiornaSoloMessaggi()">Aggiorna Messaggi</button>
+            </div>
+          </div>
+          <div id="casellaMessaggiList" style="max-height:280px; overflow-y:auto; font-size:13px; color:#64748b;">
+            Caricamento messaggi...
+          </div>
         </div>
-      </div>
-      <div id="istanzeContainer" style="margin-top:12px;">Caricamento...</div>
+
+        <!-- CASELLA DI RICERCA -->
+        <div class="card" style="margin-bottom:16px; padding:12px 16px;">
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <input
+              type="search"
+              id="boSearchInput"
+              placeholder="Cerca per piattaforma, protocollo, protocollo Josh, tipologia, stato o testo messaggio..."
+              oninput="filtraBackoffice()"
+              style="flex:1; min-width:240px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px;"
+            />
+            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('boSearchInput').value=''; filtraBackoffice();">
+              Pulisci
+            </button>
+          </div>
+        </div>
+
+        <!-- ACCORDION DI TUTTE LE CARD ISTANZE -->
+        <details id="istanzeAccordion" class="card" style="padding:0; overflow:hidden;" open>
+          <summary style="cursor:pointer; padding:14px 16px; font-weight:700; font-size:15px; background:#f8fafc; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+            <span>Elenco Istanze (<span id="istanzeCountLabel">0</span>)</span>
+            <span style="font-size:12px; font-weight:500; color:#64748b;">Clicca per aprire / chiudere</span>
+          </summary>
+          <div id="istanzeContainer" style="padding:16px;"></div>
+        </details>
     </div>
   </div>
 
@@ -346,59 +379,41 @@ async function inviaMessaggioDaDettaglio(istanzaId) {
       }
     }
 
-    async function caricaMessaggi(istanzaId) {
-      const lista = document.getElementById(`messaggi-lista-${istanzaId}`);
-      lista.textContent = "Caricamento messaggi...";
-      const res = await fetch(`/api/istruttoria/istanze/${istanzaId}/messaggi`, { cache: "no-store" });
-      if (!res.ok) {
-        lista.textContent = "Impossibile caricare i messaggi.";
-        return;
-      }
-      const messaggi = await res.json();
-      if (!messaggi.length) {
-        lista.textContent = "Nessun messaggio inviato finora per questa istanza.";
-        return;
-      }
-      lista.innerHTML = messaggi.map(m => `
-        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:6px; padding:8px; margin-bottom:6px;">
-          <div><strong>${m.oggetto || "Comunicazione"}</strong> <span style="color:#64748b; font-size:12px;">(${m.mittente || "-"})</span></div>
-          <div style="margin-top:4px; white-space:pre-wrap;">${m.testo || ""}</div>
+async function caricaMessaggi(istanzaId) {
+  const listEl = document.getElementById(`messaggi-lista-${istanzaId}`);
+  if (!listEl) return;
+
+  try {
+    const res = await fetch(`/api/istruttoria/istanze/${istanzaId}/messaggi?_ts=${Date.now()}`, {
+      cache: "no-store",
+      headers: { "Cache-Control": "no-cache" }
+    });
+    if (!res.ok) {
+      listEl.innerHTML = `<div style="color:#b91c1c;">Errore HTTP ${res.status} nel caricamento messaggi.</div>`;
+      return;
+    }
+    const msgs = await res.json();
+    if (!Array.isArray(msgs) || !msgs.length) {
+      listEl.innerHTML = `<div style="color:#64748b;">Nessun messaggio presente.</div>`;
+      return;
+    }
+    listEl.innerHTML = msgs.map(m => {
+      const ruolo = String(m.mittente_ruolo || "SISTEMA").toUpperCase();
+      const isBO = ruolo !== "DICHIARANTE";
+      return `
+        <div style="padding:6px 8px; margin-bottom:6px; border-radius:6px; border-left:3px solid ${isBO ? "#10b981" : "#0ea5e9"}; background:#ffffff;">
+          <div style="font-size:11px; color:#64748b;">
+            <strong>${ruolo}</strong> (${m.mittente_cf || "-"}) &bull; ${formatDataIt(m.created_at)}
+          </div>
+          ${m.oggetto ? `<div style="font-weight:600; font-size:12px;">${m.oggetto}</div>` : ""}
+          <div style="font-size:13px; white-space:pre-wrap; word-break:break-word;">${m.testo || ""}</div>
         </div>
-      `).join("");
-    }
-
-    async function inviaMessaggio(istanzaId) {
-      const oggetto = document.getElementById(`msg-oggetto-${istanzaId}`).value.trim();
-      const testo = document.getElementById(`msg-testo-${istanzaId}`).value.trim();
-      const statoBox = document.getElementById(`msg-stato-${istanzaId}`);
-
-      if (!testo) {
-        statoBox.style.color = "#991b1b";
-        statoBox.textContent = "Inserisci il testo del messaggio.";
-        return;
-      }
-
-      statoBox.style.color = "#475569";
-      statoBox.textContent = "Invio in corso...";
-
-      const res = await fetch(`/api/istruttoria/istanze/${istanzaId}/messaggi`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ oggetto, testo })
-      });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        statoBox.style.color = "#991b1b";
-        statoBox.textContent = data.detail || `Errore HTTP ${res.status}`;
-        return;
-      }
-
-      document.getElementById(`msg-testo-${istanzaId}`).value = "";
-      statoBox.style.color = "#166534";
-      statoBox.textContent = "Messaggio accodato correttamente (PEC_NOTIFY).";
-      await caricaMessaggi(istanzaId);
-    }
+      `;
+    }).join("");
+  } catch (e) {
+    listEl.innerHTML = `<div style="color:#b91c1c;">Errore di rete nel caricamento messaggi.</div>`;
+  }
+}
 
     async function logoutBackoffice() {
       await fetch("/api/auth/logout", { method: "POST" });
@@ -454,13 +469,37 @@ async function inviaMessaggioDaDettaglio(istanzaId) {
   return `<span class="status-badge status-${s}">${s}</span>`;
 }
 
+let _istanzeCache = [];
+let _messaggiRefreshTimer = null;
+
 function vaiAllaCardIstanza(istanzaId) {
+  // Se l'accordion è chiuso, lo apre prima di scorrere alla card
+  const acc = document.getElementById("istanzeAccordion");
+  if (acc && !acc.open) acc.open = true;
+
   const card = document.getElementById(`istanza-card-${istanzaId}`);
   if (!card) return;
+  card.style.display = ""; // assicurati sia visibile
   card.scrollIntoView({ behavior: "smooth", block: "center" });
   card.classList.remove("istanza-card-highlight");
-  void card.offsetWidth; // forza il riavvio dell'animazione
+  void card.offsetWidth;
   card.classList.add("istanza-card-highlight");
+}
+
+function filtraBackoffice() {
+  const q = (document.getElementById("boSearchInput")?.value || "").trim().toLowerCase();
+
+  // 1. Filtra le card istanze
+  document.querySelectorAll(".istanza-card").forEach(card => {
+    const text = (card.innerText || "").toLowerCase();
+    card.style.display = (!q || text.includes(q)) ? "" : "none";
+  });
+
+  // 2. Filtra le righe della Casella di Posta
+  document.querySelectorAll("#casellaMessaggiList .inbox-item").forEach(item => {
+    const text = (item.innerText || "").toLowerCase();
+    item.style.display = (!q || text.includes(q)) ? "" : "none";
+  });
 }
 
 async function caricaCasellaMessaggi(istanze) {
@@ -475,10 +514,12 @@ async function caricaCasellaMessaggi(istanze) {
   }
 
   const tuttiMessaggi = [];
-
   await Promise.allSettled(
     istanze.map(async (ist) => {
-      const res = await fetch(`/api/istruttoria/istanze/${ist.id}/messaggi`, { cache: "no-store" });
+      const res = await fetch(`/api/istruttoria/istanze/${ist.id}/messaggi?_ts=${Date.now()}`, {
+        cache: "no-store",
+        headers: { "Cache-Control": "no-cache" }
+      });
       if (!res.ok) return;
       const msgs = await res.json();
       if (!Array.isArray(msgs)) return;
@@ -493,9 +534,7 @@ async function caricaCasellaMessaggi(istanze) {
     })
   );
 
-  // Dal più recente al più vecchio
   tuttiMessaggi.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
-
   countEl.textContent = `${tuttiMessaggi.length} ${tuttiMessaggi.length === 1 ? "messaggio" : "messaggi"}`;
 
   if (!tuttiMessaggi.length) {
@@ -523,8 +562,16 @@ async function caricaCasellaMessaggi(istanze) {
       </div>
     `;
   }).join("") + `</div>`;
-}    
 
+  // Mantiene attivo l'eventuale filtro di ricerca già digitato
+  filtraBackoffice();
+}
+
+async function aggiornaSoloMessaggi() {
+  if (!_istanzeCache.length) return;
+  await Promise.allSettled(_istanzeCache.map(ist => caricaMessaggi(ist.id)));
+  await caricaCasellaMessaggi(_istanzeCache);
+}
 
     async function caricaIstanze() {
   const container = document.getElementById("istanzeContainer");
@@ -572,7 +619,10 @@ async function caricaCasellaMessaggi(istanze) {
         </div>
 
         <div id="messaggi-${ist.id}" class="istanza-panel">
-          <h4>Messaggi / Comunicazioni</h4>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <h4 style="margin:0;">Messaggi / Comunicazioni</h4>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="caricaMessaggi('${ist.id}')">Aggiorna Messaggi</button>
+          </div>
           <div id="messaggi-lista-${ist.id}" style="margin-bottom:10px; font-size:13px; max-height:220px; overflow-y:auto;">Caricamento messaggi...</div>
           <div style="margin-bottom:6px;">
             <label for="msg-oggetto-${ist.id}">Oggetto</label>
@@ -619,14 +669,21 @@ async function caricaCasellaMessaggi(istanze) {
   `).join("");
 
   // Popola Allegati, Messaggi nella card e Casella di Posta centralizzata
+  _istanzeCache = istanze;
+  const cntLabel = document.getElementById("istanzeCountLabel");
+  if (cntLabel) cntLabel.textContent = istanze.length;
+
   await Promise.allSettled(
     istanze.map(async (ist) => {
       if (typeof caricaAllegati === "function") await caricaAllegati(ist.id);
-      if (typeof caricaMessaggi === "function") await caricaMessaggi(ist.id);
+      await caricaMessaggi(ist.id);
     })
   );
   await caricaCasellaMessaggi(istanze);
 
+  // Auto-refresh silenzioso dei messaggi ogni 15 secondi
+  if (_messaggiRefreshTimer) clearInterval(_messaggiRefreshTimer);
+  _messaggiRefreshTimer = setInterval(aggiornaSoloMessaggi, 15000);
 
 }
 
