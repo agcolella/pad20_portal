@@ -1011,10 +1011,13 @@ async function loadOpenData() {
       const isBo = m.mittente_ruolo === "BACKOFFICE_AGID";
       const dataStr = m.created_at ? m.created_at.slice(0, 16).replace("T", " ") : "";
       const cfStr = m.mittente_cf || m.mittente || "-";
+      const fromLabel = isBo ? `Back-Office AgID (${cfStr})` : `Dichiarante (${cfStr})`;
+      const toLabel = isBo ? "Dichiarante" : "Back-Office AgID";
       return `
         <div class="chat-msg ${isBo ? "chat-msg-bo" : "chat-msg-user"}">
           <div style="font-size:0.75rem; color:var(--muted);">
-            <b>${isBo ? "Back-Office AgID" : "Dichiarante"}</b> (${cfStr})${dataStr ? " — " + dataStr : ""}
+            <strong>From:</strong> ${fromLabel} &nbsp;|&nbsp;
+            <strong>To:</strong> ${toLabel}${dataStr ? " &nbsp;&bull;&nbsp; " + dataStr : ""}
           </div>
           <div style="font-size:0.9rem; margin-top:2px;">${m.testo || ""}</div>
         </div>`;
