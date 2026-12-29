@@ -201,10 +201,6 @@
         </div>
       </div>
       <div id="casellaMessaggiBox" class="card" style="margin-bottom:20px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <h2 style="margin:0; font-size:16px;">Casella di Posta — Messaggi &amp; Comunicazioni</h2>
-          <span id="casellaMessaggiCount" class="status-badge">0 messaggi</span>
-        </div>
         <!-- CASELLA DI POSTA (già esistente, aggiunto bottone Aggiorna) -->
         <div id="casellaMessaggiBox" class="card" style="margin-bottom:20px;">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
@@ -455,16 +451,17 @@ async function caricaMessaggi(istanzaId) {
     }
     listEl.innerHTML = msgs.map(m => {
       const ruolo = String(m.mittente_ruolo || "SISTEMA").toUpperCase();
-      const isBO = ruolo !== "DICHIARANTE";
-      return `
-        <div style="padding:6px 8px; margin-bottom:6px; border-radius:6px; border-left:3px solid ${isBO ? "#10b981" : "#0ea5e9"}; background:#ffffff;">
-          <div style="font-size:11px; color:#64748b;">
-            <strong>${ruolo}</strong> (${m.mittente_cf || "-"}) &bull; ${formatDataIt(m.created_at)}
-          </div>
-          ${m.oggetto ? `<div style="font-weight:600; font-size:12px;">${m.oggetto}</div>` : ""}
-          <div style="font-size:13px; white-space:pre-wrap; word-break:break-word;">${m.testo || ""}</div>
-        </div>
-      `;
+            const isBO = ruolo !== "DICHIARANTE";
+            const fromLabel = isBO ? "Back-Office AgID" : "Dichiarante";
+            return `
+              <div style="padding:6px 8px; margin-bottom:6px; border-radius:6px; border-left:3px solid ${isBO ? "#10b981" : "#0ea5e9"}; background:#ffffff;">
+                <div style="font-size:11px; color:#64748b;">
+                  <strong>From:</strong> ${fromLabel} (${m.mittente_cf || "-"}) &bull; ${formatDataIt(m.created_at)}
+                </div>
+                ${m.oggetto ? `<div style="font-weight:600; font-size:12px;">${m.oggetto}</div>` : ""}
+                <div style="font-size:13px; white-space:pre-wrap; word-break:break-word;">${m.testo || ""}</div>
+              </div>
+            `;
     }).join("");
   } catch (e) {
     listEl.innerHTML = `<div style="color:#b91c1c;">Errore di rete nel caricamento messaggi.</div>`;
@@ -600,23 +597,24 @@ async function caricaCasellaMessaggi(istanze) {
 
   listEl.innerHTML = `<div class="inbox-list">` + tuttiMessaggi.map(m => {
     const ruolo = String(m.mittente_ruolo || "SISTEMA").toUpperCase();
-    const isBO = ruolo !== "DICHIARANTE";
-    return `
-      <div class="inbox-item ${isBO ? "mittente-bo" : ""}">
-        <div class="inbox-body">
-          <div class="inbox-meta">
-            <strong>${ruolo}</strong> (${m.mittente_cf || "-"}) &bull;
-            ${formatDataIt(m.created_at)} &bull;
-            Istanza: <strong>${m.platform_name}</strong> (${m.protocol_number})
-          </div>
-          ${m.oggetto ? `<div style="font-weight:600; font-size:12px; margin-bottom:2px;">${m.oggetto}</div>` : ""}
-          <div class="inbox-text">${m.testo || ""}</div>
-        </div>
-        <a href="#istanza-card-${m.istanza_id}" class="inbox-link" onclick="event.preventDefault(); vaiAllaCardIstanza('${m.istanza_id}');">
-          Vai alla card &rarr;
-        </a>
-      </div>
-    `;
+          const isBO = ruolo !== "DICHIARANTE";
+          const fromLabel = isBO ? "Back-Office AgID" : "Dichiarante";
+          return `
+            <div class="inbox-item ${isBO ? "mittente-bo" : ""}">
+              <div class="inbox-body">
+                <div class="inbox-meta">
+                  <strong>From:</strong> ${fromLabel} (${m.mittente_cf || "-"}) &bull;
+                  ${formatDataIt(m.created_at)} &bull;
+                  <strong>Istanza:</strong> ${m.platform_name} (${m.protocol_number})
+                </div>
+                ${m.oggetto ? `<div style="font-weight:600; font-size:12px; margin-bottom:2px;">${m.oggetto}</div>` : ""}
+                <div class="inbox-text">${m.testo || ""}</div>
+              </div>
+              <a href="#istanza-card-${m.istanza_id}" class="inbox-link" onclick="event.preventDefault(); vaiAllaCardIstanza('${m.istanza_id}');">
+                Vai alla card &rarr;
+              </a>
+            </div>
+          `;
   }).join("") + `</div>`;
 
   // Mantiene attivo l'eventuale filtro di ricerca già digitato
