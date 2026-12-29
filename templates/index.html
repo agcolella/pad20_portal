@@ -257,6 +257,23 @@
 .istanza-card-highlight {
   animation: highlightCard 2s ease-out;
 }
+.istanza-card.istanza-unread {
+  border-left: 5px solid #2563eb;
+  background: #f0f7ff;
+  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.14);
+}
+
+.unread-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: #dc2626;
+  border-radius: 999px;
+  line-height: 1.2;
+}
   </style>
 </head>
 <body>
@@ -946,7 +963,9 @@ async function loadOpenData() {
               </div>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm" onclick="toggleChatCard('${id}')">Messaggi</button>
+              <button type="button" class="btn btn-sm" onclick="toggleChatCard('${id}')">
+                Messaggi<span id="unread-badge-${id}" class="unread-badge" style="display:none;">0</span>
+              </button>
               ${renderAzioniIstanza(i)}
             </div>
           </div>
@@ -980,6 +999,7 @@ async function loadOpenData() {
         </div>
       `;
     }).join("");
+    await verificaMessaggiNonLetti(items);
   }
 
   async function toggleChatCard(id) {
@@ -1023,6 +1043,15 @@ async function loadOpenData() {
         </div>`;
     }).join("");
     box.scrollTop = box.scrollHeight;
+    // In fondo a refreshChatCard(id), dopo aver renderizzato msgs:
+    const boMsgs = msgs.filter(m => m.mittente_ruolo === "BACKOFFICE_AGID" && m.created_at);
+    if (boMsgs.length) {
+      const latest = boMsgs[boMsgs.length - 1].created_at;
+      const panel = document.getElementById(`chat-card-${id}`);
+      if (panel && panel.style.display !== "none") {
+        markAsRead(id, latest);
+      }
+    }
   }
 
   async function inviaMessaggioCard(id) {
@@ -1235,6 +1264,55 @@ async function sottomettiIstanzaDaLista(istanzaId) {
   alert(`Istanza sottomessa (Rev. ${data.revisione}) e inviata a protocollazione.`);
   location.reload();
 }
+
+function getLastReadTs(istanzaId) {
+    return localStorage.getItem(`pad_last_read_${istanzaId}`) || "";
+  }
+
+  function markAsRead(istanzaId, latestTs) {
+    if (latestTs) {
+      localStorage.setItem(`pad_last_read_${istanzaId}`, latestTs);
+    }
+    const card = document.getElementById(`istanza-card-${istanzaId}`);
+    if (card) card.classList.remove("istanza-unread");
+    const badge = document.getElementById(`unread-badge-${istanzaId}`);
+    if (badge) badge.style.display = "none";
+  }
+
+  async function verificaMessaggiNonLetti(items) {
+    await Promise.allSettled(
+      items.map(async (i) => {
+        const id = i.id || i.istanza_id;
+        const res = await fetch(`/api/dichiarante/istanze/${id}/messaggi?_ts=${Date.now()}`, {
+          cache: "no-store"
+        });
+        if (!res.ok) return;
+        const msgs = await res.json();
+        if (!Array.isArray(msgs) || !msgs.length) return;
+
+        const lastRead = getLastReadTs(id);
+        // Considera "da leggere" solo i messaggi del Back-Office più recenti dell'ultima lettura
+        const unread = msgs.filter(m =>
+          m.mittente_ruolo === "BACKOFFICE_AGID" &&
+          m.created_at &&
+          m.created_at > lastRead
+        );
+
+        const card = document.getElementById(`istanza-card-${id}`);
+        const badge = document.getElementById(`unread-badge-${id}`);
+        if (unread.length > 0) {
+          if (card) card.classList.add("istanza-unread");
+          if (badge) {
+            badge.textContent = unread.length;
+            badge.style.display = "inline-block";
+          }
+        } else {
+          if (card) card.classList.remove("istanza-unread");
+          if (badge) badge.style.display = "none";
+        }
+      })
+    );
+  }
 
 </script>
 </body>
