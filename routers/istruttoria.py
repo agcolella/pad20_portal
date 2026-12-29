@@ -30,34 +30,6 @@ class NuovoMessaggioRequest(BaseModel):
 @router.get("/istanze/{istanza_id}/messaggi")
 async def lista_messaggi_istruttoria(
     istanza_id: uuid.UUID,
-    session: dict = Depends(require_roles("ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO")),
-    db: AsyncSession = Depends(get_db),
-):
-    """Restituisce lo storico dei messaggi/comunicazioni PEC relativi all'istanza."""
-    res = await db.execute(
-        select(OutboxEvent)
-        .where(
-            OutboxEvent.aggregate_id == istanza_id,
-            OutboxEvent.event_type == "PEC_NOTIFY",
-        )
-        .order_by(OutboxEvent.id.desc())
-    )
-    eventi = res.scalars().all()
-    return [
-        {
-            "id": str(e.id),
-            "oggetto": (e.payload or {}).get("oggetto", "Notifica / Esito"),
-            "testo": (e.payload or {}).get("testo") or (e.payload or {}).get("note", ""),
-            "mittente": (e.payload or {}).get("mittente", "Sistema"),
-            "created_at": e.created_at.isoformat() if getattr(e, "created_at", None) else None,
-        }
-        for e in eventi
-    ]
-
-
-@router.get("/istanze/{istanza_id}/messaggi")
-async def lista_messaggi_istruttoria(
-    istanza_id: uuid.UUID,
     session: dict = Depends(require_roles("ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO", "ADMIN_SISTEMA")),
     db: AsyncSession = Depends(get_db),
 ):
