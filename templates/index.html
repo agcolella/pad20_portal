@@ -1084,9 +1084,6 @@ function renderStatusBadge(stato) {
     document.getElementById("verifyOutput").textContent = "";
 
     // Tab 4: Le Mie Istanze & Messaggi
-    #document.getElementById("mieIstanzeTableBody").innerHTML =
-    #  `<tr><td colspan="6" style="color:var(--muted);">Effettua il login per visualizzare le tue istanze.</td></tr>`;
-    // Tab 4: Le Mie Istanze & Messaggi
     const mieContainer = document.getElementById("mieIstanzeContainer");
     if (mieContainer) {
       mieContainer.innerHTML = `<div style="color:var(--muted); font-size:0.9rem;">Effettua il login per visualizzare le tue istanze.</div>`;
