@@ -331,6 +331,62 @@ async function caricaDettaglioIstanza(istanzaId) {
   `;
 }
 
+async function inviaMessaggio(istanzaId) {
+  const oggettoEl = document.getElementById(`msg-oggetto-${istanzaId}`);
+  const testoEl = document.getElementById(`msg-testo-${istanzaId}`);
+  const statoEl = document.getElementById(`msg-stato-${istanzaId}`);
+
+  const oggetto = (oggettoEl?.value || "Comunicazione Istruttoria PAD").trim();
+  const testo = (testoEl?.value || "").trim();
+
+  if (!testo) {
+    if (statoEl) {
+      statoEl.textContent = "Inserisci il testo del messaggio prima di inviare.";
+      statoEl.style.color = "#b91c1c";
+    }
+    return;
+  }
+
+  if (statoEl) {
+    statoEl.textContent = "Invio in corso...";
+    statoEl.style.color = "#475569";
+  }
+
+  try {
+    const res = await fetch(`/api/istruttoria/istanze/${istanzaId}/messaggi`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ oggetto, testo })
+    });
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      if (statoEl) {
+        statoEl.textContent = data.detail || `Errore HTTP ${res.status} nell'invio del messaggio.`;
+        statoEl.style.color = "#b91c1c";
+      }
+      return;
+    }
+
+    if (testoEl) testoEl.value = "";
+    if (statoEl) {
+      statoEl.textContent = "Messaggio inviato e accodato (PEC/Outbox).";
+      statoEl.style.color = "#15803d";
+    }
+
+    // Aggiorna subito sia la card che la Casella di Posta centralizzata
+    await caricaMessaggi(istanzaId);
+    if (typeof caricaCasellaMessaggi === "function" && Array.isArray(_istanzeCache)) {
+      await caricaCasellaMessaggi(_istanzeCache);
+    }
+  } catch (e) {
+    if (statoEl) {
+      statoEl.textContent = "Errore di rete durante l'invio del messaggio.";
+      statoEl.style.color = "#b91c1c";
+    }
+  }
+}
+
 async function inviaMessaggioDaDettaglio(istanzaId) {
   const input = document.getElementById(`bo-msg-input-${istanzaId}`);
   const testo = (input?.value || "").trim();
