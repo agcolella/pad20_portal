@@ -534,18 +534,6 @@
         <div style="color:var(--muted); font-size:0.9rem;">Effettua il login per visualizzare le tue istanze.</div>
       </div>
     </div>
-
-    <!-- BACHECA MESSAGGI -->
-    <div class="card" id="chatPanel" style="display:none;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <h2 style="margin:0; border:none;">Comunicazioni con il Back-Office AgID — <span id="chatProtoLabel" class="mono"></span></h2>
-        <button class="btn btn-secondary btn-sm" onclick="refreshChat()">Aggiorna Messaggi</button>
-      </div>
-      <div id="chatMessages" class="chat-box"></div>
-      <div style="display:flex; gap:8px;">
-        <input type="text" id="chatInput" placeholder="Scrivi un messaggio o un chiarimento all'istruttore..." onkeydown="if(event.key==='Enter') inviaMessaggio('chatInput')" />
-        <button class="btn" onclick="inviaMessaggio('chatInput')">Invia</button>
-      </div>
     </div>
   </div>
 </div>
@@ -958,7 +946,7 @@ async function loadOpenData() {
               </div>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm" onclick="apriChat('${id}', '${i.protocol_number || ""}')">Messaggi</button>
+              <button type="button" class="btn btn-sm" onclick="toggleChatCard('${id}')">Messaggi</button>
               ${renderAzioniIstanza(i)}
             </div>
           </div>
@@ -970,9 +958,87 @@ async function loadOpenData() {
             <div class="istanza-meta-item"><strong>Tipologia</strong>${i.tipologia || "-"}</div>
             <div class="istanza-meta-item"><strong>Data Invio</strong>${formatDataIt(i.submitted_at)}</div>
           </div>
+
+          <!-- PANNELLO MESSAGGI INTEGRATO NELLA CARD -->
+          <div id="chat-card-${id}" class="istanza-panel" style="display:none; margin-top:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <h4 style="margin:0;">Comunicazioni con il Back-Office AgID</h4>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="refreshChatCard('${id}')">Aggiorna</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="toggleChatCard('${id}')">Chiudi</button>
+              </div>
+            </div>
+            <div id="chat-msgs-${id}" class="chat-box" style="max-height:220px; margin-bottom:10px;">
+              <div style="color:var(--muted); font-size:0.85rem;">Caricamento messaggi...</div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="chat-input-${id}" placeholder="Scrivi un messaggio o un chiarimento all'istruttore..."
+                     onkeydown="if(event.key==='Enter') inviaMessaggioCard('${id}')" />
+              <button type="button" class="btn btn-sm" onclick="inviaMessaggioCard('${id}')">Invia</button>
+            </div>
+          </div>
         </div>
       `;
     }).join("");
+  }
+
+  async function toggleChatCard(id) {
+    const panel = document.getElementById(`chat-card-${id}`);
+    if (!panel) return;
+    const isHidden = panel.style.display === "none";
+    panel.style.display = isHidden ? "block" : "none";
+    if (isHidden) {
+      await refreshChatCard(id);
+      const input = document.getElementById(`chat-input-${id}`);
+      if (input) input.focus();
+    }
+  }
+
+  async function refreshChatCard(id) {
+    const box = document.getElementById(`chat-msgs-${id}`);
+    if (!box) return;
+    const res = await fetch(`/api/dichiarante/istanze/${id}/messaggi`, { cache: "no-store" });
+    if (!res.ok) {
+      box.innerHTML = `<div style="color:var(--err); font-size:0.85rem;">Errore nel caricamento dei messaggi.</div>`;
+      return;
+    }
+    const msgs = await res.json();
+    if (!msgs.length) {
+      box.innerHTML = `<div style="color:var(--muted); font-size:0.85rem;">Nessun messaggio ancora presente per questa istanza.</div>`;
+      return;
+    }
+    box.innerHTML = msgs.map(m => {
+      const isBo = m.mittente_ruolo === "BACKOFFICE_AGID";
+      const dataStr = m.created_at ? m.created_at.slice(0, 16).replace("T", " ") : "";
+      const cfStr = m.mittente_cf || m.mittente || "-";
+      return `
+        <div class="chat-msg ${isBo ? "chat-msg-bo" : "chat-msg-user"}">
+          <div style="font-size:0.75rem; color:var(--muted);">
+            <b>${isBo ? "Back-Office AgID" : "Dichiarante"}</b> (${cfStr})${dataStr ? " — " + dataStr : ""}
+          </div>
+          <div style="font-size:0.9rem; margin-top:2px;">${m.testo || ""}</div>
+        </div>`;
+    }).join("");
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function inviaMessaggioCard(id) {
+    const input = document.getElementById(`chat-input-${id}`);
+    if (!input) return;
+    const testo = input.value.trim();
+    if (!testo) return;
+    const res = await fetch(`/api/dichiarante/istanze/${id}/messaggi`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ testo })
+    });
+    if (res.ok) {
+      input.value = "";
+      await refreshChatCard(id);
+    } else {
+      const err = await res.json().catch(() => ({}));
+      showAlert(err.detail || "Errore invio messaggio", "err");
+    }
   }
 
   function formatDataIt(iso) {
@@ -1088,9 +1154,7 @@ function renderStatusBadge(stato) {
     if (mieContainer) {
       mieContainer.innerHTML = `<div style="color:var(--muted); font-size:0.9rem;">Effettua il login per visualizzare le tue istanze.</div>`;
     }
-    document.getElementById("chatPanel").style.display = "none";
-    document.getElementById("chatMessages").innerHTML = "";
-    document.getElementById("chatInput").value = "";
+    
 
     // Riabilita tutti i bottoni
     setBtnDisabled("btnCreaBozza", false);
