@@ -592,8 +592,12 @@
       badge.textContent = `${currentSession.given_name} ${currentSession.family_name} (${currentSession.fiscal_code}) — Ruoli: ${roles.join(", ")}`;
       logoutBtn.style.display = "inline-block";
 
-      if (roles.some(r => ["ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO", "ADMIN_SISTEMA"].includes(r))) {
-        boLink.style.display = "inline-block";
+      if (boLink) {
+        if (roles.some(r => ["ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO", "ADMIN_SISTEMA"].includes(r))) {
+          boLink.style.display = "inline-block";
+        } else {
+          boLink.style.display = "none";
+        }
       }
 
       orgSel.innerHTML = "";
@@ -611,7 +615,7 @@
       badge.className = "badge badge-warn";
       badge.textContent = "Non autenticato";
       logoutBtn.style.display = "none";
-      boLink.style.display = "none";
+      if (boLink) boLink.style.display = "none";
     }
   }
 
