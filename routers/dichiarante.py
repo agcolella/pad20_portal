@@ -699,10 +699,10 @@ async def invia_messaggio_istanza(
     if not testo_pulito:
         raise HTTPException(status_code=422, detail="Il messaggio non può essere vuoto.")
 
-    roles = session.get("roles") or []
-    is_bo = any(r in roles for r in ["ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO", "ADMIN_SISTEMA"])
-    mittente_ruolo = "BACKOFFICE_AGID" if is_bo else "DICHIARANTE"
-
+    //roles = session.get("roles") or []
+    //is_bo = any(r in roles for r in ["ISTRUTTORE_TECNICO", "PROTOCOLLISTA", "DIRIGENTE_FIRMATARIO", "ADMIN_SISTEMA"])
+    //mittente_ruolo = "BACKOFFICE_AGID" if is_bo else "DICHIARANTE"
+    mittente_ruolo = "DICHIARANTE"
     await db.execute(
         text("""
             INSERT INTO istanze_messaggi (istanza_id, mittente_cf, mittente_ruolo, testo)
